@@ -63,7 +63,7 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
+        versionCode = 21
         versionName = "$versionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -92,6 +92,10 @@ android {
 			ndk {
 				debugSymbolLevel = "FULL"
 			}
+        }
+        create("expert") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
@@ -209,6 +213,9 @@ fun signingCertificateSha1(buildTypeName: String): String {
 
 androidComponents {
     onVariants { variant ->
+        if (variant.buildType == "expert") {
+            variant.applicationId.set("no1.pax")
+        }
         val signingSha1 = signingCertificateSha1(variant.buildType ?: variant.name)
         val artifactBaseName = variant.applicationId.zip(variant.outputs.first().versionCode) { applicationId, versionCode ->
             listOf(applicationId, signedArtifactStamp, versionCode.toString(), signingSha1)
