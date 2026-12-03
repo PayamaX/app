@@ -88,7 +88,7 @@ class PayamakReportService(
                 PayamakReportRuleProcessResultPublicInput(
                     processorName = pr.name,
                     processorVersion = 1,
-                    generalRank = pr.rate?.toFloat() ?: 0f,
+                    generalRank = pr.rate?.toFloat(),
                     userOverrideRank = null,
                     processorProvidedComment = pr.message.ifBlank { pr.name },
                     position = index

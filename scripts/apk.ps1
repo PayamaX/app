@@ -5,12 +5,14 @@
 .DESCRIPTION
     Pass an APK path as an argument to install that file.
     Pass a directory, or omit the path, to browse: each screen lists folders and APKs in the current directory.
+    While browsing, pick by index, by full/starting name, or paste a full APK/folder path.
     Lists devices from adb and asks which one to install to, unless -Serial is set.
     Reinstalls over an existing copy of the same app.
 
 .PARAMETER ApkPath
     Full path to an .apk file, or a directory to start browsing from.
-    When omitted, browsing starts in the current directory.
+    When omitted, browsing starts in <repo>\app\build\outputs\apk if that folder
+    exists (resolved from this script's location), otherwise the current directory.
 
 .PARAMETER Serial
     adb device serial. When omitted, you pick from the connected devices.
@@ -109,19 +111,74 @@ function Select-ApkByBrowsing([string]$StartDir) {
         }
 
         while ($true) {
-            $answer = Read-Host "Folder or APK number"
+            $answer = (Read-Host "Folder/APK number, name, or full path").Trim().Trim('"').Trim("'")
+            if (-not $answer) {
+                Write-Host "Enter a number, name, or full path to an APK/folder."
+                continue
+            }
+
+            $chosen = $null
+
+            # 1) Index
             $index = 0
             if ([int]::TryParse($answer, [ref]$index) -and $index -ge 1 -and $index -le $entries.Count) {
                 $chosen = $entries[$index - 1]
-                if ($chosen.Kind -eq "apk") {
-                    return $chosen.Path
+            }
+            # 2) Pasted full path (APK file or directory)
+            elseif (Test-Path -LiteralPath $answer) {
+                $resolved = (Resolve-Path -LiteralPath $answer).Path
+                if (Test-Path -LiteralPath $resolved -PathType Leaf) {
+                    if ([System.IO.Path]::GetExtension($resolved) -ne ".apk") {
+                        Write-Host "Not an APK file: $resolved"
+                        continue
+                    }
+                    return $resolved
                 }
 
-                $current = $chosen.Path
+                $current = $resolved
                 break
             }
+            # 3) Exact name, then unique prefix (case-insensitive)
+            else {
+                $exact = @($entries | Where-Object { $_.Name -eq $answer })
+                if ($exact.Count -eq 0) {
+                    $exact = @($entries | Where-Object { $_.Name -ieq $answer })
+                }
 
-            Write-Host "Enter a number from 1 to $($entries.Count)."
+                if ($exact.Count -eq 1) {
+                    $chosen = $exact[0]
+                }
+                elseif ($exact.Count -gt 1) {
+                    Write-Host "Ambiguous name '$answer'. Use the index instead."
+                    continue
+                }
+                else {
+                    $prefix = @($entries | Where-Object { $_.Name.StartsWith($answer, [System.StringComparison]::OrdinalIgnoreCase) })
+                    if ($prefix.Count -eq 1) {
+                        $chosen = $prefix[0]
+                    }
+                    elseif ($prefix.Count -gt 1) {
+                        Write-Host "Ambiguous name '$answer' matches:"
+                        foreach ($match in $prefix) {
+                            $suffix = if ($match.Kind -eq "apk") { "" } else { "/" }
+                            Write-Host ("  {0}{1}" -f $match.Name, $suffix)
+                        }
+                        Write-Host "Type more of the name, or use the index."
+                        continue
+                    }
+                    else {
+                        Write-Host "Enter a number from 1 to $($entries.Count), a listed name, or a full APK/folder path."
+                        continue
+                    }
+                }
+            }
+
+            if ($chosen.Kind -eq "apk") {
+                return $chosen.Path
+            }
+
+            $current = $chosen.Path
+            break
         }
     }
 }
@@ -186,7 +243,14 @@ if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 }
 
 if (-not $ApkPath) {
-    $apk = Select-ApkByBrowsing (Get-Location).Path
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $defaultApkDir = Join-Path $repoRoot "app\build\outputs\apk"
+    if (Test-Path -LiteralPath $defaultApkDir -PathType Container) {
+        $apk = Select-ApkByBrowsing $defaultApkDir
+    }
+    else {
+        $apk = Select-ApkByBrowsing (Get-Location).Path
+    }
 }
 else {
     $clean = $ApkPath.Trim().Trim('"').Trim("'")
