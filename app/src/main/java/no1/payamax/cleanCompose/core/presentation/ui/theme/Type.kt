@@ -10,11 +10,14 @@ import no1.payamax.R
 
 
 
+// IRANYekan with real light / regular / bold faces. Previously every face was registered at
+// the default (normal) weight, so the older Yekan face was always used and bold was faked.
 private val myCustomFont = FontFamily(
-    Font(R.font.yekan),
-    Font(R.font.iran_yekan_bold_fa_num),
-    Font(R.font.iran_yekan_regular_fa_num),
-    Font(R.font.iran_yekan_light_fa_num),
+    Font(R.font.iran_yekan_light_fa_num, FontWeight.Light),
+    Font(R.font.iran_yekan_regular_fa_num, FontWeight.Normal),
+    Font(R.font.iran_yekan_regular_fa_num, FontWeight.Medium),
+    Font(R.font.iran_yekan_bold_fa_num, FontWeight.SemiBold),
+    Font(R.font.iran_yekan_bold_fa_num, FontWeight.Bold),
 )
 
 val Typography = Typography(

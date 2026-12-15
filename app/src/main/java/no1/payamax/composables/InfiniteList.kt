@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -51,6 +52,7 @@ fun InfiniteList(
     val instantProvider = remember { InstantProviderService() }
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     val calendarType by userPreferences.calendarType.collectAsState()
+    val now = rememberCurrentTimeMillis()
 
     LazyColumn(
         state = listState,
@@ -82,7 +84,8 @@ fun InfiniteList(
                     onUserCommentChanged?.invoke(msgId, newComment)
                 },
                 calendarType = calendarType,
-                isReported = reportedPayamakIds.contains(msgId)
+                isReported = reportedPayamakIds.contains(msgId),
+                now = now
             )
         }
 
@@ -118,6 +121,8 @@ fun ThreadInfiniteList(
     onLoadMore: () -> Unit,
     onThreadClicked: (PayamakThread) -> Unit,
     paddings: PaddingValues = PaddingValues(0.dp),
+    listState: LazyListState = rememberLazyListState(),
+    bottomContentPadding: Dp = 0.dp,
     isLoading: Boolean = false,
     isReportMode: Boolean = false,
     isSelectionMode: Boolean = false,
@@ -129,12 +134,16 @@ fun ThreadInfiniteList(
     userComments: Map<Long, String> = emptyMap(),
     onUserCommentChanged: ((Long, String) -> Unit)? = null,
     reportedPayamakIds: Set<Long> = emptySet(),
+    onDetectionReportClicked: ((PayamakThread) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
+    val calendarType by userPreferences.calendarType.collectAsState()
+    val now = rememberCurrentTimeMillis()
 
     LazyColumn(
         state = listState,
         modifier = Modifier.padding(paddings),
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
     ) {
         items(
             items = threads,
@@ -160,7 +169,10 @@ fun ThreadInfiniteList(
                 onUserCommentChanged = { comment ->
                     onUserCommentChanged?.invoke(msgId, comment)
                 },
-                isReported = reportedPayamakIds.contains(msgId)
+                isReported = reportedPayamakIds.contains(msgId),
+                now = now,
+                calendarType = calendarType,
+                onDetectionReportClicked = onDetectionReportClicked
             )
         }
 
@@ -183,7 +195,7 @@ fun ThreadInfiniteList(
 
     InfiniteListHandler(
         listState = listState,
-        buffer = 5,
+        buffer = 8,
         isLoading = isLoading
     ) {
         onLoadMore()

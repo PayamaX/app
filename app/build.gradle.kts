@@ -75,6 +75,11 @@ android {
         buildConfigField("String", "PAX_AUTH_REALM_URL", javaStringLiteral(envar("PAX_AUTH_REALM_URL", defaultPaxAuthRealmUrl)))
     }
 
+    testOptions {
+        // Lets JVM unit tests call android.util.Log and similar stubs without crashing.
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"

@@ -1,0 +1,33 @@
+-- Local copy of every SMS together with the verdict PayamaX computed for it, so messages do not
+-- have to be re-classified on every launch. payamak_id is the SMS provider's _id.
+CREATE TABLE PayamakEntity(
+    payamak_id INTEGER PRIMARY KEY NOT NULL,
+    origin TEXT NOT NULL,
+    body TEXT NOT NULL,
+    received INTEGER NOT NULL,
+    type INTEGER NOT NULL,
+    read INTEGER NOT NULL,
+    usability_class TEXT AS no1.payamax.contracts.PayamakUsabilityClass NOT NULL,
+    rate REAL NOT NULL,
+    process_results TEXT NOT NULL,
+    rules_fingerprint TEXT NOT NULL,
+    processed_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
+
+listAll:
+SELECT * FROM PayamakEntity;
+
+upsert:
+INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at)
+VALUES ?;
+
+updateRead:
+UPDATE PayamakEntity SET read = :read WHERE payamak_id = :payamak_id;
+
+deleteById:
+DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
+
+count:
+SELECT count(*) FROM PayamakEntity;

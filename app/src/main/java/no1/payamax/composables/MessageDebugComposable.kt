@@ -52,8 +52,7 @@ import no1.payamax.enums.OriginRankSource
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.services.RankedOriginProcessor
-import no1.payamax.services.UsabilityProcessorEngine
-import no1.payamax.utils.toPersianDigits
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import org.koin.java.KoinJavaComponent.inject
 
 @Composable
@@ -67,7 +66,7 @@ fun MessageDebugComposable(
     val shareDialogTitle = stringResource(R.string.share_dialog_title)
     val scope = rememberCoroutineScope()
     val repo by inject<RankedOriginContract>(RankedOriginContract::class.java)
-    val engine by inject<UsabilityProcessorEngine>(UsabilityProcessorEngine::class.java)
+    val engine by inject<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java)
     val rankedOriginProcessor by inject<RankedOriginProcessor>(RankedOriginProcessor::class.java)
 
     val expectedState = remember { mutableStateOf(msgValue.pp.expectedPayamakUsabilityClass) }
@@ -112,16 +111,15 @@ fun MessageDebugComposable(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(
+                            OriginText(
                                 text = msgValue.pp.payamak.origin.displayable(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val formattedNumber = msgValue.pp.payamak.origin.number?.displayable()?.toPersianDigits()
-                            if (formattedNumber != null && formattedNumber != msgValue.pp.payamak.origin.displayable()) {
-                                Text(
-                                    text = formattedNumber,
+                            val secondaryNumber = msgValue.pp.payamak.origin.secondaryNumber()
+                            if (secondaryNumber != null) {
+                                OriginText(
+                                    text = secondaryNumber,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -172,8 +170,9 @@ fun MessageDebugComposable(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
+                DirectionalText(
                     text = msgValue.pp.payamak.body,
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
                     color = MaterialTheme.colorScheme.onSurface
                 )

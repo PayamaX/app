@@ -1,5 +1,6 @@
 package no1.payamax.composables
 
+import no1.payamax.contracts.cellNumberOrNull
 import android.Manifest
 import android.content.ContentResolver
 import android.content.pm.PackageManager
@@ -111,7 +112,7 @@ import no1.payamax.modules.report.describeReportFailure
 import no1.payamax.modules.report.UsableInfoSharingOption
 import no1.payamax.services.InstantProviderService
 import no1.payamax.services.RankedOriginProcessor
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.SmsAddressUtils
 import no1.payamax.utils.UserPreferences
 import no1.payamax.vm.ThreadConversationViewModel
@@ -126,7 +127,7 @@ fun ThreadConversationScreen(
     title: String,
     autoFocusInput: Boolean = false
 ) {
-    val engine = remember { KoinJavaComponent.get<UsabilityProcessorEngine>(UsabilityProcessorEngine::class.java) }
+    val engine = remember { KoinJavaComponent.get<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java) }
     val rankedOriginRepo = remember { KoinJavaComponent.get<RankedOriginContract>(RankedOriginContract::class.java) }
     val rankedOriginProcessor = remember { KoinJavaComponent.get<RankedOriginProcessor>(RankedOriginProcessor::class.java) }
     val viewModel = remember(address) {
@@ -327,7 +328,7 @@ fun ThreadConversationScreen(
         }
         val targetOrigin = firstOrigin ?: run {
             val cleaned = SmsAddressUtils.cleanAddress(address)
-            val cellNum = cleaned.toLongOrNull()?.cellNumber()
+            val cellNum = cleaned.cellNumberOrNull()
             Origin(
                 number = cellNum,
                 title = if (cellNum == null) address else null,
@@ -707,20 +708,16 @@ fun ThreadConversationScreen(
                             Spacer(modifier = Modifier.width(spacing.small + 2.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
+                                OriginText(
                                     text = titleText,
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (cachedContact != null && address.isNotBlank() && address != titleText) {
-                                    Text(
+                                    OriginText(
                                         text = address,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -1029,10 +1026,12 @@ fun ThreadConversationScreen(
                             userOpinion = userOpinions[msgId],
                             onUserOpinionChanged = { opinion ->
                                 userOpinions[msgId] = opinion
+                                selectedItemIds[msgId] = true
                             },
                             userComment = userComments[msgId] ?: "",
                             onUserCommentChanged = { comment ->
                                 userComments[msgId] = comment
+                                if (comment.isNotBlank()) selectedItemIds[msgId] = true
                             },
                             calendarType = calendarType,
                             isReported = reportedPayamakIds.containsKey(msgId),

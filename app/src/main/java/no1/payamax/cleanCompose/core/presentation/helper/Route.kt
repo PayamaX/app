@@ -25,5 +25,8 @@ sealed class AppRoute {
     object ComposeMessageRoute : AppRoute()
 
     @Serializable
+    object SettingsRoute : AppRoute()
+
+    @Serializable
     data class MessageRoute(val payamakId: Long) : AppRoute()
 }

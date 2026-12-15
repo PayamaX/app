@@ -9,7 +9,7 @@ import no1.payamax.composables.getThreadKey
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamakThread
 import no1.payamax.services.PayamakColumns
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 
 data class SmsDeleteResult(
     val deletedSmsCount: Int,
@@ -144,7 +144,7 @@ object SmsDeleteHelper {
         loadedThreads: List<PayamakThread>,
         targetTypes: List<PayamakUsabilityClass>,
         searchQuery: String,
-        engine: UsabilityProcessorEngine
+        engine: PayamakUsabilityProcessorContract
     ): SmsDeleteResult = withContext(Dispatchers.IO) {
         val knownThreadKeys = HashSet<String>()
         val seenScanRawAddresses = HashSet<String>()

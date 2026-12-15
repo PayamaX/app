@@ -16,13 +16,13 @@ import androidx.navigation.NavHostController
 import no1.payamax.R
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.PayamakColumns
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.process
 import org.koin.java.KoinJavaComponent.inject
 
 @Composable
 fun MessageScreen(contentResolver: ContentResolver, navController: NavHostController, payamakId: Long) {
-    val engine by inject<UsabilityProcessorEngine>(UsabilityProcessorEngine::class.java)
+    val engine by inject<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java)
 
     PayamaxScaffold(
         title = stringResource(R.string.message_details_title),

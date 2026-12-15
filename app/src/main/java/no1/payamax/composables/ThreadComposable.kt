@@ -1,6 +1,7 @@
 package no1.payamax.composables
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,10 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import no1.payamax.utils.CalendarType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -57,11 +61,16 @@ fun ThreadComposable(
     userComment: String = "",
     onUserCommentChanged: ((String) -> Unit)? = null,
     isReported: Boolean = false,
+    now: Long = System.currentTimeMillis(),
+    calendarType: CalendarType = CalendarType.PERSIAN,
+    onDetectionReportClicked: ((PayamakThread) -> Unit)? = null,
 ) {
+    val isUnread = !thread.latestMessage.pp.payamak.read
     val inSelectionMode = isReportMode || isSelectionMode
     val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else thread.latestMessage.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
+    val unreadLabel = stringResource(R.string.unread_indicator)
     val photoUri = thread.origin.contact?.photoUri
     val activeBorderColor = if (isSelectionMode && !isReportMode) {
         MaterialTheme.colorScheme.error
@@ -87,13 +96,19 @@ fun ThreadComposable(
             ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (inSelectionMode && isSelected)
-                MaterialTheme.colorScheme.surfaceVariant
-            else
-                MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = when {
+                inSelectionMode && isSelected -> MaterialTheme.colorScheme.surfaceVariant
+                isUnread -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    .compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = if (inSelectionMode && isSelected) BorderStroke(1.5.dp, activeBorderColor) else null
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isUnread) 2.dp else 1.dp),
+        border = when {
+            inSelectionMode && isSelected -> BorderStroke(1.5.dp, activeBorderColor)
+            isUnread -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            else -> null
+        }
     ) {
         Column(
             modifier = Modifier
@@ -151,12 +166,21 @@ fun ThreadComposable(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
+                            if (isUnread) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                        .semantics { contentDescription = unreadLabel }
+                                )
+                            }
+                            OriginText(
                                 text = thread.origin.displayable(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = if (isUnread) FontWeight.ExtraBold else FontWeight.SemiBold
+                                ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
 
@@ -176,17 +200,26 @@ fun ThreadComposable(
                             }
                         }
 
-                        val numberFormatted = thread.origin.number?.displayable()?.toPersianDigits()
-                        if (numberFormatted != null && numberFormatted != thread.origin.displayable()) {
-                            Text(
-                                text = numberFormatted,
+                        val secondaryNumber = thread.origin.secondaryNumber()
+                        if (secondaryNumber != null) {
+                            OriginText(
+                                text = secondaryNumber,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(spacing.extraSmall))
-                        PersianDateTimeChips(timeInMillis = thread.latestMessage.pp.payamak.received)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        RelativeTimeText(
+                            timeInMillis = thread.latestMessage.pp.payamak.received,
+                            now = now,
+                            calendarType = calendarType,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            color = if (isUnread) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -199,22 +232,30 @@ fun ThreadComposable(
                     if (isReported) {
                         ReportedPayamakIcon()
                     }
-                    UsabilityPill(usabilityClass = usabilityClass)
+                    UsabilityPill(
+                        usabilityClass = usabilityClass,
+                        onClick = if (!inSelectionMode && onDetectionReportClicked != null) {
+                            { onDetectionReportClicked(thread) }
+                        } else null
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(spacing.mediumSmall))
 
-            // Latest Message Preview
-            Text(
+            // Latest message, shown in full and in its own direction
+            DirectionalText(
                 text = thread.latestMessage.pp.payamak.body,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 22.sp,
+                    fontWeight = if (isUnread) FontWeight.Medium else FontWeight.Normal
+                ),
+                color = if (isUnread) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            // Report section when item is selected in report mode
-            if (isReportMode && isSelected) {
+            // Report form under every message in report mode; filling it in selects the message.
+            if (isReportMode) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = spacing.small),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)

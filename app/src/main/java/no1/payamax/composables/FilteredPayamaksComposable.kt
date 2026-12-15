@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
@@ -42,8 +46,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,10 +96,83 @@ import no1.payamax.modules.report.ReportSubmissionResult
 import no1.payamax.modules.report.describeReportFailure
 import no1.payamax.modules.report.UsableInfoSharingOption
 import no1.payamax.services.PayamakColumns
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.SmsDeleteHelper
+import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.utils.process
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.collectAsState
+import org.koin.java.KoinJavaComponent
+import androidx.core.net.toUri
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import no1.payamax.vm.HomeListViewModel
 import org.koin.java.KoinJavaComponent.inject
+
+private fun threadOf(message: ReviewableProcessedPayamak, key: String = getThreadKey(message)): PayamakThread {
+    val origin = message.pp.payamak.origin
+    val address = origin.number?.let { if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString() }
+        ?: (origin.title ?: origin.displayable())
+    return PayamakThread(key = key, address = address, origin = origin, latestMessage = message)
+}
+
+/**
+ * Brings the kept home list up to date after returning to it, without reloading it: threads with
+ * newer inbox messages move to the top, and threads whose latest message was deleted are dropped.
+ * Scroll position is kept because the list is keyed by thread.
+ */
+private fun refreshFromInbox(
+    homeList: HomeListViewModel,
+    contentResolver: ContentResolver,
+    detector: PayamakUsabilityProcessorContract,
+) {
+    val snapshot = homeList.threads.toList()
+    if (snapshot.isEmpty()) return
+    homeList.viewModelScope.launch(Dispatchers.IO) {
+        try {
+            val newestLoaded = snapshot.maxOf { it.latestMessage.pp.payamak.received }
+            val fresh = LinkedHashMap<String, PayamakThread>()
+            val freshRawAddresses = mutableSetOf<String>()
+            contentResolver.query(
+                "content://sms/inbox".toUri(), HomeListViewModel.INBOX_PROJECTION,
+                "date > ?", arrayOf(newestLoaded.toString()), "date desc"
+            )?.use { newer ->
+                val columns = PayamakColumns(newer)
+                while (newer.moveToNext()) {
+                    newer.getString(columns.addressIndex)?.let { freshRawAddresses += it }
+                    val message = process(newer, contentResolver, columns, detector)
+                    val key = getThreadKey(message)
+                    if (key !in fresh) fresh[key] = threadOf(message, key)
+                }
+            }
+
+            val ids = snapshot.map { it.latestMessage.pp.id }
+            val stillThere = mutableSetOf<Long>()
+            ids.chunked(500).forEach { chunk ->
+                contentResolver.query(
+                    "content://sms".toUri(), arrayOf("_id"),
+                    "_id IN (${chunk.joinToString(",")})", null, null
+                )?.use { c -> while (c.moveToNext()) stillThere += c.getLong(0) }
+            }
+            val gone = snapshot.filter { it.latestMessage.pp.id !in stillThere }.map { it.key }.toSet()
+
+            if (fresh.isEmpty() && gone.isEmpty()) return@launch
+            withContext(Dispatchers.Main) {
+                val drop = fresh.keys + gone
+                homeList.threads.removeAll { it.key in drop }
+                homeList.threads.addAll(0, fresh.values)
+                homeList.inboxCursor(contentResolver)?.let { cursor ->
+                    synchronized(cursor) {
+                        homeList.seenThreadKeys += fresh.keys
+                        homeList.seenRawAddresses += freshRawAddresses
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("HomeList", "Refreshing the home list failed", e)
+        }
+    }
+}
 
 fun getThreadKey(msg: ReviewableProcessedPayamak): String {
     val origin = msg.pp.payamak.origin
@@ -123,7 +198,8 @@ fun FilteredPayamaksComposable(
     contentResolver: ContentResolver,
     navController: NavHostController,
     types: List<PayamakUsabilityClass>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,16 +212,19 @@ fun FilteredPayamaksComposable(
     val deleteRequiresDefaultSmsMessage = stringResource(R.string.delete_requires_default_sms_toast)
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
 
-    val threads = remember { mutableStateListOf<PayamakThread>() }
-    val seenThreadKeys = remember { mutableSetOf<String>() }
-    val seenRawAddresses = remember { mutableSetOf<String>() }
-    var cursorOffset by remember { mutableIntStateOf(0) }
-    var hasMoreToLoad by remember { mutableStateOf(true) }
-    var isLoadingMore by remember { mutableStateOf(false) }
+    // List state lives in a ViewModel so returning from a conversation keeps the loaded threads
+    // and the scroll position instead of rebuilding the list from the top.
+    val homeList: HomeListViewModel = viewModel()
+    val threads = homeList.threads
+    val seenThreadKeys = homeList.seenThreadKeys
+    val seenRawAddresses = homeList.seenRawAddresses
+    var cursorOffset by homeList::cursorOffset
+    var hasMoreToLoad by homeList::hasMoreToLoad
+    var isLoadingMore by homeList::isLoadingMore
 
-    val engine by inject<UsabilityProcessorEngine>(UsabilityProcessorEngine::class.java)
+    val engine by inject<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java)
     val reportService by inject<PayamakReportContract>(PayamakReportContract::class.java)
-    val payamakColumns = PayamakColumns(cursor)
+    val payamakColumns = remember(cursor) { PayamakColumns(cursor) }
 
     val userPreferences by inject<no1.payamax.utils.UserPreferences>(no1.payamax.utils.UserPreferences::class.java)
 
@@ -179,22 +258,77 @@ fun FilteredPayamaksComposable(
         }
     }
 
-    androidx.compose.runtime.DisposableEffect(navController.currentBackStackEntry) {
-        for (i in threads.indices) {
-            val thread = threads[i]
-            val oldMsg = thread.latestMessage
-            val updatedUsability = engine.detect(oldMsg.pp.payamak)
-            if (updatedUsability != oldMsg.pp.usability || oldMsg.pp.expectedPayamakUsabilityClass != null) {
-                val updatedMsg = oldMsg.copy(
-                    pp = oldMsg.pp.copy(
-                        usability = updatedUsability,
-                        expectedPayamakUsabilityClass = null
-                    )
-                )
-                threads[i] = thread.copy(latestMessage = updatedMsg)
+    // Re-run detection whenever this screen is resumed (e.g. after the user re-classified a
+    // sender in a conversation). Detection runs off the main thread so returning is instant.
+    // Counted in the ViewModel so coming back from another screen counts as a resume too.
+    var resumeCount by remember { mutableIntStateOf(homeList.resumeCount) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                homeList.resumeCount++
+                resumeCount = homeList.resumeCount
             }
         }
-        onDispose { }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // Keep the stored verdicts in step with the inbox (new, deleted and re-read messages).
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+    val storeState by payamakStore.state.collectAsState()
+    LaunchedEffect(resumeCount) {
+        if (resumeCount > 1) {
+            payamakStore.startSync()
+            refreshFromInbox(homeList, contentResolver, engine)
+        }
+    }
+    // Re-apply verdicts after returning to the list or after a store sync finishes.
+    val lastStoreSync = (storeState as? PayamakStoreService.SyncState.Done)?.finishedAt ?: 0L
+    LaunchedEffect(resumeCount, lastStoreSync) {
+        if ((resumeCount <= 1 && lastStoreSync == 0L) || threads.isEmpty()) return@LaunchedEffect
+        val snapshot = threads.toList()
+        val updated = withContext(Dispatchers.Default) {
+            snapshot.mapNotNull { thread ->
+                val oldMsg = thread.latestMessage
+                val updatedUsability = engine.detect(oldMsg.pp.payamak)
+                if (updatedUsability != oldMsg.pp.usability || oldMsg.pp.expectedPayamakUsabilityClass != null) {
+                    thread.copy(
+                        latestMessage = oldMsg.copy(
+                            pp = oldMsg.pp.copy(
+                                usability = updatedUsability,
+                                expectedPayamakUsabilityClass = null
+                            )
+                        )
+                    )
+                } else null
+            }.associateBy { it.key }
+        }
+        if (updated.isEmpty()) return@LaunchedEffect
+        for (i in threads.indices) {
+            val replacement = updated[threads[i].key] ?: continue
+            threads[i] = replacement.copy(
+                latestMessage = replacement.latestMessage.copy(
+                    pp = replacement.latestMessage.pp.copy(
+                        payamak = replacement.latestMessage.pp.payamak.copy(
+                            read = threads[i].latestMessage.pp.payamak.read
+                        )
+                    )
+                )
+            )
+        }
+    }
+
+    fun markThreadReadLocally(key: String) {
+        val index = threads.indexOfFirst { it.key == key }
+        if (index < 0) return
+        val thread = threads[index]
+        val payamak = thread.latestMessage.pp.payamak
+        if (payamak.read) return
+        threads[index] = thread.copy(
+            latestMessage = thread.latestMessage.copy(
+                pp = thread.latestMessage.pp.copy(payamak = payamak.copy(read = true))
+            )
+        )
     }
 
     // Batch report mode state
@@ -220,31 +354,21 @@ fun FilteredPayamaksComposable(
         }
     }
 
-    // Tab categories
-    var selectedCategoryIndex by remember {
-        mutableIntStateOf(
-            if (types.contains(PayamakUsabilityClass.Spam)) 2 else 0
-        )
+    // The first page shows only important & usable messages; everything else (spam & unknown)
+    // lives behind the "other messages" icon next to search.
+    var showOthers by rememberSaveable { mutableStateOf(types.contains(PayamakUsabilityClass.Spam)) }
+
+    BackHandler(enabled = showOthers && !isReportMode && !isDeleteMode) {
+        showOthers = false
     }
 
-    val activeTypes = when (selectedCategoryIndex) {
-        0 -> listOf(
-            PayamakUsabilityClass.Important,
-            PayamakUsabilityClass.Usable,
-            PayamakUsabilityClass.Spam,
-            PayamakUsabilityClass.Unknown
-        )
-        1 -> listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable)
-        2 -> listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown)
-        else -> listOf(
-            PayamakUsabilityClass.Important,
-            PayamakUsabilityClass.Usable,
-            PayamakUsabilityClass.Spam,
-            PayamakUsabilityClass.Unknown
-        )
+    val activeTypes = if (showOthers) {
+        listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown)
+    } else {
+        listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable)
     }
 
-    val filteredThreads by remember(threads.size, selectedCategoryIndex, searchQuery) {
+    val filteredThreads by remember(threads.size, showOthers, searchQuery) {
         derivedStateOf {
             threads.filter { thread ->
                 activeTypes.contains(thread.latestMessage.pp.activeUsabilityClass) &&
@@ -264,14 +388,14 @@ fun FilteredPayamaksComposable(
         }
 
         isLoadingMore = true
-        scope.launch(Dispatchers.Default) {
+        homeList.viewModelScope.launch(Dispatchers.Default) {
             val newThreads = mutableListOf<PayamakThread>()
             var currentOffset = cursorOffset
             var reachedEnd = false
 
             synchronized(cursor) {
-                if (cursor.moveToPosition(currentOffset)) {
-                    val targetNewThreads = 15
+                if (!cursor.isClosed && cursor.moveToPosition(currentOffset)) {
+                    val targetNewThreads = if (currentOffset == 0) 25 else 15
                     val maxScanLimit = 500
                     var scanned = 0
 
@@ -288,17 +412,7 @@ fun FilteredPayamaksComposable(
                             val key = getThreadKey(message)
                             if (!seenThreadKeys.contains(key)) {
                                 seenThreadKeys.add(key)
-                                val origin = message.pp.payamak.origin
-                                val address = origin.number?.let { if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString() }
-                                    ?: (origin.title ?: origin.displayable())
-                                newThreads.add(
-                                    PayamakThread(
-                                        key = key,
-                                        address = address,
-                                        origin = origin,
-                                        latestMessage = message
-                                    )
-                                )
+                                newThreads.add(threadOf(message, key))
                             }
                         }
                         currentOffset++
@@ -328,7 +442,7 @@ fun FilteredPayamaksComposable(
 
     val spacing = MaterialTheme.spacing
 
-    LaunchedEffect(selectedCategoryIndex, threads.size) {
+    LaunchedEffect(showOthers, threads.size) {
         if (filteredThreads.size < 10 && hasMoreToLoad && !isLoadingMore) {
             loadNextBatch()
         }
@@ -978,9 +1092,28 @@ fun FilteredPayamaksComposable(
                         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),
+                        navigationIcon = {
+                            if (showOthers) {
+                                IconButton(onClick = { showOthers = false }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.nav_back)
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = onOpenSettings) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = stringResource(R.string.profile_settings_title)
+                                    )
+                                }
+                            }
+                        },
                         title = {
                             Text(
-                                text = stringResource(R.string.app_title_full),
+                                text = stringResource(
+                                    if (showOthers) R.string.category_other else R.string.app_title_full
+                                ),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -992,7 +1125,15 @@ fun FilteredPayamaksComposable(
                                     contentDescription = stringResource(R.string.nav_search)
                                 )
                             }
-                            if (selectedCategoryIndex == 2) {
+                            if (!showOthers) {
+                                IconButton(onClick = { showOthers = true }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Archive,
+                                        contentDescription = stringResource(R.string.category_other)
+                                    )
+                                }
+                            }
+                            if (showOthers) {
                                 Box {
                                     IconButton(onClick = { showSpamMenu = true }) {
                                         Icon(
@@ -1109,38 +1250,13 @@ fun FilteredPayamaksComposable(
                         )
                     }
 
-                    // Filter Category Chips
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.medium, vertical = spacing.small),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.small)
-                    ) {
-                        FilterChip(
-                            selected = selectedCategoryIndex == 0,
-                            onClick = { selectedCategoryIndex = 0 },
-                            label = { Text(stringResource(R.string.category_all)) },
-                            shape = RoundedCornerShape(999.dp)
-                        )
-                        FilterChip(
-                            selected = selectedCategoryIndex == 1,
-                            onClick = { selectedCategoryIndex = 1 },
-                            label = { Text(stringResource(R.string.category_useful)) },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                        FilterChip(
-                            selected = selectedCategoryIndex == 2,
-                            onClick = { selectedCategoryIndex = 2 },
-                            label = { Text(stringResource(R.string.category_spam)) },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                    val running = storeState as? PayamakStoreService.SyncState.Running
+                    if (running != null && running.total > 0) {
+                        LinearProgressIndicator(
+                            progress = { running.processed.toFloat() / running.total },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.medium)
                         )
                     }
                 }
@@ -1154,8 +1270,7 @@ fun FilteredPayamaksComposable(
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.padding(bottom = 68.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
@@ -1211,6 +1326,7 @@ fun FilteredPayamaksComposable(
                     loadNextBatch()
                 },
                 onThreadClicked = { thread ->
+                    markThreadReadLocally(thread.key)
                     navController.navigate(
                         ThreadConversationRoute(
                             address = thread.address,
@@ -1219,6 +1335,9 @@ fun FilteredPayamaksComposable(
                     )
                 },
                 paddings = padding,
+                listState = homeList.listState,
+                // Leave room at the end so the compose button doesn't cover the last message.
+                bottomContentPadding = 88.dp,
                 isLoading = isLoadingMore,
                 isReportMode = isReportMode,
                 isSelectionMode = isDeleteMode,
@@ -1255,12 +1374,23 @@ fun FilteredPayamaksComposable(
                 userOpinions = userOpinions,
                 onUserOpinionChanged = { id, opinion ->
                     userOpinions[id] = opinion
+                    threads.firstOrNull { it.latestMessage.pp.id == id }?.let { selectedThreadKeys[it.key] = true }
                 },
                 userComments = userComments,
                 onUserCommentChanged = { id, comment ->
                     userComments[id] = comment
+                    if (comment.isNotBlank()) {
+                        threads.firstOrNull { it.latestMessage.pp.id == id }?.let { selectedThreadKeys[it.key] = true }
+                    }
                 },
-                reportedPayamakIds = reportedPayamakIds.keys
+                reportedPayamakIds = reportedPayamakIds.keys,
+                onDetectionReportClicked = { thread ->
+                    navController.navigate(
+                        no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessageRoute(
+                            thread.latestMessage.pp.id
+                        )
+                    )
+                }
             )
         }
     }

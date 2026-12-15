@@ -10,6 +10,7 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
+import no1.payamax.db.PayamakEntity
 import no1.payamax.db.PayamaxDatabase
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.enums.OriginRankSource
@@ -44,7 +45,11 @@ class PayamakReportServiceTest {
     fun setup() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         PayamaxDatabase.Schema.synchronous().create(driver)
-        database = PayamaxDatabase(driver, RankedOriginEntity.Adapter(EnumColumnAdapter()))
+        database = PayamaxDatabase(
+            driver = driver,
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
+        )
     }
 
     @Test

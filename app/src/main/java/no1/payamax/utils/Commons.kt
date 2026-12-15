@@ -1,5 +1,6 @@
 package no1.payamax.utils
 
+import no1.payamax.contracts.cellNumberOrNull
 import android.content.ContentResolver
 import android.database.Cursor
 import android.net.Uri
@@ -14,7 +15,7 @@ import no1.payamax.contracts.cellNumber
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.PayamakColumns
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import java.time.Instant
 
 object ContactCache {
@@ -99,31 +100,37 @@ fun Long.moment(instantProvider: InstantProvider): String {
     return Instant.ofEpochMilli(this).toString()
 }
 
-fun process(cursor: Cursor, contentResolver: ContentResolver, payamakColumns: PayamakColumns, engine: UsabilityProcessorEngine): ReviewableProcessedPayamak {
+/** Reads the SMS at the cursor's current position into a [Payamak] attributed to [contact]. */
+fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact?): Payamak {
     val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
-    val address = addressValue.toLongOrNull()?.cellNumber()
+    val address = addressValue.cellNumberOrNull()
     val addressTitle = if (address == null) addressValue else null
-    val contactInfo = if (addressValue.isNotBlank()) ContactCache.getContact(addressValue, contentResolver) else null
-    val origin = Origin(address, addressTitle, contactInfo)
     val smsType = if (payamakColumns.typeIndex >= 0) {
         cursor.getInt(payamakColumns.typeIndex)
     } else {
         Payamak.MESSAGE_TYPE_INBOX
     }
-    val payamak = Payamak(
+    return Payamak(
         cursor.getLong(payamakColumns.idIndex),
         cursor.getLong(payamakColumns.dateIndex),
-        origin,
+        Origin(address, addressTitle, contact),
         cursor.getString(payamakColumns.bodyIndex) ?: "",
-        smsType
+        smsType,
+        readFlag(cursor, payamakColumns)
     )
+}
 
+fun process(
+    cursor: Cursor,
+    contentResolver: ContentResolver,
+    payamakColumns: PayamakColumns,
+    detector: PayamakUsabilityProcessorContract
+): ReviewableProcessedPayamak {
+    val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
+    val contactInfo = if (addressValue.isNotBlank()) ContactCache.getContact(addressValue, contentResolver) else null
+    val payamak = payamakFrom(cursor, payamakColumns, contactInfo)
     return ReviewableProcessedPayamak(
-        ProcessedPayamakModel(
-            cursor.getLong(payamakColumns.idIndex),
-            payamak,
-            engine.detect(payamak)
-        ),
+        ProcessedPayamakModel(payamak.id, payamak, detector.detect(payamak)),
         false
     )
 }
@@ -131,40 +138,24 @@ fun process(cursor: Cursor, contentResolver: ContentResolver, payamakColumns: Pa
 fun processFast(
     cursor: Cursor,
     payamakColumns: PayamakColumns,
-    engine: UsabilityProcessorEngine,
+    detector: PayamakUsabilityProcessorContract,
     cachedContact: Contact?
 ): ReviewableProcessedPayamak {
-    val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
-    val address = addressValue.toLongOrNull()?.cellNumber()
-    val addressTitle = if (address == null) addressValue else null
-    val origin = Origin(address, addressTitle, cachedContact)
-    val smsType = if (payamakColumns.typeIndex >= 0) {
-        cursor.getInt(payamakColumns.typeIndex)
-    } else {
-        Payamak.MESSAGE_TYPE_INBOX
-    }
-    val payamak = Payamak(
-        cursor.getLong(payamakColumns.idIndex),
-        cursor.getLong(payamakColumns.dateIndex),
-        origin,
-        cursor.getString(payamakColumns.bodyIndex) ?: "",
-        smsType
-    )
-
-    val sendStatus = when (smsType) {
+    val payamak = payamakFrom(cursor, payamakColumns, cachedContact)
+    val sendStatus = when (payamak.type) {
         Payamak.MESSAGE_TYPE_SENT -> no1.payamax.model.SmsSendStatus.SENT
         Payamak.MESSAGE_TYPE_OUTBOX, Payamak.MESSAGE_TYPE_QUEUED -> no1.payamax.model.SmsSendStatus.SENDING
         Payamak.MESSAGE_TYPE_FAILED -> no1.payamax.model.SmsSendStatus.FAILED
         else -> no1.payamax.model.SmsSendStatus.NONE
     }
-
     return ReviewableProcessedPayamak(
-        ProcessedPayamakModel(
-            cursor.getLong(payamakColumns.idIndex),
-            payamak,
-            engine.detect(payamak)
-        ),
+        ProcessedPayamakModel(payamak.id, payamak, detector.detect(payamak)),
         false,
         sendStatus
     )
+}
+
+private fun readFlag(cursor: Cursor, payamakColumns: PayamakColumns): Boolean {
+    if (payamakColumns.readIndex < 0) return true
+    return cursor.getInt(payamakColumns.readIndex) != 0
 }

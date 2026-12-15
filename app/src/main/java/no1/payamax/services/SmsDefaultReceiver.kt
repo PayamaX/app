@@ -1,5 +1,6 @@
 package no1.payamax.services
 
+import no1.payamax.contracts.cellNumberOrNull
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ContentValues
@@ -79,7 +80,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 }
 
                 val engine = try {
-                    KoinJavaComponent.get<UsabilityProcessorEngine>(UsabilityProcessorEngine::class.java)
+                    KoinJavaComponent.get<no1.payamax.contracts.PayamakUsabilityProcessorContract>(no1.payamax.contracts.PayamakUsabilityProcessorContract::class.java)
                 } catch (e: Exception) {
                     Log.e(TAG, "Unable to resolve UsabilityProcessorEngine", e)
                     null
@@ -100,7 +101,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     )
 
                     // 2. Classify message with PayamaX usability engine
-                    val cellNum = address.toLongOrNull()?.cellNumber()
+                    val cellNum = address.cellNumberOrNull()
                     val addressTitle = if (cellNum == null) address else null
                     val contactInfo = if (address.isNotBlank()) {
                         ContactCache.getContact(address, appContext.contentResolver)

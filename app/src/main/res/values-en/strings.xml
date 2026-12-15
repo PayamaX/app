@@ -6,8 +6,6 @@
     <string name="app_logo_desc">PayamaX Logo</string>
 
     <!-- Navigation Strings -->
-    <string name="nav_home">Home</string>
-    <string name="nav_profile">Profile</string>
     <string name="nav_back">Back</string>
     <string name="nav_search">Search</string>
     <string name="nav_clear">Clear</string>
@@ -51,9 +49,7 @@
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
 
     <!-- Category Filters & Messages -->
-    <string name="category_useful">Useful Messages</string>
-    <string name="category_spam">Spam &amp; Promo</string>
-    <string name="category_all">All</string>
+    <string name="category_other">Other messages</string>
     <string name="search_placeholder">Search sender or message text&#8230;</string>
     <string name="empty_messages">No messages found in this category</string>
 
@@ -258,4 +254,11 @@
     <string name="onboarding_default_action">Set as Default SMS App</string>
     <string name="onboarding_default_skip">Maybe Later, Enter App</string>
     <string name="replay_onboarding_title">Replay Onboarding Tour</string>
+    <string name="time_just_now">Just now</string>
+    <string name="time_minutes_ago">%1$s min ago</string>
+    <string name="time_hours_ago">%1$s h ago</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="time_days_ago">%1$s days ago</string>
+    <string name="detection_report_open">View detection report</string>
+    <string name="unread_indicator">Unread</string>
 </resources>

@@ -1,13 +1,11 @@
 <resources>
     <string name="app_name">PayamaX</string>
     <string name="app_title">پیامکص</string>
-    <string name="app_title_full">پیامکص | PayamaX</string>
+    <string name="app_title_full">پیامکص</string>
     <string name="app_subtitle">فیلتر و مدیریت هوشمند پیامک‌ها</string>
     <string name="app_logo_desc">لوگوی پیامکص</string>
 
     <!-- Navigation Strings -->
-    <string name="nav_home">صفحه اصلی</string>
-    <string name="nav_profile">پروفایل</string>
     <string name="nav_back">بازگشت</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_clear">پاک کردن</string>
@@ -51,10 +49,8 @@
     <string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
 
     <!-- Category Filters & Messages -->
-    <string name="category_useful">پیام‌های مفید</string>
-    <string name="category_spam">اسپم و تبلیغاتی</string>
-    <string name="category_all">همه</string>
-    <string name="search_placeholder">جستجو در فرستنده یا متن پیامک...</string>
+    <string name="category_other">سایر پیام‌ها</string>
+    <string name="search_placeholder">جستجو در فرستنده یا متن پیامک#8230;</string>
     <string name="empty_messages">پیامکی در این دسته‌بندی یافت نشد</string>
 
     <!-- Usability Titles -->
@@ -258,4 +254,11 @@
     <string name="onboarding_default_action">تنظیم به عنوان برنامه پیش‌فرض</string>
     <string name="onboarding_default_skip">فعلاً نه، ورود به برنامه</string>
     <string name="replay_onboarding_title">مشاهده مجدد راهنمای شروع برنامه</string>
+    <string name="time_just_now">همین الان</string>
+    <string name="time_minutes_ago">%1$s دقیقه پیش</string>
+    <string name="time_hours_ago">%1$s ساعت پیش</string>
+    <string name="time_yesterday">دیروز</string>
+    <string name="time_days_ago">%1$s روز پیش</string>
+    <string name="detection_report_open">مشاهده گزارش تشخیص</string>
+    <string name="unread_indicator">خوانده نشده</string>
 </resources>

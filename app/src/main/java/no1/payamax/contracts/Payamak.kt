@@ -5,7 +5,8 @@ data class Payamak(
     val received: Long,
     val origin: Origin,
     val body: String,
-    val type: Int = MESSAGE_TYPE_INBOX
+    val type: Int = MESSAGE_TYPE_INBOX,
+    val read: Boolean = true
 ) {
     val isOutgoing: Boolean
         get() = type != MESSAGE_TYPE_INBOX

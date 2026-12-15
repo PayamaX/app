@@ -119,7 +119,7 @@ fun ConversationBubbleComposable(
                     }
                 }
 
-                Text(
+                DirectionalText(
                     text = message.pp.payamak.body,
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = textColor

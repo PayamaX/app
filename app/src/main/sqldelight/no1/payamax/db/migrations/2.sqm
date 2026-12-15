@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS PayamakEntity(
+    payamak_id INTEGER PRIMARY KEY NOT NULL,
+    origin TEXT NOT NULL,
+    body TEXT NOT NULL,
+    received INTEGER NOT NULL,
+    type INTEGER NOT NULL,
+    read INTEGER NOT NULL,
+    usability_class TEXT NOT NULL,
+    rate REAL NOT NULL,
+    process_results TEXT NOT NULL,
+    rules_fingerprint TEXT NOT NULL,
+    processed_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);

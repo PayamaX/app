@@ -1,5 +1,6 @@
 package no1.payamax.vm
 
+import no1.payamax.contracts.cellNumberOrNull
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
@@ -25,7 +26,7 @@ import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
 import no1.payamax.services.PayamakColumns
 import no1.payamax.services.SmsSenderService
-import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.ContactCache
 import no1.payamax.utils.SmsAddressUtils
 import no1.payamax.utils.processFast
@@ -84,11 +85,36 @@ class ThreadConversationViewModel : ViewModel() {
         return selection to candidates.toTypedArray()
     }
 
+    /**
+     * Marks unread inbox messages of this thread as read. Only the default SMS app may write to
+     * the SMS provider, so failures are expected otherwise and are ignored.
+     */
+    private fun markThreadAsRead(
+        contentResolver: ContentResolver,
+        selection: String,
+        selectionArgs: Array<String>
+    ) {
+        try {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.Telephony.Sms.READ, 1)
+                put(android.provider.Telephony.Sms.SEEN, 1)
+            }
+            contentResolver.update(
+                Uri.parse("content://sms"),
+                values,
+                "read = 0 AND type = ${Payamak.MESSAGE_TYPE_INBOX} AND ($selection)",
+                selectionArgs
+            )
+        } catch (e: Exception) {
+            Log.d("ThreadConv", "Could not mark thread as read: ${e.message}")
+        }
+    }
+
     fun loadThread(
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: UsabilityProcessorEngine
+        engine: PayamakUsabilityProcessorContract
     ) {
         if (loadedAddress == address && (messages.isNotEmpty() || !isLoading)) {
             return
@@ -134,6 +160,8 @@ class ThreadConversationViewModel : ViewModel() {
 
                 Log.d("ThreadConv", "loadThread finished for address='$address', loaded=${initialList.size}, canReply=$canReply")
 
+                markThreadAsRead(contentResolver, selection, selectionArgs)
+
                 withContext(Dispatchers.Main) {
                     cachedContact = contactInfo
                     messages.addAll(initialList)
@@ -157,7 +185,7 @@ class ThreadConversationViewModel : ViewModel() {
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: UsabilityProcessorEngine
+        engine: PayamakUsabilityProcessorContract
     ) {
         if (!hasMore || isPageLoading || isLoading) return
         isPageLoading = true
@@ -224,7 +252,7 @@ class ThreadConversationViewModel : ViewModel() {
         val tempId = tempIdGenerator.getAndDecrement()
         val normalizedDest = SmsAddressUtils.normalizeSmsDestination(address)
         val digitsOnly = normalizedDest.filter { it.isDigit() }
-        val cellNum = digitsOnly.toLongOrNull()?.cellNumber()
+        val cellNum = normalizedDest.cellNumberOrNull() ?: digitsOnly.toLongOrNull()?.cellNumber()
         val origin = Origin(
             number = cellNum,
             title = if (cellNum == null) normalizedDest else null,
@@ -314,7 +342,7 @@ class ThreadConversationViewModel : ViewModel() {
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: UsabilityProcessorEngine
+        engine: PayamakUsabilityProcessorContract
     ) {
         loadedAddress = null
         loadThread(contentResolver, address, title, engine)

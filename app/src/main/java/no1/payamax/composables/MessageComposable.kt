@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -65,7 +68,8 @@ fun MessageComposable(
     onUserCommentChanged: ((String) -> Unit)? = null,
     calendarType: CalendarType = CalendarType.PERSIAN,
     isReported: Boolean = false,
-    maxBodyLines: Int = 3,
+    maxBodyLines: Int = Int.MAX_VALUE,
+    now: Long = System.currentTimeMillis(),
 ) {
     val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else msgValue.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
@@ -141,15 +145,17 @@ fun MessageComposable(
                     Spacer(modifier = Modifier.width(spacing.small + 2.dp))
 
                     Column {
-                        Text(
+                        OriginText(
                             text = msgValue.pp.payamak.origin.displayable(),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(spacing.extraSmall))
-                        PersianDateTimeChips(timeInMillis = msgValue.pp.payamak.received, calendarType = calendarType)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        RelativeTimeText(
+                            timeInMillis = msgValue.pp.payamak.received,
+                            now = now,
+                            calendarType = calendarType
+                        )
                     }
                 }
 
@@ -162,21 +168,27 @@ fun MessageComposable(
                     if (isReported) {
                         ReportedPayamakIcon()
                     }
-                    UsabilityPill(usabilityClass = usabilityClass)
+                    UsabilityPill(
+                        usabilityClass = usabilityClass,
+                        onClick = if (!isReportMode) {
+                            { onClicked(msgValue.pp.id) }
+                        } else null
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(spacing.mediumSmall))
 
-            Text(
+            DirectionalText(
                 text = msgValue.pp.payamak.body,
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (isReportMode && isSelected) Int.MAX_VALUE else maxBodyLines,
                 overflow = if ((isReportMode && isSelected) || maxBodyLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis
             )
 
-            if (isReportMode && isSelected) {
+            if (isReportMode) {
                 Spacer(modifier = Modifier.height(spacing.mediumSmall))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(spacing.small))
@@ -346,19 +358,54 @@ fun ReportedPayamakIcon() {
 }
 
 @Composable
-fun UsabilityPill(usabilityClass: PayamakUsabilityClass) {
+fun UsabilityPill(
+    usabilityClass: PayamakUsabilityClass,
+    onClick: (() -> Unit)? = null,
+) {
     val (bgColor, textColor, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f))
-    ) {
-        Text(
-            text = getUsabilityPersianTitle(usabilityClass),
-            modifier = Modifier.padding(horizontal = spacing.small + 2.dp, vertical = spacing.extraSmall),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = textColor
+    val label = getUsabilityPersianTitle(usabilityClass)
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.padding(
+                start = spacing.small + 2.dp,
+                end = if (onClick != null) spacing.small - 2.dp else spacing.small + 2.dp,
+                top = spacing.extraSmall,
+                bottom = spacing.extraSmall
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = textColor
+            )
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = textColor.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+    val detectionReportLabel = stringResource(R.string.detection_report_open)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(999.dp),
+            color = bgColor,
+            border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f)),
+            modifier = Modifier.semantics { contentDescription = "$label – $detectionReportLabel" },
+            content = content
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = bgColor,
+            border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f)),
+            content = content
         )
     }
 }

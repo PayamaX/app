@@ -6,7 +6,11 @@ import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import androidx.sqlite.db.SupportSQLiteDatabase
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
+import no1.payamax.modules.payamak.AndroidSmsSource
+import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.db.PayamakEntity
 import no1.payamax.db.PayamaxDatabase
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.modules.rankedorigin.RankedOriginContract
@@ -62,13 +66,39 @@ val appModule = module {
                             "ALTER TABLE PayamakReportEntity ADD COLUMN payamak_id INTEGER NOT NULL DEFAULT 0"
                         )
                     }
+                    // Same safety net as above for installs whose schema version skipped migration 2.
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS PayamakEntity(
+                            payamak_id INTEGER PRIMARY KEY NOT NULL,
+                            origin TEXT NOT NULL,
+                            body TEXT NOT NULL,
+                            received INTEGER NOT NULL,
+                            type INTEGER NOT NULL,
+                            read INTEGER NOT NULL,
+                            usability_class TEXT NOT NULL,
+                            rate REAL NOT NULL,
+                            process_results TEXT NOT NULL,
+                            rules_fingerprint TEXT NOT NULL,
+                            processed_at INTEGER NOT NULL
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received)")
                 }
             }
         )
     }
-    single { PayamaxDatabase(get(), RankedOriginEntity.Adapter(EnumColumnAdapter())) }
+    single {
+        PayamaxDatabase(
+            driver = get(),
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
+        )
+    }
     single { get<PayamaxDatabase>().rankedOriginQueries }
     single { get<PayamaxDatabase>().payamakReportQueries }
+    single { get<PayamaxDatabase>().payamakEntityQueries }
     single<RankedOriginContract> {
         RankedOriginService(
             get(),
@@ -95,4 +125,14 @@ val appModule = module {
     factoryOf(::TitledOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ThreadConversationViewModel)
     single { UsabilityProcessorEngine(getAll()) }
+    // Cached detector used by every screen; the raw engine stays available for reports.
+    single {
+        PayamakStoreService(
+            smsSource = AndroidSmsSource(get()),
+            queries = get(),
+            engine = get<UsabilityProcessorEngine>(),
+            rules = get<RankedOriginProcessor>(),
+        )
+    }
+    single<PayamakUsabilityProcessorContract> { get<PayamakStoreService>() }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import org.koin.java.KoinJavaComponent.inject
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     onReplayOnboarding: (() -> Unit)? = null
 ) {
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
@@ -69,7 +71,9 @@ fun ProfileScreen(
 
     PayamaxScaffold(
         title = stringResource(R.string.profile_settings_title),
-        modifier = modifier
+        modifier = modifier,
+        navigationIcon = if (onBack != null) Icons.AutoMirrored.Filled.ArrowBack else null,
+        onNavigationIconClick = onBack
     ) { paddingValues ->
         Column(
             modifier = Modifier

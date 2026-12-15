@@ -1,0 +1,209 @@
+package no1.payamax.modules.payamak
+
+import android.database.Cursor
+import app.cash.sqldelight.EnumColumnAdapter
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.synchronous
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import no1.payamax.contracts.Contact
+import no1.payamax.contracts.Origin
+import no1.payamax.contracts.Payamak
+import no1.payamax.contracts.PayamakUsabilityClass
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
+import no1.payamax.contracts.Usability
+import no1.payamax.contracts.UsabilityRate
+import no1.payamax.db.PayamakEntity
+import no1.payamax.db.PayamaxDatabase
+import no1.payamax.db.RankedOriginEntity
+import no1.payamax.model.ProcessResult
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.lang.reflect.Proxy
+
+class PayamakStoreServiceTest {
+
+    private lateinit var database: PayamaxDatabase
+    private lateinit var scope: CoroutineScope
+
+    /** Counts calls and classifies by sender: "SPAM" is spam, anything else is usable. */
+    private val engine = object : PayamakUsabilityProcessorContract {
+        var calls = 0
+        override fun detect(payamak: Payamak): Usability {
+            calls++
+            val spam = payamak.origin.title == "SPAM"
+            return Usability(
+                if (spam) PayamakUsabilityClass.Spam else PayamakUsabilityClass.Usable,
+                UsabilityRate(if (spam) 0.1 else 0.8),
+                listOf(ProcessResult("Rule", true, 0.5, ""))
+            )
+        }
+    }
+
+    private val rules = object : VerdictRules {
+        override var rulesFingerprint: String? = "v1"
+        override suspend fun ensureLoaded() {}
+    }
+
+    private val inbox = mutableListOf<Row>()
+
+    private val smsSource = object : SmsSource {
+        override fun hasPermission() = true
+        override fun queryAll(): Cursor = fakeCursor(inbox.sortedByDescending { it.date })
+        override fun contactFor(address: String): Contact? = null
+    }
+
+    @Before
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        PayamaxDatabase.Schema.synchronous().create(driver)
+        database = PayamaxDatabase(
+            driver = driver,
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
+        )
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+    }
+
+    private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, rules, scope)
+
+    private suspend fun rows(store: PayamakStoreService): List<PayamakEntity> {
+        withTimeout(5_000) { store.awaitWrites() }
+        return database.payamakEntityQueries.listAll().awaitAsList()
+    }
+
+    @Test
+    fun `sync classifies and stores every message once`() = runBlocking {
+        inbox += Row(1, 1000, "SPAM", "buy now", read = true)
+        inbox += Row(2, 2000, "BANK", "code 1234", read = false)
+        val store = newStore()
+
+        store.sync()
+        val stored = rows(store).associateBy { it.payamak_id }
+
+        assertEquals(2, engine.calls)
+        assertEquals(PayamakUsabilityClass.Spam, stored.getValue(1).usability_class)
+        assertEquals(PayamakUsabilityClass.Usable, stored.getValue(2).usability_class)
+        assertEquals(0L, stored.getValue(2).read)
+
+        store.sync()
+        assertEquals("unchanged messages are not re-classified", 2, engine.calls)
+    }
+
+    @Test
+    fun `detect answers from the cache after a sync`() = runBlocking {
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+
+        val usability = store.detect(inbox[0].toPayamak())
+
+        assertEquals(PayamakUsabilityClass.Usable, usability.clazz)
+        assertEquals(1, engine.calls)
+    }
+
+    @Test
+    fun `a new rules fingerprint makes cached verdicts stale`() = runBlocking {
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+
+        rules.rulesFingerprint = "v2"
+        store.detect(inbox[0].toPayamak())
+
+        assertEquals(2, engine.calls)
+        assertEquals("v2", rows(store).single().rules_fingerprint)
+    }
+
+    @Test
+    fun `changed body is re-classified and read changes are stored`() = runBlocking {
+        inbox += Row(1, 1000, "BANK", "code 1234", read = false)
+        val store = newStore()
+        store.sync()
+
+        inbox[0] = inbox[0].copy(read = true)
+        store.sync()
+        assertEquals(1, engine.calls)
+        assertEquals(1L, rows(store).single().read)
+
+        inbox[0] = inbox[0].copy(body = "another body")
+        store.sync()
+        assertEquals(2, engine.calls)
+        assertEquals("another body", rows(store).single().body)
+    }
+
+    @Test
+    fun `deleted messages are removed and verdicts survive a restart`() = runBlocking {
+        inbox += Row(1, 1000, "SPAM", "buy now", read = true)
+        inbox += Row(2, 2000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+
+        inbox.removeAll { it.id == 1L }
+        store.sync()
+        assertEquals(listOf(2L), rows(store).map { it.payamak_id })
+
+        // A fresh service (next app launch) reuses the stored verdicts.
+        val restarted = newStore()
+        restarted.sync()
+        assertEquals(2, engine.calls)
+        assertTrue(restarted.state.value is PayamakStoreService.SyncState.Done)
+    }
+
+    private data class Row(
+        val id: Long,
+        val date: Long,
+        val address: String,
+        val body: String,
+        val read: Boolean,
+        val type: Int = Payamak.MESSAGE_TYPE_INBOX,
+    ) {
+        fun toPayamak() = Payamak(id, date, Origin(null, address, null), body, type, read)
+    }
+
+    /** Minimal in-memory [Cursor]; only what PayamakColumns / payamakFrom / sync use. */
+    private fun fakeCursor(rows: List<Row>): Cursor {
+        val columns = listOf("_id", "date", "address", "body", "type", "read")
+        var position = -1
+        return Proxy.newProxyInstance(
+            Cursor::class.java.classLoader,
+            arrayOf(Cursor::class.java)
+        ) { _, method, args ->
+            fun value(index: Int): Any = rows[position].let {
+                when (columns[index]) {
+                    "_id" -> it.id
+                    "date" -> it.date
+                    "address" -> it.address
+                    "body" -> it.body
+                    "type" -> it.type
+                    else -> if (it.read) 1 else 0
+                }
+            }
+            when (method.name) {
+                "getColumnIndex" -> columns.indexOf(args[0] as String)
+                "getCount" -> rows.size
+                "moveToNext" -> (++position < rows.size)
+                "moveToFirst" -> { position = 0; rows.isNotEmpty() }
+                "getString" -> value(args[0] as Int).toString()
+                "getLong" -> (value(args[0] as Int) as Number).toLong()
+                "getInt" -> (value(args[0] as Int) as Number).toInt()
+                "isClosed" -> false
+                "close" -> Unit
+                else -> throw UnsupportedOperationException(method.name)
+            }
+        } as Cursor
+    }
+}

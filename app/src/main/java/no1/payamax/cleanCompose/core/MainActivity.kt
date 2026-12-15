@@ -34,6 +34,8 @@ import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ComposeMessage
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessageRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRoute
+import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
+import no1.payamax.composables.ProfileScreen
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.SplashRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
@@ -188,6 +190,13 @@ class MainActivity : ComponentActivity() {
                             ComposeMessageScreen(
                                 contentResolver = contentResolver,
                                 navController = navController
+                            )
+                        }
+
+                        composable<AppRoute.SettingsRoute> {
+                            ProfileScreen(
+                                onBack = { navController.popBackStack() },
+                                onReplayOnboarding = { navController.navigate(OnboardingRoute) }
                             )
                         }
 

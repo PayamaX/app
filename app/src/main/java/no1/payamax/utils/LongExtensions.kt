@@ -14,11 +14,13 @@ fun Long.dayOfWeek(): String {
     return PersianCalendarConstants.persianWeekDays[calendar.get(Calendar.DAY_OF_WEEK) % 7]
 }
 
+/** Date with its weekday first, e.g. "شنبه ۱۵ آذر ۱۴۰۵". */
 fun Long.toFormattedDateString(calendarType: CalendarType = CalendarType.PERSIAN): String {
-    return when (calendarType) {
+    val date = when (calendarType) {
         CalendarType.PERSIAN -> toPersianDateString()
         CalendarType.GREGORIAN -> toGregorianDateString()
     }
+    return "${dayOfWeek()} $date"
 }
 
 fun Long.toGregorianDateString(): String {
