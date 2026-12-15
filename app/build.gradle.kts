@@ -80,6 +80,17 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // Shared project debug key, so every machine and CI signs with the same certificate.
+            storeFile = file("debug.keystore")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
