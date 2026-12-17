@@ -34,16 +34,20 @@ object NotificationPermissionHelper {
             if (!runtimeGranted) return false
         }
 
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            return false
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            val channel = manager?.getNotificationChannel(SmsNotificationManager.CHANNEL_ID_INCOMING_SMS)
-            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+        try {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                 return false
             }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                val channel = manager?.getNotificationChannel(SmsNotificationManager.CHANNEL_ID_INCOMING_SMS)
+                if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                    return false
+                }
+            }
+        } catch (_: Throwable) {
+            return false
         }
 
         return true

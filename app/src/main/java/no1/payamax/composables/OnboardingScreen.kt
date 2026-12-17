@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -100,6 +101,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.core.app.ActivityCompat
@@ -112,6 +114,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
+import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.services.SmsNotificationManager
@@ -122,18 +125,27 @@ import no1.payamax.utils.UserPreferences
 import no1.payamax.utils.toPersianDigits
 import org.koin.java.KoinJavaComponent
 import kotlin.math.absoluteValue
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val ONBOARDING_PAGE_COUNT = 4
 
 @Composable
-fun OnboardingScreen(navController: NavHostController) {
+fun OnboardingScreen(navController: NavHostController? = null) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     val spacing = MaterialTheme.spacing
+    val isInspectionMode = androidx.compose.ui.platform.LocalInspectionMode.current
 
-    val userPreferences = remember { KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java) }
+    val userPreferences = remember(isInspectionMode) {
+        if (!isInspectionMode) {
+            KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)
+        } else {
+            null
+        }
+    }
 
     val pagerState = rememberPagerState(
         initialPage = 0,
@@ -169,7 +181,7 @@ fun OnboardingScreen(navController: NavHostController) {
         hasSmsPermission = checkSmsGranted()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
         isDefaultSmsApp = DefaultSmsHelper.isDefaultSmsApp(context)
-        if (isDefaultSmsApp) {
+        if (isDefaultSmsApp && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -201,9 +213,9 @@ fun OnboardingScreen(navController: NavHostController) {
         if (!hasNotifPermission) {
             NotificationPermissionSession.skippedForSession = true
         }
-        userPreferences.setDismissDefaultSmsPrompt(neverShowAgain = true)
-        userPreferences.setOnboardingCompleted(true)
-        navController.navigate(
+        userPreferences?.setDismissDefaultSmsPrompt(neverShowAgain = true)
+        userPreferences?.setOnboardingCompleted(true)
+        navController?.navigate(
             MessagesRoute(
                 listOf(
                     PayamakUsabilityClass.Important,
@@ -228,7 +240,7 @@ fun OnboardingScreen(navController: NavHostController) {
         refreshAllStatuses()
         if (granted || hasContactsPermission) {
             scope.launch {
-                delay(320L)
+                delay(320L.milliseconds)
                 animateToPageSmoothly(2)
             }
         }
@@ -241,7 +253,7 @@ fun OnboardingScreen(navController: NavHostController) {
         refreshAllStatuses()
         if (hasSmsPermission && hasNotifPermission) {
             scope.launch {
-                delay(320L)
+                delay(320L.milliseconds)
                 animateToPageSmoothly(3)
             }
         }
@@ -253,7 +265,7 @@ fun OnboardingScreen(navController: NavHostController) {
         refreshAllStatuses()
         if (DefaultSmsHelper.isDefaultSmsApp(context)) {
             scope.launch {
-                delay(350L)
+                delay(350L.milliseconds)
                 completeOnboardingAndEnter()
             }
         }
@@ -1336,3 +1348,86 @@ private fun Context.findHostActivity(): Activity? {
     }
     return null
 }
+
+// region Previews
+
+@Preview(name = "Full Screen", showBackground = true, locale = "fa", heightDp = 800)
+@Preview(name = "Full Screen (dark)", showBackground = true, locale = "fa", heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun OnboardingScreenFullPreview() {
+    PayamaxTheme {
+        OnboardingScreen()
+    }
+}
+
+@Composable
+private fun OnboardingPagePreviewContainer(content: @Composable () -> Unit) {
+    PayamaxTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MaterialTheme.spacing.large, vertical = MaterialTheme.spacing.small),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Preview(name = "Welcome", showBackground = true, locale = "fa", heightDp = 800)
+@Preview(name = "Welcome (dark)", showBackground = true, locale = "fa", heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WelcomeOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        WelcomeOnboardingPage(haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Contacts - not granted", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun ContactsOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        ContactsOnboardingPage(isGranted = false, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Contacts - granted", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun ContactsOnboardingPageGrantedPreview() {
+    OnboardingPagePreviewContainer {
+        ContactsOnboardingPage(isGranted = true, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "SMS & notifications - partial", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun SmsAndNotifOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        SmsAndNotifOnboardingPage(
+            isSmsGranted = true,
+            isNotifGranted = false,
+            haloScale = 1f,
+            parallaxProvider = { 0f }
+        )
+    }
+}
+
+@Preview(name = "Default SMS - not default", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun DefaultSmsOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        DefaultSmsOnboardingPage(isDefaultSms = false, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Default SMS - is default", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun DefaultSmsOnboardingPageGrantedPreview() {
+    OnboardingPagePreviewContainer {
+        DefaultSmsOnboardingPage(isDefaultSms = true, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+// endregion

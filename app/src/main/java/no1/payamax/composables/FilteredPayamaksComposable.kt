@@ -180,7 +180,7 @@ fun getThreadKey(msg: ReviewableProcessedPayamak): String {
         return "contact_${origin.contact.id}"
     }
     val numberStr = origin.number?.displayable() ?: ""
-    val digits = (if (numberStr.isNotEmpty()) numberStr else (origin.title ?: "")).filter { it.isDigit() }
+    val digits = (numberStr.ifEmpty { (origin.title ?: "") }).filter { it.isDigit() }
     if (digits.length >= 7) {
         return "num_${digits.takeLast(10)}"
     }
@@ -263,7 +263,7 @@ fun FilteredPayamaksComposable(
     // Counted in the ViewModel so coming back from another screen counts as a resume too.
     var resumeCount by remember { mutableIntStateOf(homeList.resumeCount) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) { // HERE
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 homeList.resumeCount++

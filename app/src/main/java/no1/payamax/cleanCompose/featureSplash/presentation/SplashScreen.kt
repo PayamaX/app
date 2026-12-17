@@ -41,6 +41,7 @@ import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRout
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.utils.UserPreferences
 import org.koin.java.KoinJavaComponent
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SplashScreen(navController: NavHostController) {
@@ -60,7 +61,7 @@ fun SplashScreen(navController: NavHostController) {
                 easing = { OvershootInterpolator(2.5f).getInterpolation(it) }
             )
         )
-        delay(400L)
+        delay(400L.milliseconds)
         if (!userPreferences.hasCompletedOnboarding()) {
             navController.navigate(OnboardingRoute) {
                 popUpTo(0) { inclusive = true }
