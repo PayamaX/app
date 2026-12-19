@@ -49,7 +49,7 @@
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
 
     <!-- Category Filters & Messages -->
-    <string name="search_placeholder">Search sender or message text&#8230;</string>
+    <string name="search_placeholder">Search sender or message text…</string>
     <string name="empty_messages">No messages found in this category</string>
     <string name="processing_messages">Processing messages: %1$d of %2$d</string>
 
@@ -152,16 +152,17 @@
 
     <!-- Conversation & Compose Strings -->
     <string name="compose_new_message">New Message</string>
-    <string name="compose_message_placeholder">Text message&#8230;</string>
+    <string name="compose_message_placeholder">Text message…</string>
     <string name="compose_send">Send</string>
     <string name="compose_to_label">To</string>
-    <string name="compose_to_placeholder">Type a name or phone number&#8230;</string>
+    <string name="compose_to_placeholder">Type a name or phone number…</string>
     <string name="compose_start_chat_with">Send to %1$s</string>
     <string name="compose_contacts_header">Contacts</string>
     <string name="compose_no_contacts">No matching contacts</string>
     <string name="compose_invalid_number">Please enter a valid phone number</string>
     <string name="compose_empty_conversation">No messages yet. Type a message to start the conversation!</string>
-    <string name="sms_sending">Sending&#8230;</string>
+    <string name="sms_sending">Sending…</string>
+    <string name="thread_sent_by_you">You:</string>
     <string name="sms_sent">Sent</string>
     <string name="sms_failed">Failed — tap to retry</string>
     <string name="sms_send_permission_required">SEND_SMS permission is required to send text messages</string>

@@ -3,14 +3,50 @@ package no1.payamax.model
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 
+/**
+ * One conversation. [latestMessage] is the latest received message, which the category and reports
+ * are based on; it is a sent one only if nothing was received. [lastSent] is set when the user has
+ * sent something after it.
+ */
 data class PayamakThread(
     val key: String,
     val address: String,
     val origin: Origin,
     val latestMessage: ReviewableProcessedPayamak,
     val messages: List<ReviewableProcessedPayamak> = listOf(latestMessage),
-    val messageCount: Int = messages.size
-)
+    val messageCount: Int = messages.size,
+    val lastSent: Payamak? = null,
+) {
+    /** The newest message in either direction, which the list shows and is sorted by. */
+    val newest: Payamak
+        get() = lastSent ?: latestMessage.pp.payamak
+
+    fun matchesSearch(query: String): Boolean =
+        query.isEmpty() ||
+            origin.displayable().contains(query, ignoreCase = true) ||
+            address.contains(query, ignoreCase = true) ||
+            latestMessage.pp.payamak.body.contains(query, ignoreCase = true) ||
+            lastSent?.body?.contains(query, ignoreCase = true) == true
+}
+
+/** [PayamakThread.latestMessage] and [PayamakThread.lastSent] before there is a verdict. */
+data class Conversation(val message: Payamak, val lastSent: Payamak?) {
+    val newest: Payamak get() = lastSent ?: message
+
+    /** What is left when the messages with [isDeleted] ids are gone; null if [message] is. */
+    fun without(isDeleted: (Long) -> Boolean): Conversation? = when {
+        isDeleted(message.id) -> null
+        lastSent != null && isDeleted(lastSent.id) -> copy(lastSent = null)
+        else -> this
+    }
+
+    /** The conversation with a new message that is dated before [newest]; null if it changes nothing. */
+    fun withEarlier(payamak: Payamak): Conversation? {
+        val isLatestReceived = !payamak.isOutgoing && newest.isOutgoing &&
+            (message.isOutgoing || payamak.received > message.received)
+        return if (isLatestReceived) Conversation(payamak, lastSent = newest) else null
+    }
+}
 
 /** Groups messages of one conversation: by contact, else by number, else by sender title. */
 fun threadKeyOf(payamak: Payamak): String {
@@ -30,9 +66,13 @@ fun threadKeyOf(payamak: Payamak): String {
     return "addr_${payamak.id}"
 }
 
-fun threadOf(message: ReviewableProcessedPayamak, key: String = threadKeyOf(message.pp.payamak)): PayamakThread {
+fun threadOf(
+    message: ReviewableProcessedPayamak,
+    key: String = threadKeyOf(message.pp.payamak),
+    lastSent: Payamak? = null,
+): PayamakThread {
     val origin = message.pp.payamak.origin
     val address = origin.number?.let { if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString() }
         ?: (origin.title ?: origin.displayable())
-    return PayamakThread(key = key, address = address, origin = origin, latestMessage = message)
+    return PayamakThread(key = key, address = address, origin = origin, latestMessage = message, lastSent = lastSent)
 }

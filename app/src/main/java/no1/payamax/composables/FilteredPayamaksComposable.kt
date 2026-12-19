@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Report
@@ -56,6 +55,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import no1.payamax.utils.smsChanges
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -140,6 +142,12 @@ fun FilteredPayamaksComposable(
     LaunchedEffect(resumeCount) {
         if (resumeCount > 1) homeList.onReturned(contentResolver)
     }
+    // Show messages that arrive, are sent or are deleted while the list is open.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            contentResolver.smsChanges().collect { homeList.onMessagesChanged(contentResolver) }
+        }
+    }
 
     // Intercept back button when in report or delete mode
     BackHandler(enabled = reportController.isActive || deleteController.isActive) {
@@ -165,10 +173,7 @@ fun FilteredPayamaksComposable(
         derivedStateOf {
             threads.filter { thread ->
                 activeTypes.contains(thread.latestMessage.pp.activeUsabilityClass) &&
-                        (searchQuery.isEmpty() ||
-                                thread.origin.displayable().contains(searchQuery, ignoreCase = true) ||
-                                thread.address.contains(searchQuery, ignoreCase = true) ||
-                                thread.latestMessage.pp.payamak.body.contains(searchQuery, ignoreCase = true))
+                        thread.matchesSearch(searchQuery)
             }
         }
     }
@@ -411,7 +416,7 @@ fun FilteredPayamaksComposable(
                                             },
                                             leadingIcon = {
                                                 Icon(
-                                                    imageVector = Icons.Default.Flag,
+                                                    imageVector = ReportIcon,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )

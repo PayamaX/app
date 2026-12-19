@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
+import no1.payamax.model.Conversation
 import no1.payamax.model.PayamakThread
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
@@ -32,24 +33,26 @@ import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.modules.payamak.StoredVerdicts
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.services.PayamakColumns
+import no1.payamax.utils.CONVERSATION_TYPES_SELECTION
 import no1.payamax.utils.ContactCache
 import no1.payamax.utils.payamakFrom
+import no1.payamax.utils.storedAddressSpellings
 
 /**
  * Holds the home list while the user is on another screen (a conversation, a message's detection
  * report, settings). Navigation disposes the home composable, so anything kept in `remember` would
  * be rebuilt from the top on return and the scroll position would be lost.
  *
- * The list never classifies messages itself. It reads a batch from the inbox and looks the verdicts
- * up in [store]: conversations with a verdict go to [threads], the others wait in [pending] until
+ * The list never classifies messages itself. It reads a batch of received and sent
+ * messages and looks the verdicts up in [store]: conversations with a verdict go to [threads], the others wait in [pending] until
  * the running sync or the store's process queue has handled them.
  */
 class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
-    /** Conversations whose latest message has a verdict, newest first. */
+    /** Conversations whose latest received message has a verdict, newest first. */
     val threads = mutableStateListOf<PayamakThread>()
 
-    /** Latest message by thread key, for conversations still without a verdict. Main thread only. */
-    private val pending = LinkedHashMap<String, Payamak>()
+    /** Conversations still without a verdict, by thread key. Main thread only. */
+    private val pending = LinkedHashMap<String, Conversation>()
 
     /** Number of loaded conversations waiting to be processed. */
     var pendingCount by mutableIntStateOf(0)
@@ -75,6 +78,13 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
 
     private val verdictMutex = Mutex()
 
+    /** Held while messages are read and added to [pending], so older ones never replace newer ones. */
+    private val readMutex = Mutex()
+
+    /** Highest message id when the messages were last read; new messages get higher ones. */
+    @Volatile
+    private var highestSeenId = 0L
+
     init {
         viewModelScope.launch {
             val syncRunning = store.syncState.map { it is SyncState.Running }.distinctUntilChanged()
@@ -83,13 +93,16 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         }
     }
 
-    /** The inbox cursor the list pages through; queried once and closed with the ViewModel. */
-    fun inboxCursor(contentResolver: ContentResolver): Cursor? {
+    /** The cursor over all messages the list pages through; queried once and closed with the ViewModel. */
+    fun smsCursor(contentResolver: ContentResolver): Cursor? {
         cursor?.let { if (!it.isClosed) return it }
         return synchronized(inboxLock) {
-            cursor?.takeIf { !it.isClosed } ?: contentResolver.query(
-                "content://sms/inbox".toUri(), INBOX_PROJECTION, null, null, "date desc"
-            ).also { cursor = it }
+            cursor?.takeIf { !it.isClosed } ?: run {
+                highestSeenId = highestId(contentResolver)
+                contentResolver.query(
+                    "content://sms".toUri(), SMS_PROJECTION, CONVERSATION_TYPES_SELECTION, null, "date desc"
+                ).also { cursor = it }
+            }
         }
     }
 
@@ -104,12 +117,15 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
             try {
                 var found = 0
                 do {
-                    val batch = withContext(Dispatchers.IO) { readBatch(contentResolver, cursorOffset) }
-                    cursorOffset = batch.nextOffset
-                    hasMoreToLoad = !batch.reachedEnd
-                    pending.putAll(batch.latestByThread)
-                    pendingCount = pending.size
-                    val ids = batch.latestByThread.values.mapTo(HashSet()) { it.id }
+                    val batch = readMutex.withLock {
+                        withContext(Dispatchers.IO) { readBatch(contentResolver, cursorOffset) }.also {
+                            cursorOffset = it.nextOffset
+                            hasMoreToLoad = !it.reachedEnd
+                            pending.putAll(it.conversations)
+                            pendingCount = pending.size
+                        }
+                    }
+                    val ids = batch.conversations.values.mapTo(HashSet()) { it.message.id }
                     val stored = applyStoredVerdicts().restrictedTo(ids)
                     val wantedCount = stored.countOf(wanted)
                     Log.d(
@@ -141,6 +157,12 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         }
     }
 
+    /** Adds new messages and drops deleted ones while the list is open. */
+    suspend fun onMessagesChanged(contentResolver: ContentResolver) {
+        refreshFromInbox(contentResolver)
+        applyStoredVerdicts(processNow = true)
+    }
+
     fun markRead(key: String) {
         val index = threads.indexOfFirst { it.key == key }
         if (index < 0 || threads[index].latestMessage.pp.payamak.read) return
@@ -164,7 +186,7 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
      * [processNow] queues it regardless.
      */
     private suspend fun applyStoredVerdicts(processNow: Boolean = false): StoredVerdicts = verdictMutex.withLock {
-        val messages = pending.values + threads.map { it.latestMessage.pp.payamak }
+        val messages = pending.values.map { it.message } + threads.map { it.latestMessage.pp.payamak }
         if (messages.isEmpty()) return StoredVerdicts(emptyMap(), emptyList())
         val stored = store.storedVerdicts(messages)
 
@@ -179,14 +201,15 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         }
         val wasAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         val previousNewest = threads.firstOrNull()?.key
-        for ((key, payamak) in pending.toList()) {
+        for ((key, conversation) in pending.toList()) {
+            val payamak = conversation.message
             val usability = stored.verdicts[payamak.id] ?: continue
             pending.remove(key)
             // A newer message replaces the conversation's older row.
             threads.removeAll { it.key == key }
             val message = ReviewableProcessedPayamak(ProcessedPayamakModel(payamak.id, payamak, usability), false)
-            val older = threads.indexOfFirst { it.latestMessage.pp.payamak.received < payamak.received }
-            threads.add(if (older < 0) threads.size else older, threadOf(message, key))
+            val older = threads.indexOfFirst { it.newest.received < conversation.newest.received }
+            threads.add(if (older < 0) threads.size else older, threadOf(message, key, conversation.lastSent))
         }
         pendingCount = pending.size
         // The list keeps its first visible row in place, which would hide newer ones above it.
@@ -199,15 +222,15 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
     }
 
     private class InboxBatch(
-        val latestByThread: Map<String, Payamak>,
+        val conversations: Map<String, Conversation>,
         val nextOffset: Int,
         val reachedEnd: Boolean,
     )
 
     /** Reads on from [offset] until enough conversations not seen before were found. */
     private fun readBatch(contentResolver: ContentResolver, offset: Int): InboxBatch = synchronized(inboxLock) {
-        val found = LinkedHashMap<String, Payamak>()
-        val cursor = inboxCursor(contentResolver)
+        val found = LinkedHashMap<String, Conversation>()
+        val cursor = smsCursor(contentResolver)
         if (cursor == null || !cursor.moveToPosition(offset)) return InboxBatch(found, offset, reachedEnd = true)
         val columns = PayamakColumns(cursor)
         val target = if (offset == 0) FIRST_BATCH_SIZE else BATCH_SIZE
@@ -217,7 +240,7 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
             if (seenRawAddresses.add(address)) {
                 val payamak = readPayamak(cursor, columns, address, contentResolver)
                 val key = threadKeyOf(payamak)
-                if (seenThreadKeys.add(key)) found[key] = payamak
+                if (seenThreadKeys.add(key)) found[key] = conversationOf(payamak, address, contentResolver)
             }
             next++
         } while (cursor.moveToNext() && found.size < target && next - offset < MAX_ROWS_PER_BATCH)
@@ -231,46 +254,93 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         return payamakFrom(cursor, columns, contact)
     }
 
+    /** The conversation with [address] whose newest message is [newest]. */
+    private fun conversationOf(
+        newest: Payamak, address: String, contentResolver: ContentResolver, knownReceived: Payamak? = null,
+    ): Conversation {
+        if (!newest.isOutgoing) return Conversation(newest, lastSent = null)
+        val received = latestReceived(address, contentResolver) ?: knownReceived
+        return if (received != null) Conversation(received, lastSent = newest) else Conversation(newest, lastSent = null)
+    }
+
+    private fun highestId(contentResolver: ContentResolver): Long =
+        contentResolver.query("content://sms".toUri(), arrayOf("_id"), null, null, "_id desc")
+            ?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
+
+    private fun latestReceived(address: String, contentResolver: ContentResolver): Payamak? {
+        val spellings = contentResolver.storedAddressSpellings(address)
+        if (spellings.isEmpty()) return null
+        return contentResolver.query(
+            "content://sms/inbox".toUri(), SMS_PROJECTION,
+            spellings.joinToString(" OR ") { "address = ?" }, spellings.toTypedArray(), "date desc"
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            val columns = PayamakColumns(cursor)
+            readPayamak(cursor, columns, cursor.getString(columns.addressIndex) ?: "", contentResolver)
+        }
+    }
+
     /**
-     * Conversations with newer inbox messages become pending (their old row stays until the new
-     * message has a verdict), and those whose latest message was deleted are dropped.
+     * Conversations with newer messages become pending (their old row stays until the new
+     * message has a verdict), and those whose latest received message was deleted are dropped.
      */
-    private suspend fun refreshFromInbox(contentResolver: ContentResolver) {
-        val latest = threads.associate { it.key to it.latestMessage.pp.payamak } + pending
-        if (latest.isEmpty()) return
+    private suspend fun refreshFromInbox(contentResolver: ContentResolver) = readMutex.withLock {
+        val latest = threads.associate {
+            it.key to Conversation(it.latestMessage.pp.payamak, it.lastSent)
+        } + pending
         try {
-            val fresh = LinkedHashMap<String, Payamak>()
-            val gone = withContext(Dispatchers.IO) {
-                val newestLoaded = latest.values.maxOf { it.received }
+            val fresh = LinkedHashMap<String, Conversation>()
+            val stillThere = mutableSetOf<Long>()
+            withContext(Dispatchers.IO) {
+                latest.values.flatMap { listOfNotNull(it.message.id, it.lastSent?.id) }.chunked(500).forEach { chunk ->
+                    contentResolver.query(
+                        "content://sms".toUri(), arrayOf("_id"),
+                        "_id IN (${chunk.joinToString(",")})", null, null
+                    )?.use { c -> while (c.moveToNext()) stillThere += c.getLong(0) }
+                }
+
+                // By id as well: a received message carries the network's time, which may be earlier
+                // than that of one just sent from this phone.
+                val newestLoaded = latest.values.maxOfOrNull { it.newest.received } ?: Long.MAX_VALUE
+                val highestId = highestId(contentResolver)
                 val freshAddresses = mutableSetOf<String>()
                 contentResolver.query(
-                    "content://sms/inbox".toUri(), INBOX_PROJECTION,
-                    "date > ?", arrayOf(newestLoaded.toString()), "date desc"
+                    "content://sms".toUri(), SMS_PROJECTION,
+                    "$CONVERSATION_TYPES_SELECTION AND (date > ? OR _id > ?)",
+                    arrayOf(newestLoaded.toString(), highestSeenId.toString()), "date desc"
                 )?.use { newer ->
                     val columns = PayamakColumns(newer)
                     while (newer.moveToNext()) {
                         val address = newer.getString(columns.addressIndex) ?: ""
                         freshAddresses += address
                         val payamak = readPayamak(newer, columns, address, contentResolver)
-                        fresh.putIfAbsent(threadKeyOf(payamak), payamak)
+                        val key = threadKeyOf(payamak)
+                        if (key !in fresh) {
+                            val known = latest[key]?.without { it !in stillThere }
+                            val updated = if (known == null || payamak.received >= known.newest.received) {
+                                val received = known?.message?.takeIf { !it.isOutgoing }
+                                conversationOf(payamak, address, contentResolver, received)
+                            } else {
+                                known.withEarlier(payamak)
+                            }
+                            if (updated != null) fresh[key] = updated
+                        }
                     }
                 }
                 synchronized(inboxLock) {
                     seenThreadKeys += fresh.keys
                     seenRawAddresses += freshAddresses
                 }
-
-                val stillThere = mutableSetOf<Long>()
-                latest.values.map { it.id }.chunked(500).forEach { chunk ->
-                    contentResolver.query(
-                        "content://sms".toUri(), arrayOf("_id"),
-                        "_id IN (${chunk.joinToString(",")})", null, null
-                    )?.use { c -> while (c.moveToNext()) stillThere += c.getLong(0) }
-                }
-                latest.filterValues { it.id !in stillThere }
+                highestSeenId = highestId
             }
-            threads.removeAll { gone[it.key]?.id == it.latestMessage.pp.id }
-            gone.forEach { (key, payamak) -> if (pending[key]?.id == payamak.id) pending.remove(key) }
+            // Only what was looked up can be known to be gone.
+            val gone = latest.values.flatMap { listOfNotNull(it.message.id, it.lastSent?.id) }.toSet() - stillThere
+            threads.removeAll { it.latestMessage.pp.id in gone }
+            pending.values.removeAll { it.message.id in gone }
+            for (i in threads.indices) {
+                if (threads[i].lastSent?.id in gone) threads[i] = threads[i].copy(lastSent = null)
+            }
+            pending.replaceAll { _, it -> if (it.lastSent?.id in gone) Conversation(it.message, lastSent = null) else it }
             pending.putAll(fresh)
             pendingCount = pending.size
         } catch (e: CancellationException) {
@@ -297,6 +367,6 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         const val BATCH_SIZE = 15
         const val MAX_ROWS_PER_BATCH = 500
         const val MIN_WANTED_PER_LOAD = 10
-        val INBOX_PROJECTION = arrayOf("_id", "date", "address", "body", "read")
+        val SMS_PROJECTION = arrayOf("_id", "date", "address", "body", "type", "read")
     }
 }

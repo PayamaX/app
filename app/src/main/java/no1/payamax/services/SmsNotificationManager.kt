@@ -12,30 +12,10 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.utils.DefaultSmsHelper
-
-data class IncomingSmsEvent(
-    val id: Long,
-    val address: String,
-    val body: String,
-    val timestamp: Long,
-    val usabilityClass: PayamakUsabilityClass
-)
-
-object IncomingSmsEventBus {
-    private val _events = MutableSharedFlow<IncomingSmsEvent>(extraBufferCapacity = 16)
-    val events: SharedFlow<IncomingSmsEvent> = _events.asSharedFlow()
-
-    fun emit(event: IncomingSmsEvent) {
-        _events.tryEmit(event)
-    }
-}
 
 object SmsNotificationManager {
 

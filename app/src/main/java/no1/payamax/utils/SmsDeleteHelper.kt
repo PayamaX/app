@@ -151,16 +151,9 @@ object SmsDeleteHelper {
         val seenScanRawAddresses = HashSet<String>()
         val threadsToDelete = ArrayList<PayamakThread>()
 
-        fun matchesQuery(thread: PayamakThread): Boolean {
-            if (searchQuery.isEmpty()) return true
-            return thread.origin.displayable().contains(searchQuery, ignoreCase = true) ||
-                thread.address.contains(searchQuery, ignoreCase = true) ||
-                thread.latestMessage.pp.payamak.body.contains(searchQuery, ignoreCase = true)
-        }
-
         for (thread in loadedThreads) {
             knownThreadKeys.add(thread.key)
-            if (targetTypes.contains(thread.latestMessage.pp.activeUsabilityClass) && matchesQuery(thread)) {
+            if (targetTypes.contains(thread.latestMessage.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery)) {
                 threadsToDelete.add(thread)
             }
         }
@@ -179,7 +172,7 @@ object SmsDeleteHelper {
                             val key = threadKeyOf(message.pp.payamak)
                             if (knownThreadKeys.add(key)) {
                                 val thread = threadOf(message, key)
-                                if (targetTypes.contains(message.pp.activeUsabilityClass) && matchesQuery(thread)) {
+                                if (targetTypes.contains(message.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery)) {
                                     threadsToDelete.add(thread)
                                 }
                             }

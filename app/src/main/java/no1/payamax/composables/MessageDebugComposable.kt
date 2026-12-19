@@ -102,7 +102,7 @@ fun MessageDebugComposable(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = msgValue.pp.payamak.origin.displayable().take(1),
+                                    text = msgValue.pp.payamak.origin.avatarInitial(),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = strokeColor,
                                     fontWeight = FontWeight.Bold

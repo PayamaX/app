@@ -11,7 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no1.payamax.contracts.Contact
@@ -21,15 +24,18 @@ import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
 import no1.payamax.contracts.cellNumber
+import no1.payamax.model.mergeConversation
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
 import no1.payamax.services.PayamakColumns
 import no1.payamax.services.SmsSenderService
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
+import no1.payamax.utils.CONVERSATION_TYPES_SELECTION
 import no1.payamax.utils.ContactCache
 import no1.payamax.utils.SmsAddressUtils
 import no1.payamax.utils.processFast
+import no1.payamax.utils.storedAddressSpellings
 import java.util.concurrent.atomic.AtomicLong
 
 class ThreadConversationViewModel : ViewModel() {
@@ -49,40 +55,21 @@ class ThreadConversationViewModel : ViewModel() {
         private set
 
     private var loadedAddress: String? = null
-    private var currentCursorOffset = 0
+    /** Messages loaded from the SMS provider, i.e. without those only known to this screen. */
+    private val storedCount get() = messages.count { it.pp.id > 0 }
     private val pageSize = 25
     var hasMore by mutableStateOf(true)
         private set
 
     private val tempIdGenerator = AtomicLong(-1L)
     private val smsProjection = arrayOf("_id", "date", "address", "body", "type")
-    private val conversationSmsTypes = "type IN (${Payamak.MESSAGE_TYPE_INBOX}, ${Payamak.MESSAGE_TYPE_SENT}, ${Payamak.MESSAGE_TYPE_OUTBOX}, ${Payamak.MESSAGE_TYPE_FAILED}, ${Payamak.MESSAGE_TYPE_QUEUED})"
 
-    private fun buildSelection(address: String, title: String): Pair<String, Array<String>> {
-        val cleaned = SmsAddressUtils.cleanAddress(address)
-        val normalized = SmsAddressUtils.normalizeSmsDestination(address)
-        val digitsOnly = cleaned.filter { it.isDigit() }
-        val cleanNum = if (digitsOnly.length >= 10) digitsOnly.takeLast(10) else digitsOnly
-
-        val candidates = linkedSetOf<String>()
-        if (address.isNotBlank()) candidates.add(address)
-        if (cleaned.isNotBlank()) candidates.add(cleaned)
-        if (normalized.isNotBlank()) candidates.add(normalized)
-
-        if (cleanNum.length >= 10) {
-            candidates.add(cleanNum)
-            candidates.add("0$cleanNum")
-            candidates.add("+98$cleanNum")
-            candidates.add("98$cleanNum")
-        }
-
-        if (candidates.isEmpty() && title.isNotBlank()) {
-            candidates.add(title)
-        }
-
-        val addressClause = candidates.joinToString(separator = " OR ") { "address = ?" }
-        val selection = "$conversationSmsTypes AND ($addressClause)"
-        return selection to candidates.toTypedArray()
+    private fun buildSelection(
+        contentResolver: ContentResolver, address: String, title: String
+    ): Pair<String, Array<String>> {
+        val spellings = contentResolver.storedAddressSpellings(address).ifEmpty { setOf(title) }
+        val addressClause = spellings.joinToString(separator = " OR ") { "address = ?" }
+        return "$CONVERSATION_TYPES_SELECTION AND ($addressClause)" to spellings.toTypedArray()
     }
 
     /**
@@ -125,7 +112,6 @@ class ThreadConversationViewModel : ViewModel() {
         isLoading = true
         isPageLoading = true
         messages.clear()
-        currentCursorOffset = 0
         hasMore = true
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -137,7 +123,7 @@ class ThreadConversationViewModel : ViewModel() {
                 contactInfo = ContactCache.getContact(searchNum, contentResolver)
 
                 val smsUri = Uri.parse("content://sms")
-                val (selection, selectionArgs) = buildSelection(address, title)
+                val (selection, selectionArgs) = buildSelection(contentResolver, address, title)
 
                 val initialList = mutableListOf<ReviewableProcessedPayamak>()
                 contentResolver.query(
@@ -165,7 +151,6 @@ class ThreadConversationViewModel : ViewModel() {
                 withContext(Dispatchers.Main) {
                     cachedContact = contactInfo
                     messages.addAll(initialList)
-                    currentCursorOffset = initialList.size
                     if (initialList.size < pageSize) {
                         hasMore = false
                     }
@@ -192,9 +177,10 @@ class ThreadConversationViewModel : ViewModel() {
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val (selection, selectionArgs) = buildSelection(address, title)
+                val (selection, selectionArgs) = buildSelection(contentResolver, address, title)
                 val smsUri = Uri.parse("content://sms")
                 val pageList = mutableListOf<ReviewableProcessedPayamak>()
+                val offset = withContext(Dispatchers.Main) { storedCount }
 
                 contentResolver.query(
                     smsUri,
@@ -204,7 +190,7 @@ class ThreadConversationViewModel : ViewModel() {
                     "date desc"
                 )?.use { cursor ->
                     val payamakColumns = PayamakColumns(cursor)
-                    if (cursor.moveToPosition(currentCursorOffset)) {
+                    if (cursor.moveToPosition(offset)) {
                         var count = 0
                         do {
                             val msg = processFast(cursor, payamakColumns, engine, cachedContact)
@@ -214,7 +200,7 @@ class ThreadConversationViewModel : ViewModel() {
                     }
                 }
 
-                Log.d("ThreadConv", "loadNextPage loaded=${pageList.size}, offset=$currentCursorOffset")
+                Log.d("ThreadConv", "loadNextPage loaded=${pageList.size}, offset=$offset")
 
                 withContext(Dispatchers.Main) {
                     if (pageList.isEmpty()) {
@@ -223,8 +209,7 @@ class ThreadConversationViewModel : ViewModel() {
                         val existingIds = messages.map { it.pp.id }.toHashSet()
                         val uniqueItems = pageList.filter { !existingIds.contains(it.pp.id) }
                         messages.addAll(uniqueItems)
-                        currentCursorOffset += pageList.size
-                        if (pageList.size < pageSize) {
+                        if (pageList.size < pageSize || uniqueItems.isEmpty()) {
                             hasMore = false
                         }
                     }
@@ -276,7 +261,6 @@ class ThreadConversationViewModel : ViewModel() {
         )
 
         messages.add(0, optimisticMessage)
-        currentCursorOffset += 1
 
         dispatchSms(context, normalizedDest, tempId, trimmed, onSendFailed)
     }
@@ -338,13 +322,54 @@ class ThreadConversationViewModel : ViewModel() {
         }
     }
 
-    fun reloadThread(
+    /**
+     * Adds new messages and applies changes to the loaded ones, keeping the pages loaded so far.
+     * Returns whether anything changed. Call on the main thread.
+     */
+    suspend fun refresh(
         contentResolver: ContentResolver,
         address: String,
         title: String,
         engine: PayamakUsabilityProcessorContract
-    ) {
-        loadedAddress = null
-        loadThread(contentResolver, address, title, engine)
+    ): Boolean {
+        snapshotFlow { isLoading || isPageLoading }.first { !it }
+        try {
+            val oldestLoaded = messages.filter { it.pp.id > 0 }.minOfOrNull { it.pp.payamak.received }
+            val contact = cachedContact
+            var reachedEnd = true
+            val stored = withContext(Dispatchers.IO) {
+                val (selection, selectionArgs) = buildSelection(contentResolver, address, title)
+                val rows = mutableListOf<ReviewableProcessedPayamak>()
+                val cursor = contentResolver.query(
+                    Uri.parse("content://sms"), smsProjection, selection, selectionArgs, "date desc"
+                ) ?: return@withContext null
+                cursor.use {
+                    val columns = PayamakColumns(cursor)
+                    while (cursor.moveToNext()) {
+                        val isEnough = if (oldestLoaded == null) rows.size >= pageSize
+                        else cursor.getLong(columns.dateIndex) < oldestLoaded
+                        if (isEnough) {
+                            reachedEnd = false
+                            break
+                        }
+                        rows += processFast(cursor, columns, engine, contact)
+                    }
+                }
+                markThreadAsRead(contentResolver, selection, selectionArgs)
+                rows
+            } ?: return false
+
+            val merged = mergeConversation(messages.toList(), stored)
+            if (oldestLoaded == null) hasMore = !reachedEnd
+            if (merged == messages.toList()) return false
+            messages.clear()
+            messages.addAll(merged)
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("ThreadConv", "Error refreshing thread", e)
+            return false
+        }
     }
 }

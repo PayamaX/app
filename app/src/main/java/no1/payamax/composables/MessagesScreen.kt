@@ -34,7 +34,7 @@ fun MessagesScreen(
         LaunchedEffect(Unit) { payamakStore.startSync() }
         // The cursor belongs to the home list's ViewModel, so it survives opening a message.
         val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }
-        val cursor = remember(homeList, contentResolver) { homeList.inboxCursor(contentResolver) }
+        val cursor = remember(homeList, contentResolver) { homeList.smsCursor(contentResolver) }
         if (cursor != null) {
             ExitOnDoubleBack()
             FilteredPayamaksComposable(

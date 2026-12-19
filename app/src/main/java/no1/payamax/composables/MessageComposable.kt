@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Card
@@ -134,7 +133,7 @@ fun MessageComposable(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = msgValue.pp.payamak.origin.displayable().take(1),
+                                text = msgValue.pp.payamak.origin.avatarInitial(),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = strokeColor,
                                 fontWeight = FontWeight.Bold
@@ -350,7 +349,7 @@ fun PersianDateTimeChips(
 @Composable
 fun ReportedPayamakIcon() {
     Icon(
-        imageVector = Icons.Outlined.Flag,
+        imageVector = ReportIcon,
         contentDescription = stringResource(R.string.report_already_reported),
         modifier = Modifier.size(18.dp),
         tint = MaterialTheme.colorScheme.primary

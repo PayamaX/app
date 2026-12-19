@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.SelectAll
@@ -195,7 +194,7 @@ fun ThreadReportTopBar(controller: ThreadReportController, visibleThreads: List<
                 }
             }) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = ReportIcon,
                     contentDescription = stringResource(R.string.report_mode_submit),
                     tint = MaterialTheme.colorScheme.primary
                 )

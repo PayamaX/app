@@ -49,7 +49,7 @@
     <string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
 
     <!-- Category Filters & Messages -->
-    <string name="search_placeholder">جستجو در فرستنده یا متن پیامک#8230;</string>
+    <string name="search_placeholder">جستجو در فرستنده یا متن پیامک…</string>
     <string name="empty_messages">پیامکی در این دسته‌بندی یافت نشد</string>
     <string name="processing_messages">در حال پردازش پیامک‌ها: %1$d از %2$d</string>
 
@@ -162,6 +162,7 @@
     <string name="compose_invalid_number">شماره تلفن معتبر وارد کنید</string>
     <string name="compose_empty_conversation">هنوز پیامی در این گفتگو وجود ندارد. اولین پیام خود را بنویسید!</string>
     <string name="sms_sending">در حال ارسال...</string>
+    <string name="thread_sent_by_you">شما:</string>
     <string name="sms_sent">ارسال شد</string>
     <string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
     <string name="sms_send_permission_required">برای ارسال پیامک، مجوز ارسال SMS لازم است</string>

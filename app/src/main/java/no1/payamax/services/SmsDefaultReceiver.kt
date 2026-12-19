@@ -129,18 +129,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         "Incoming SMS from '$address' classified as $usabilityClass (notify=${SmsNotificationManager.shouldNotify(usabilityClass)})"
                     )
 
-                    // 3. Notify in-app observers (e.g. open conversation screen)
-                    IncomingSmsEventBus.emit(
-                        IncomingSmsEvent(
-                            id = insertedId,
-                            address = address,
-                            body = fullBody,
-                            timestamp = timestamp,
-                            usabilityClass = usabilityClass
-                        )
-                    )
-
-                    // 4. Show OS notification (only for Important / Usable / Unknown; Spam is silenced)
+                    // 3. Show OS notification (only for Important / Usable / Unknown; Spam is silenced)
                     SmsNotificationManager.showIncomingSmsNotification(
                         context = appContext,
                         address = address,

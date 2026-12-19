@@ -103,7 +103,8 @@ fun Long.moment(instantProvider: InstantProvider): String {
 /** Reads the SMS at the cursor's current position into a [Payamak] attributed to [contact]. */
 fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact?): Payamak {
     val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
-    val address = addressValue.cellNumberOrNull()
+    // Sent messages may keep the separators of the contact's number, e.g. "0912 345 6789".
+    val address = SmsAddressUtils.cleanAddress(addressValue).cellNumberOrNull()
     val addressTitle = if (address == null) addressValue else null
     val smsType = if (payamakColumns.typeIndex >= 0) {
         cursor.getInt(payamakColumns.typeIndex)

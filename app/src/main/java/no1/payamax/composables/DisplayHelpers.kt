@@ -1,5 +1,7 @@
 package no1.payamax.composables
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -172,6 +174,21 @@ fun OriginText(
         maxLines = maxLines,
         overflow = overflow,
     )
+}
+
+/** Marks everything about reporting messages to the server: an arrow pointing up to a line. */
+val ReportIcon = Icons.Outlined.Publish
+
+/** Shown in the avatar of senders that are only a number, as they have no name to take a letter from. */
+const val UNKNOWN_SENDER_INITIAL = "?"
+
+/** The letter for the avatar of a sender without a photo. */
+fun Origin.avatarInitial(): String {
+    val name = contact?.name ?: title
+    val initial = name?.trim()?.take(1).orEmpty()
+    // Titles of unknown senders can be numbers too, e.g. ones the number parser does not know.
+    val isNamed = initial.isNotEmpty() && (contact != null || initial[0].isLetter())
+    return if (isNamed) initial else UNKNOWN_SENDER_INITIAL
 }
 
 /** Displayable phone number of [origin] if it differs from its displayable name. */

@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +73,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.first
+import no1.payamax.utils.smsChanges
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -270,17 +275,20 @@ fun ThreadConversationScreen(
         }
     }
 
-    LaunchedEffect(address) {
-        val targetCleaned = SmsAddressUtils.cleanAddress(address)
-        val targetDigits = targetCleaned.filter { it.isDigit() }.takeLast(10)
-        no1.payamax.services.IncomingSmsEventBus.events.collect { event ->
-            val eventCleaned = SmsAddressUtils.cleanAddress(event.address)
-            val eventDigits = eventCleaned.filter { it.isDigit() }.takeLast(10)
-            val matches = event.address.equals(address, ignoreCase = true) ||
-                eventCleaned.equals(targetCleaned, ignoreCase = true) ||
-                (targetDigits.length >= 10 && targetDigits == eventDigits)
-            if (matches) {
-                viewModel.reloadThread(contentResolver, address, title, engine)
+    // Show messages that arrive, are sent or are deleted while the conversation is open.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(address, title, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // The messages can only be watched once there is permission to load them.
+            snapshotFlow { viewModel.isLoading }.first { !it }
+            contentResolver.smsChanges().collect {
+                val newest = viewModel.messages.firstOrNull()?.pp?.id
+                val changed = viewModel.refresh(contentResolver, address, title, engine)
+                // The list keeps its position, which would leave a new message hidden below it.
+                val wasAtNewest = listState.firstVisibleItemIndex == 0
+                if (changed && wasAtNewest && viewModel.messages.firstOrNull()?.pp?.id != newest) {
+                    listState.requestScrollToItem(0)
+                }
             }
         }
     }
@@ -651,7 +659,7 @@ fun ThreadConversationScreen(
                             }
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = ReportIcon,
                                 contentDescription = stringResource(R.string.report_mode_submit),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -752,7 +760,7 @@ fun ThreadConversationScreen(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.Warning,
+                                            imageVector = ReportIcon,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
@@ -852,7 +860,7 @@ fun ThreadConversationScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = ReportIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )

@@ -66,7 +66,9 @@ fun ThreadComposable(
     calendarType: CalendarType = CalendarType.PERSIAN,
     onDetectionReportClicked: ((PayamakThread) -> Unit)? = null,
 ) {
-    val isUnread = !thread.latestMessage.pp.payamak.read
+    val isUnread = thread.latestMessage.pp.payamak.let { !it.read && !it.isOutgoing }
+    // Reports are about the received message, so report mode shows that one.
+    val shownMessage = if (isReportMode) thread.latestMessage.pp.payamak else thread.newest
     val inSelectionMode = isReportMode || isSelectionMode
     val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else thread.latestMessage.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
@@ -155,7 +157,7 @@ fun ThreadComposable(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = thread.origin.displayable().take(1),
+                                    text = thread.origin.avatarInitial(),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = strokeColor,
                                     fontWeight = FontWeight.Bold
@@ -216,7 +218,7 @@ fun ThreadComposable(
 
                         Spacer(modifier = Modifier.height(2.dp))
                         RelativeTimeText(
-                            timeInMillis = thread.latestMessage.pp.payamak.received,
+                            timeInMillis = shownMessage.received,
                             now = now,
                             calendarType = calendarType,
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -249,8 +251,15 @@ fun ThreadComposable(
             Spacer(modifier = Modifier.height(spacing.mediumSmall))
 
             // Latest message, shown in full and in its own direction
+            if (shownMessage.isOutgoing) {
+                Text(
+                    text = stringResource(R.string.thread_sent_by_you),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             DirectionalText(
-                text = thread.latestMessage.pp.payamak.body,
+                text = shownMessage.body,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     lineHeight = 22.sp,
