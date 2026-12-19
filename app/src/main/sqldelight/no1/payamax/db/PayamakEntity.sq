@@ -19,6 +19,9 @@ CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
 listAll:
 SELECT * FROM PayamakEntity;
 
+listByIds:
+SELECT * FROM PayamakEntity WHERE payamak_id IN ?;
+
 upsert:
 INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at)
 VALUES ?;

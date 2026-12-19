@@ -49,9 +49,9 @@
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
 
     <!-- Category Filters & Messages -->
-    <string name="category_other">Other messages</string>
     <string name="search_placeholder">Search sender or message text&#8230;</string>
     <string name="empty_messages">No messages found in this category</string>
+    <string name="processing_messages">Processing messages: %1$d of %2$d</string>
 
     <!-- Usability Titles -->
     <string name="usability_important">Important</string>
@@ -110,8 +110,6 @@
 
     <!-- Debug / Developer Strings -->
     <string name="section_developer">Developer / Debug</string>
-    <string name="http_logging_title">Full HTTP Logging</string>
-    <string name="http_logging_subtitle">Log HTTP request and response headers &amp; bodies in Logcat</string>
 
     <!-- Batch Report Strings -->
     <string name="report_mode_title">Batch Report</string>

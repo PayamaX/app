@@ -30,16 +30,18 @@ fun MessagesScreen(
     types: List<PayamakUsabilityClass>
 ) {
     EnsurePermissions {
-        LaunchedEffect(Unit) {
-            KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).startSync()
-        }
+        val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+        LaunchedEffect(Unit) { payamakStore.startSync() }
         // The cursor belongs to the home list's ViewModel, so it survives opening a message.
-        val homeList: HomeListViewModel = viewModel()
+        val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }
         val cursor = remember(homeList, contentResolver) { homeList.inboxCursor(contentResolver) }
         if (cursor != null) {
             ExitOnDoubleBack()
             FilteredPayamaksComposable(
-                cursor = cursor,
+                homeList = homeList,
+                payamakStore = payamakStore,
+                deleteController = remember { KoinJavaComponent.get(ThreadDeleteController::class.java) },
+                reportController = remember { KoinJavaComponent.get(ThreadReportController::class.java) },
                 contentResolver = contentResolver,
                 navController = navController,
                 types = types,

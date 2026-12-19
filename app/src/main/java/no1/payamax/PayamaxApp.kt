@@ -1,18 +1,17 @@
 package no1.payamax
 
 import android.app.Application
-import no1.payamax.utils.DynamicHttpLoggingInterceptor
+import android.util.Log
 import no1.payamax.api.infrastructure.ApiClient
 import no1.payamax.di.appModule
 import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.modules.rankedorigin.SyncWorker
-import no1.payamax.utils.UserPreferences
+import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
 class PayamaxApp : Application() {
-    private val userPreferences: UserPreferences by inject()
     private val payamakStore: PayamakStoreService by inject()
 
     override fun onCreate() {
@@ -23,7 +22,12 @@ class PayamaxApp : Application() {
             modules(appModule)
         }
 
-        ApiClient.builder.addInterceptor(DynamicHttpLoggingInterceptor(userPreferences))
+        if (BuildConfig.HTTP_LOGGING_ENABLED) {
+            ApiClient.builder.addInterceptor(
+                HttpLoggingInterceptor { message -> Log.d("HttpLogging", message) }
+                    .setLevel(HttpLoggingInterceptor.Level.BODY)
+            )
+        }
 
         no1.payamax.services.SmsNotificationManager.ensureChannel(this)
 

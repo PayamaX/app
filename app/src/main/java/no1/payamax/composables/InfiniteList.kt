@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,6 +129,7 @@ fun ThreadInfiniteList(
     isSelectionMode: Boolean = false,
     selectedKeys: Set<String> = emptySet(),
     onThreadLongClicked: ((PayamakThread) -> Unit)? = null,
+    onThreadDoubleClicked: ((PayamakThread) -> Unit)? = null,
     onThreadSelectToggle: ((String, Boolean) -> Unit)? = null,
     userOpinions: Map<Long, PayamakUsabilityClass> = emptyMap(),
     onUserOpinionChanged: ((Long, PayamakUsabilityClass) -> Unit)? = null,
@@ -158,6 +160,7 @@ fun ThreadInfiniteList(
                 isSelectionMode = isSelectionMode,
                 isSelected = selectedKeys.contains(thread.key),
                 onThreadLongClicked = onThreadLongClicked,
+                onThreadDoubleClicked = onThreadDoubleClicked,
                 onSelectedToggle = { isChecked ->
                     onThreadSelectToggle?.invoke(thread.key, isChecked)
                 },
@@ -229,12 +232,16 @@ fun InfiniteListHandler(
         }
     }
 
+    // The effect below outlives recompositions, so it must not capture their first values.
+    val currentIsLoading by rememberUpdatedState(isLoading)
+    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+
     LaunchedEffect(shouldLoadMore) {
         snapshotFlow { shouldLoadMore.value }
             .distinctUntilChanged()
             .collect { isNearEnd ->
-                if (isNearEnd && !isLoading) {
-                    onLoadMore()
+                if (isNearEnd && !currentIsLoading) {
+                    currentOnLoadMore()
                 }
             }
     }

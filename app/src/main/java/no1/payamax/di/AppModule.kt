@@ -6,6 +6,8 @@ import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import androidx.sqlite.db.SupportSQLiteDatabase
+import no1.payamax.composables.ThreadDeleteController
+import no1.payamax.composables.ThreadReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.modules.payamak.AndroidSmsSource
@@ -124,6 +126,8 @@ val appModule = module {
     factoryOf(::ThousandPrefixedOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::TitledOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ThreadConversationViewModel)
+    factory { ThreadDeleteController(get<Context>().contentResolver, get()) }
+    factoryOf(::ThreadReportController)
     single { UsabilityProcessorEngine(getAll()) }
     // Cached detector used by every screen; the raw engine stays available for reports.
     single {

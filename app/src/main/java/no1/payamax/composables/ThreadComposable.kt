@@ -55,6 +55,7 @@ fun ThreadComposable(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onThreadLongClicked: ((PayamakThread) -> Unit)? = null,
+    onThreadDoubleClicked: ((PayamakThread) -> Unit)? = null,
     onSelectedToggle: ((Boolean) -> Unit)? = null,
     userOpinion: PayamakUsabilityClass? = null,
     onUserOpinionChanged: ((PayamakUsabilityClass) -> Unit)? = null,
@@ -92,7 +93,11 @@ fun ThreadComposable(
                 },
                 onLongClick = {
                     onThreadLongClicked?.invoke(thread)
-                }
+                },
+                // Off while selecting, so quick taps on a row toggle it without a delay.
+                onDoubleClick = if (!inSelectionMode && onThreadDoubleClicked != null) {
+                    { onThreadDoubleClicked(thread) }
+                } else null
             ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(

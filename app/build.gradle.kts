@@ -94,8 +94,10 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "true")
         }
         release {
+            buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "false")
             buildConfigField("String", "PAX_API_URL", """"https://api.pax.no1.ir:1443"""")
             buildConfigField("String", "PAX_AUTH_REALM_URL", """"https://auth.pax.no1.ir:1443/realms/pax"""")
             isMinifyEnabled = true

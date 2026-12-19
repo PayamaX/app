@@ -13,10 +13,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import no1.payamax.contracts.Payamak
+import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
@@ -35,6 +38,8 @@ import java.util.concurrent.ConcurrentHashMap
  *   classifying only new, changed or stale messages and dropping deleted ones.
  * - [detect] answers from the cache when the verdict is still valid and otherwise runs the engine
  *   and caches the result, so every screen benefits even before [sync] finishes.
+ * - [storedVerdicts] only reads what is stored and never runs the engine; lists use it and hand
+ *   the messages without a verdict to [enqueueUnprocessed].
  *
  * A verdict is valid while the message's sender, date, type and body are unchanged and it was
  * computed under the current [VerdictRules.rulesFingerprint] (for RankedOriginProcessor: the ranked
@@ -50,6 +55,7 @@ class PayamakStoreService(
 
 	private val cache = ConcurrentHashMap<Long, CachedVerdict>()
 	private val writes = Channel<Write>(Channel.UNLIMITED)
+	private val processQueue = Channel<List<Payamak>>(Channel.UNLIMITED)
 	private val pendingWrites = java.util.concurrent.atomic.AtomicInteger(0)
 	private val syncMutex = Mutex()
 	private val loadMutex = Mutex()
@@ -59,11 +65,73 @@ class PayamakStoreService(
 	@Volatile
 	private var cacheLoaded = false
 
-	private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
-	val state: StateFlow<SyncState> = _state.asStateFlow()
+    private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
+    val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
+
+	private val _verdictRevision = MutableStateFlow(0L)
+
+	/** Changes whenever new verdicts may be available from [storedVerdicts]. */
+	val verdictRevision: StateFlow<Long> = _verdictRevision.asStateFlow()
 
 	init {
 		scope.launch { writeLoop() }
+		scope.launch { processLoop() }
+	}
+
+	/**
+	 * Looks the messages up in the local database without classifying any of them. Until the first
+	 * [sync] has read the whole table into memory, only the rows asked for are queried.
+	 */
+	suspend fun storedVerdicts(payamaks: List<Payamak>): StoredVerdicts = withContext(Dispatchers.IO) {
+		if (rules.rulesFingerprint == null) rules.ensureLoaded()
+		val fingerprint = rules.rulesFingerprint
+		if (!cacheLoaded) {
+			payamaks.map { it.id }.filterNot { cache.containsKey(it) }.chunked(LOOKUP_CHUNK_SIZE).forEach { ids ->
+				cacheRows(queries.listByIds(ids).awaitAsList())
+			}
+		}
+		val verdicts = HashMap<Long, Usability>()
+		val unprocessed = mutableListOf<Payamak>()
+		for (payamak in payamaks) {
+			val cached = cache[payamak.id]
+			if (cached != null && cached.fingerprint == fingerprint && cached.matches(payamak)) {
+				verdicts[payamak.id] = cached.usability
+			} else {
+				unprocessed += payamak
+			}
+		}
+		StoredVerdicts(verdicts, unprocessed)
+	}
+
+	/** Classifies and stores the messages in the background; [verdictRevision] changes when done. */
+	fun enqueueUnprocessed(payamaks: List<Payamak>) {
+		if (payamaks.isNotEmpty()) processQueue.trySend(payamaks)
+	}
+
+	private suspend fun processLoop() {
+		for (batch in processQueue) {
+			try {
+				if (rules.rulesFingerprint == null) rules.ensureLoaded()
+				for (payamak in batch) processQueued(payamak)
+				if (rules.rulesFingerprint != null) _verdictRevision.update { it + 1 }
+			} catch (e: kotlinx.coroutines.CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Log.e(TAG, "Failed to process ${batch.size} queued messages", e)
+			}
+		}
+	}
+
+	private fun processQueued(payamak: Payamak) {
+		try {
+			detect(payamak)
+		} catch (e: Exception) {
+			Log.e(TAG, "Failed to classify message ${payamak.id}", e)
+			// Kept in memory only: the message is listed as unknown now and retried on next launch.
+			val fingerprint = rules.rulesFingerprint ?: return
+			val unknown = Usability(PayamakUsabilityClass.Unknown, UsabilityRate(0.0), emptyList())
+			cache[payamak.id] = verdictOf(payamak, unknown, fingerprint)
+		}
 	}
 
 	override fun detect(payamak: Payamak): Usability {
@@ -100,35 +168,38 @@ class PayamakStoreService(
 			val fingerprint = rules.rulesFingerprint ?: return
 			ensureCacheLoaded()
 
-			val seen = HashSet<Long>()
-			var classified = 0
-			var total = 0
-			smsSource.queryAll()?.use { cursor ->
-				val columns = PayamakColumns(cursor)
-				total = cursor.count
-				_state.value = SyncState.Running(0, total)
-				var index = 0
-				while (cursor.moveToNext()) {
-					currentCoroutineContext().ensureActive()
-					val payamak = payamakFrom(cursor, columns, contact = null)
-					seen += payamak.id
-					val cached = cache[payamak.id]
-					if (cached != null && cached.fingerprint == fingerprint && cached.matches(payamak)) {
-						if (cached.read != payamak.read) {
-							cache[payamak.id] = cached.copy(read = payamak.read)
-							enqueue(Write.UpdateRead(payamak.id, payamak.read))
-						}
-					} else {
-						val address = cursor.getString(columns.addressIndex) ?: ""
-						val contact = smsSource.contactFor(address)
-						val withContact = payamak.copy(origin = payamak.origin.copy(contact = contact))
-						store(withContact, engine.detect(withContact), fingerprint)
-						classified++
-					}
-					index++
-					if (index % 200 == 0) _state.value = SyncState.Running(index, total)
-				}
-			}
+            val seen = HashSet<Long>()
+            var classified = 0
+            var total = 0
+            smsSource.queryAll()?.use { cursor ->
+                val columns = PayamakColumns(cursor)
+                total = cursor.count
+                _syncState.value = SyncState.Running(0, total)
+                var index = 0
+                while (cursor.moveToNext()) {
+                    currentCoroutineContext().ensureActive()
+                    val payamak = payamakFrom(cursor, columns, contact = null)
+                    seen += payamak.id
+                    val cached = cache[payamak.id]
+                    if (cached != null && cached.fingerprint == fingerprint && cached.matches(payamak)) {
+                        if (cached.read != payamak.read) {
+                            cache[payamak.id] = cached.copy(read = payamak.read)
+                            enqueue(Write.UpdateRead(payamak.id, payamak.read))
+                        }
+                    } else {
+                        val address = cursor.getString(columns.addressIndex) ?: ""
+                        val contact = smsSource.contactFor(address)
+                        val withContact = payamak.copy(origin = payamak.origin.copy(contact = contact))
+                        store(withContact, engine.detect(withContact), fingerprint)
+                        classified++
+                    }
+                    index++
+                    if (index % PROGRESS_STEP == 0) {
+                        _syncState.value = SyncState.Running(index, total)
+                        _verdictRevision.update { it + 1 }
+                    }
+                }
+            }
 
 			val removed = cache.keys.filter { it !in seen }
 			for (id in removed) {
@@ -136,48 +207,55 @@ class PayamakStoreService(
 				enqueue(Write.Delete(id))
 			}
 
-			val duration = System.currentTimeMillis() - startedAt
-			Log.d(TAG, "sync: total=$total classified=$classified removed=${removed.size} in ${duration}ms")
-			_state.value = SyncState.Done(total, classified, removed.size, duration, System.currentTimeMillis())
-		} catch (e: SecurityException) {
-			Log.w(TAG, "sync skipped: no SMS permission", e)
-		} catch (e: Exception) {
-			if (e is kotlinx.coroutines.CancellationException) throw e
-			Log.e(TAG, "sync failed", e)
-			_state.value = SyncState.Idle
-		} finally {
-			syncMutex.unlock()
-		}
-	}
+            val duration = System.currentTimeMillis() - startedAt
+            Log.d(TAG, "sync: total=$total classified=$classified removed=${removed.size} in ${duration}ms")
+            _syncState.value = SyncState.Done(total, classified, removed.size, duration, System.currentTimeMillis())
+            _verdictRevision.update { it + 1 }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "sync skipped: no SMS permission", e)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "sync failed", e)
+            _syncState.value = SyncState.Idle
+        } finally {
+            syncMutex.unlock()
+        }
+    }
 
 	private suspend fun ensureCacheLoaded() {
 		if (cacheLoaded) return
 		loadMutex.withLock {
 			if (cacheLoaded) return
-			for (row in queries.listAll().awaitAsList()) {
-				val verdict = try {
-					row.toCachedVerdict()
-				} catch (e: Exception) {
-					Log.w(TAG, "Dropping unreadable cached verdict ${row.payamak_id}", e)
-					continue
-				}
-				// Verdicts computed since launch are newer than what is on disk.
-				cache.putIfAbsent(row.payamak_id, verdict)
-			}
+			cacheRows(queries.listAll().awaitAsList())
 			cacheLoaded = true
 		}
 	}
 
+	private fun cacheRows(rows: List<PayamakEntity>) {
+		for (row in rows) {
+			val verdict = try {
+				row.toCachedVerdict()
+			} catch (e: Exception) {
+				Log.w(TAG, "Dropping unreadable cached verdict ${row.payamak_id}", e)
+				continue
+			}
+			// Verdicts computed since launch are newer than what is on disk.
+			cache.putIfAbsent(row.payamak_id, verdict)
+		}
+	}
+
+	private fun verdictOf(payamak: Payamak, usability: Usability, fingerprint: String) = CachedVerdict(
+		originKey = payamak.originKey(),
+		received = payamak.received,
+		type = payamak.type,
+		bodyHash = payamak.body.hashCode(),
+		read = payamak.read,
+		usability = usability,
+		fingerprint = fingerprint,
+	)
+
 	private fun store(payamak: Payamak, usability: Usability, fingerprint: String) {
-		cache[payamak.id] = CachedVerdict(
-			originKey = payamak.originKey(),
-			received = payamak.received,
-			type = payamak.type,
-			bodyHash = payamak.body.hashCode(),
-			read = payamak.read,
-			usability = usability,
-			fingerprint = fingerprint,
-		)
+		cache[payamak.id] = verdictOf(payamak, usability, fingerprint)
 		enqueue(
 			Write.Upsert(
 				PayamakEntity(
@@ -243,6 +321,8 @@ class PayamakStoreService(
 	private companion object {
 		const val TAG = "PayamakStore"
 		const val WRITE_BATCH_SIZE = 500
+		const val LOOKUP_CHUNK_SIZE = 500 // SQLite allows 999 variables per statement.
+		const val PROGRESS_STEP = 50
 	}
 }
 

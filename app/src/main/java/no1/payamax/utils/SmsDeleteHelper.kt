@@ -5,9 +5,10 @@ import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import no1.payamax.composables.getThreadKey
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamakThread
+import no1.payamax.model.threadKeyOf
+import no1.payamax.model.threadOf
 import no1.payamax.services.PayamakColumns
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 
@@ -175,18 +176,9 @@ object SmsDeleteHelper {
                         val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
                         if (seenScanRawAddresses.add(addressValue)) {
                             val message = process(cursor, contentResolver, payamakColumns, engine)
-                            val key = getThreadKey(message)
+                            val key = threadKeyOf(message.pp.payamak)
                             if (knownThreadKeys.add(key)) {
-                                val origin = message.pp.payamak.origin
-                                val address = origin.number?.let {
-                                    if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString()
-                                } ?: (origin.title ?: origin.displayable())
-                                val thread = PayamakThread(
-                                    key = key,
-                                    address = address,
-                                    origin = origin,
-                                    latestMessage = message
-                                )
+                                val thread = threadOf(message, key)
                                 if (targetTypes.contains(message.pp.activeUsabilityClass) && matchesQuery(thread)) {
                                     threadsToDelete.add(thread)
                                 }

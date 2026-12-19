@@ -11,11 +11,11 @@ import no1.payamax.contracts.Contact
 import no1.payamax.contracts.InstantProvider
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
-import no1.payamax.contracts.cellNumber
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.PayamakColumns
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
+import no1.payamax.model.SmsSendStatus
 import java.time.Instant
 
 object ContactCache {
@@ -143,10 +143,10 @@ fun processFast(
 ): ReviewableProcessedPayamak {
     val payamak = payamakFrom(cursor, payamakColumns, cachedContact)
     val sendStatus = when (payamak.type) {
-        Payamak.MESSAGE_TYPE_SENT -> no1.payamax.model.SmsSendStatus.SENT
-        Payamak.MESSAGE_TYPE_OUTBOX, Payamak.MESSAGE_TYPE_QUEUED -> no1.payamax.model.SmsSendStatus.SENDING
-        Payamak.MESSAGE_TYPE_FAILED -> no1.payamax.model.SmsSendStatus.FAILED
-        else -> no1.payamax.model.SmsSendStatus.NONE
+        Payamak.MESSAGE_TYPE_SENT -> SmsSendStatus.SENT
+        Payamak.MESSAGE_TYPE_OUTBOX, Payamak.MESSAGE_TYPE_QUEUED -> SmsSendStatus.SENDING
+        Payamak.MESSAGE_TYPE_FAILED -> SmsSendStatus.FAILED
+        else -> SmsSendStatus.NONE
     }
     return ReviewableProcessedPayamak(
         ProcessedPayamakModel(payamak.id, payamak, detector.detect(payamak)),
