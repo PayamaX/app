@@ -160,7 +160,7 @@ class PayamakStoreServiceTest {
         val restarted = newStore()
         restarted.sync()
         assertEquals(2, engine.calls)
-        assertTrue(restarted.state.value is PayamakStoreService.SyncState.Done)
+        assertTrue(restarted.state.value is SyncState.Done)
     }
 
     private data class Row(

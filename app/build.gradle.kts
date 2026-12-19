@@ -63,7 +63,7 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 21
+        versionCode = 22
         versionName = "$versionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

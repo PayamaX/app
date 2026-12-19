@@ -64,7 +64,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +105,7 @@ import org.koin.java.KoinJavaComponent
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import no1.payamax.modules.payamak.SyncState
 import no1.payamax.vm.HomeListViewModel
 import org.koin.java.KoinJavaComponent.inject
 
@@ -283,7 +283,7 @@ fun FilteredPayamaksComposable(
         }
     }
     // Re-apply verdicts after returning to the list or after a store sync finishes.
-    val lastStoreSync = (storeState as? PayamakStoreService.SyncState.Done)?.finishedAt ?: 0L
+    val lastStoreSync = (storeState as? SyncState.Done)?.finishedAt ?: 0L
     LaunchedEffect(resumeCount, lastStoreSync) {
         if ((resumeCount <= 1 && lastStoreSync == 0L) || threads.isEmpty()) return@LaunchedEffect
         val snapshot = threads.toList()
@@ -1250,7 +1250,7 @@ fun FilteredPayamaksComposable(
                         )
                     }
 
-                    val running = storeState as? PayamakStoreService.SyncState.Running
+                    val running = storeState as? SyncState.Running
                     if (running != null && running.total > 0) {
                         LinearProgressIndicator(
                             progress = { running.processed.toFloat() / running.total },
