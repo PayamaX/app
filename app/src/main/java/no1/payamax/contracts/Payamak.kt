@@ -6,7 +6,9 @@ data class Payamak(
     val origin: Origin,
     val body: String,
     val type: Int = MESSAGE_TYPE_INBOX,
-    val read: Boolean = true
+    val read: Boolean = true,
+    /** The SIM the message went through, as Android's subscription id; [NO_SIM] if unknown. */
+    val subId: Int = NO_SIM,
 ) {
     val isOutgoing: Boolean
         get() = type != MESSAGE_TYPE_INBOX
@@ -21,6 +23,7 @@ data class Payamak(
     }
 
     companion object {
+        const val NO_SIM = -1
         const val MESSAGE_TYPE_INBOX = 1
         const val MESSAGE_TYPE_SENT = 2
         const val MESSAGE_TYPE_DRAFT = 3

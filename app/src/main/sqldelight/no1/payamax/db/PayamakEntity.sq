@@ -11,7 +11,11 @@ CREATE TABLE PayamakEntity(
     rate REAL NOT NULL,
     process_results TEXT NOT NULL,
     rules_fingerprint TEXT NOT NULL,
-    processed_at INTEGER NOT NULL
+    processed_at INTEGER NOT NULL,
+    -- The SIM the message went through: subscription id, name and number; null if unknown.
+    sim_id INTEGER,
+    sim_name TEXT,
+    sim_number TEXT
 );
 
 CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
@@ -23,11 +27,14 @@ listByIds:
 SELECT * FROM PayamakEntity WHERE payamak_id IN ?;
 
 upsert:
-INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at)
+INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number)
 VALUES ?;
 
 updateRead:
 UPDATE PayamakEntity SET read = :read WHERE payamak_id = :payamak_id;
+
+updateSim:
+UPDATE PayamakEntity SET sim_id = :sim_id, sim_name = :sim_name, sim_number = :sim_number WHERE payamak_id = :payamak_id;
 
 deleteById:
 DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;

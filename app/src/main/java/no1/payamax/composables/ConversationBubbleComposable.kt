@@ -1,5 +1,6 @@
 package no1.payamax.composables
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,7 +51,9 @@ fun ConversationBubbleComposable(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onRetryClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The SIM the message went through, shown opposite its time; nothing if null. */
+    simLabel: String? = null,
 ) {
     val isOutgoing = message.pp.payamak.isOutgoing
     val spacing = MaterialTheme.spacing
@@ -133,10 +136,21 @@ fun ConversationBubbleComposable(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = if (simLabel != null) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (simLabel != null) {
+                        Text(
+                            text = simLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = textColor.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Takes the room the time leaves, so the time stays at the far side.
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                    }
                     val language = currentAppLanguage()
                     Text(
                         text = "${message.pp.payamak.received.toFormattedDateString(calendarType, language)}  ${message.pp.payamak.received.toFormattedTimeString(language)}",

@@ -11,6 +11,8 @@ data class CachedVerdict(
     val read: Boolean,
     val usability: Usability,
     val fingerprint: String,
+    /** The SIM the message went through, as stored. */
+    val sim: StoredSim? = null,
 ) {
 	fun matches(payamak: Payamak): Boolean =
 		received == payamak.received &&

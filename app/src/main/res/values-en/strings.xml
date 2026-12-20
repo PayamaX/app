@@ -37,6 +37,10 @@
     <string name="calendar_settings_subtitle">Format of dates displayed on message cards</string>
     <string name="calendar_language_default">Language default 🌐</string>
     <string name="calendar_persian">Solar Hijri (Persian) 📅</string>
+    <string name="phone_digits_settings_title">Phone Number Digits</string>
+    <string name="phone_digits_language_default">Language default 🌐</string>
+    <string name="phone_digits_persian">Persian (۰۹۱۲)</string>
+    <string name="phone_digits_english">English (0912)</string>
     <string name="calendar_gregorian">Gregorian 📆</string>
     <string name="language_settings_title">App Language</string>
     <string name="language_settings_subtitle">Select your preferred user interface language</string>
@@ -212,6 +216,13 @@
     <string name="delete_requires_default_sms_toast">PayamaX must be set as the default SMS app to delete messages</string>
 
     <!-- Onboarding Pager Strings -->
+    <string name="sim_permission_title">Show SIM numbers</string>
+    <string name="sim_permission_text">To show each SIM\'s number and name next to messages, PaX needs Android\'s permission. Android\'s next window asks about \"phone calls\": PaX only reads the names and numbers of your SIMs and never makes calls.</string>
+    <string name="sim_permission_allow">Continue</string>
+    <string name="sim_permission_not_now">Not now</string>
+    <string name="sim_label">SIM %1$d</string>
+    <string name="sim_send_from">Sending from %1$s</string>
+    <string name="sim_choose">Choose SIM</string>
     <string name="onboarding_step_indicator">Step %1$d of %2$d</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>

@@ -130,7 +130,7 @@ class PayamakStoreService(
 			// Kept in memory only: the message is listed as unknown now and retried on next launch.
 			val fingerprint = rules.rulesFingerprint ?: return
 			val unknown = Usability(PayamakUsabilityClass.Unknown, UsabilityRate(0.0), emptyList())
-			cache[payamak.id] = verdictOf(payamak, unknown, fingerprint)
+			cache[payamak.id] = verdictOf(payamak, unknown, fingerprint, smsSource.simFor(payamak.subId))
 		}
 	}
 
@@ -146,6 +146,14 @@ class PayamakStoreService(
 		val usability = engine.detect(payamak)
 		if (cacheable) store(payamak, usability, fingerprint)
 		return usability
+	}
+
+	/** Looks the SIMs up again, as after the phone permission was granted, and stores them anew. */
+	fun refreshSims() {
+		scope.launch {
+			smsSource.refreshSims()
+			sync()
+		}
 	}
 
 	/** Starts [sync] in the background; does nothing if one is already running. */
@@ -185,6 +193,12 @@ class PayamakStoreService(
                         if (cached.read != payamak.read) {
                             cache[payamak.id] = cached.copy(read = payamak.read)
                             enqueue(Write.UpdateRead(payamak.id, payamak.read))
+                        }
+                        // Messages stored before their SIM was kept, or whose SIM became better known, get it now.
+                        val sim = smsSource.simFor(payamak.subId)
+                        if (sim != null && cached.sim != sim) {
+                            cache[payamak.id] = (cache[payamak.id] ?: cached).copy(sim = sim)
+                            enqueue(Write.UpdateSim(payamak.id, sim))
                         }
                     } else {
                         val address = cursor.getString(columns.addressIndex) ?: ""
@@ -244,7 +258,10 @@ class PayamakStoreService(
 		}
 	}
 
-	private fun verdictOf(payamak: Payamak, usability: Usability, fingerprint: String) = CachedVerdict(
+	/** The SIM [payamakId] went through, as stored; null if unknown. */
+	fun simOf(payamakId: Long): StoredSim? = cache[payamakId]?.sim
+
+	private fun verdictOf(payamak: Payamak, usability: Usability, fingerprint: String, sim: StoredSim?) = CachedVerdict(
 		originKey = payamak.originKey(),
 		received = payamak.received,
 		type = payamak.type,
@@ -252,10 +269,13 @@ class PayamakStoreService(
 		read = payamak.read,
 		usability = usability,
 		fingerprint = fingerprint,
+		sim = sim,
 	)
 
 	private fun store(payamak: Payamak, usability: Usability, fingerprint: String) {
-		cache[payamak.id] = verdictOf(payamak, usability, fingerprint)
+		// Keep the SIM already stored when this copy of the message doesn't say which it was.
+		val sim = smsSource.simFor(payamak.subId) ?: cache[payamak.id]?.sim
+		cache[payamak.id] = verdictOf(payamak, usability, fingerprint, sim)
 		enqueue(
 			Write.Upsert(
 				PayamakEntity(
@@ -270,6 +290,9 @@ class PayamakStoreService(
 					process_results = gson.toJson(usability.processResults),
 					rules_fingerprint = fingerprint,
 					processed_at = System.currentTimeMillis(),
+					sim_id = sim?.id?.toLong(),
+					sim_name = sim?.name,
+					sim_number = sim?.number,
 				)
 			)
 		)
@@ -290,6 +313,7 @@ class PayamakStoreService(
 			read = read != 0L,
 			usability = Usability(usability_class, UsabilityRate(rate.coerceIn(0.0, 1.0)), results),
 			fingerprint = rules_fingerprint,
+			sim = sim_id?.let { StoredSim(it.toInt(), sim_name, sim_number) },
 		)
 	}
 
@@ -306,6 +330,9 @@ class PayamakStoreService(
 						when (write) {
 							is Write.Upsert -> queries.upsert(write.entity)
 							is Write.UpdateRead -> queries.updateRead(if (write.read) 1L else 0L, write.id)
+							is Write.UpdateSim -> queries.updateSim(
+								write.sim?.id?.toLong(), write.sim?.name, write.sim?.number, write.id
+							)
 							is Write.Delete -> queries.deleteById(write.id)
 						}
 					}

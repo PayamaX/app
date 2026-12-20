@@ -59,6 +59,8 @@ class PayamakStoreServiceTest {
         override fun hasPermission() = true
         override fun queryAll(): Cursor = fakeCursor(inbox.sortedByDescending { it.date })
         override fun contactFor(address: String): Contact? = null
+        override fun simFor(subId: Int): StoredSim? =
+            if (subId < 0) null else StoredSim(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null)
     }
 
     @Before
@@ -101,6 +103,38 @@ class PayamakStoreServiceTest {
 
         store.sync()
         assertEquals("unchanged messages are not re-classified", 2, engine.calls)
+    }
+
+    @Test
+    fun `the SIM of each message is stored with it`() = runBlocking {
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true, subId = 2)
+        inbox += Row(2, 2000, "SHOP", "sale", read = true, subId = 4)
+        inbox += Row(3, 3000, "OLD", "no sim", read = true)
+        val store = newStore()
+
+        store.sync()
+        val stored = rows(store).associateBy { it.payamak_id }
+
+        assertEquals(2L, stored.getValue(1).sim_id)
+        assertEquals("Sim2", stored.getValue(1).sim_name)
+        assertEquals("+4915112345678", stored.getValue(1).sim_number)
+        assertEquals(4L, stored.getValue(2).sim_id)
+        assertEquals(null, stored.getValue(2).sim_number)
+        assertEquals(null, stored.getValue(3).sim_id)
+        assertEquals(StoredSim(4, "Sim4", null), store.simOf(2))
+    }
+
+    @Test
+    fun `messages stored without their SIM get it on the next sync`() = runBlocking {
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+        inbox[0] = inbox[0].copy(subId = 2)
+
+        store.sync()
+
+        assertEquals(1, engine.calls)
+        assertEquals(2L, rows(store).single().sim_id)
     }
 
     @Test
@@ -170,13 +204,14 @@ class PayamakStoreServiceTest {
         val body: String,
         val read: Boolean,
         val type: Int = Payamak.MESSAGE_TYPE_INBOX,
+        val subId: Int = Payamak.NO_SIM,
     ) {
-        fun toPayamak() = Payamak(id, date, Origin(null, address, null), body, type, read)
+        fun toPayamak() = Payamak(id, date, Origin(null, address, null), body, type, read, subId)
     }
 
     /** Minimal in-memory [Cursor]; only what PayamakColumns / payamakFrom / sync use. */
     private fun fakeCursor(rows: List<Row>): Cursor {
-        val columns = listOf("_id", "date", "address", "body", "type", "read")
+        val columns = listOf("_id", "date", "address", "body", "type", "read", "sub_id")
         var position = -1
         return Proxy.newProxyInstance(
             Cursor::class.java.classLoader,
@@ -189,6 +224,7 @@ class PayamakStoreServiceTest {
                     "address" -> it.address
                     "body" -> it.body
                     "type" -> it.type
+                    "sub_id" -> it.subId
                     else -> if (it.read) 1 else 0
                 }
             }

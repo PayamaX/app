@@ -1,5 +1,6 @@
 package no1.payamax.modules.payamak
 
+import no1.payamax.utils.SimCards
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -17,6 +18,12 @@ interface SmsSource {
     fun queryAll(): Cursor?
 
     fun contactFor(address: String): Contact?
+
+    /** The SIM with [subId] as it is now; null if [subId] is not a SIM. */
+    fun simFor(subId: Int): StoredSim? = null
+
+    /** Forgets what [simFor] has learned, so the SIMs are looked up again. */
+    fun refreshSims() {}
 }
 
 class AndroidSmsSource(private val context: Context) : SmsSource {
@@ -25,7 +32,7 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
 
     override fun queryAll(): Cursor? = context.contentResolver.query(
         "content://sms".toUri(),
-        arrayOf("_id", "date", "address", "body", "type", "read"),
+        arrayOf("_id", "date", "address", "body", "type", "read", "sub_id"),
         null,
         null,
         "date desc"
@@ -33,6 +40,16 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
 
     override fun contactFor(address: String): Contact? =
         if (address.isBlank()) null else ContactCache.getContact(address, context.contentResolver)
+
+    @Volatile
+    private var simCards = SimCards(context)
+
+    override fun refreshSims() {
+        simCards = SimCards(context)
+    }
+
+    override fun simFor(subId: Int): StoredSim? =
+        if (subId < 0) null else StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId))
 }
 
 /** The rules a verdict depends on; see [no1.payamax.services.RankedOriginProcessor]. */

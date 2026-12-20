@@ -8,6 +8,9 @@ private const val GROUP_SEPARATOR = ' '
 private val phoneLike = Regex("""^\+?\d{6,}$""")
 
 
+/** Whether [text] is a phone or service number that [formatPhoneForDisplay] groups, not a name. */
+fun isPhoneNumber(text: String): Boolean = phoneLike.matches(text.trim())
+
 /**
  * Formats a phone or service number for display only: digits are grouped and the country code is
  * put in parentheses, e.g. "+989123456789" → "(+98) 912 345 6789". Anything that is not a plain

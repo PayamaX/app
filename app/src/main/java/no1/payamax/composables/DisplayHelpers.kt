@@ -1,5 +1,16 @@
 package no1.payamax.composables
 
+import no1.payamax.modules.payamak.StoredSim
+import androidx.compose.runtime.collectAsState
+import no1.payamax.utils.PhoneDigits
+import no1.payamax.utils.UserPreferences
+import no1.payamax.utils.isPhoneNumber
+import no1.payamax.utils.toEnglishDigits
+import no1.payamax.utils.toPersianDigits
+import org.koin.java.KoinJavaComponent
+import androidx.compose.ui.platform.LocalContext
+import no1.payamax.utils.SimCard
+import no1.payamax.utils.SimCards
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material3.LocalTextStyle
@@ -168,11 +179,20 @@ fun OriginText(
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
-    // Phone numbers are grouped for reading ("(+98) 912 345 6789"); names are left as they are.
-    val shown = remember(text) { formatPhoneForDisplay(text) }
-    val resolved = remember(shown, style) {
-        val direction = detectTextDirection(shown) ?: TextDirection.Ltr
-        if (direction == TextDirection.Ltr) {
+    // Phone numbers are grouped for reading ("(+98) 912 345 6789") and shown in the chosen
+    // digits; names are left as they are.
+    val digits = currentPhoneDigits()
+    val isNumber = remember(text) { isPhoneNumber(text) }
+    val shown = remember(text, digits) {
+        val grouped = formatPhoneForDisplay(text)
+        if (isNumber && digits == PhoneDigits.PERSIAN) grouped.toPersianDigits() else grouped
+    }
+    val resolved = remember(shown, style, isNumber) {
+        val direction = if (isNumber) TextDirection.Ltr else detectTextDirection(shown) ?: TextDirection.Ltr
+        if (isNumber && digits == PhoneDigits.PERSIAN) {
+            // Numbers read left to right in Persian too.
+            style.copy(textDirection = TextDirection.Ltr, fontFamily = PersianFont)
+        } else if (direction == TextDirection.Ltr) {
             style.copy(textDirection = TextDirection.Ltr, fontFamily = FontFamily.SansSerif)
         } else {
             style.copy(textDirection = TextDirection.Rtl, fontFamily = PersianFont)
@@ -229,6 +249,28 @@ fun rememberCurrentTimeMillis(periodMillis: Long = 60_000L): Long {
 
 private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE
+
+/**
+ * A phone number to show inside other text: grouped, in the chosen digits, and isolated so that it
+ * reads left to right in Persian text too. Text that is not a number is only isolated.
+ */
+@Composable
+fun displayPhoneNumber(number: String): String {
+    val digits = currentPhoneDigits()
+    val shown = if (isPhoneNumber(number.toEnglishDigits())) {
+        val grouped = formatPhoneForDisplay(number.toEnglishDigits())
+        if (digits == PhoneDigits.PERSIAN) grouped.toPersianDigits() else grouped
+    } else number
+    return "\u2066$shown\u2069"
+}
+
+/** The digits to show phone numbers in, as chosen in the settings. */
+@Composable
+fun currentPhoneDigits(): PhoneDigits {
+    val userPreferences = remember { KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java) }
+    val chosen by userPreferences.phoneDigits.collectAsState()
+    return chosen.resolvedFor(currentAppLanguage())
+}
 
 /** The language the screen is shown in, for text that isn't in string resources. */
 @Composable
@@ -293,4 +335,26 @@ fun RelativeTimeText(
         color = color,
         maxLines = 1,
     )
+}
+
+/** The [SimCards] of this screen. */
+@Composable
+fun rememberSimCards(): SimCards {
+    val context = LocalContext.current
+    return remember(context) { SimCards(context.applicationContext) }
+}
+
+/** "SIM 1 · Irancell": the slot, and the carrier if known. */
+@Composable
+fun simLabel(sim: SimCard): String {
+    val slot = stringResource(R.string.sim_label, sim.slotIndex + 1).localizedDigits(currentAppLanguage())
+    return listOfNotNull(slot, sim.carrier).joinToString(" · ")
+}
+
+/** "SIM 2 · Telekom · +49 151…": the SIM's slot now, then its stored name and number, if known. */
+@Composable
+fun storedSimLabel(sim: StoredSim, slot: SimCard?): String {
+    val slotText = slot?.let { stringResource(R.string.sim_label, it.slotIndex + 1).localizedDigits(currentAppLanguage()) }
+    val number = sim.number?.let { displayPhoneNumber(it) }
+    return listOfNotNull(slotText, sim.name, number).joinToString(" · ")
 }

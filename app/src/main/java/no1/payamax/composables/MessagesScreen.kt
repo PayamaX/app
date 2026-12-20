@@ -32,6 +32,8 @@ fun MessagesScreen(
     EnsurePermissions {
         val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
         LaunchedEffect(Unit) { payamakStore.startSync() }
+        // With the permission, the messages' SIMs are looked up again, now with numbers.
+        AskForSimNumbersOnce(onGranted = { payamakStore.refreshSims() })
         // The cursor belongs to the home list's ViewModel, so it survives opening a message.
         val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }
         val cursor = remember(homeList, contentResolver) { homeList.smsCursor(contentResolver) }

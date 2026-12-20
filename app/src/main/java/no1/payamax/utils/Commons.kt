@@ -117,7 +117,8 @@ fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact
         Origin(address, addressTitle, contact),
         cursor.getString(payamakColumns.bodyIndex) ?: "",
         smsType,
-        readFlag(cursor, payamakColumns)
+        readFlag(cursor, payamakColumns),
+        if (payamakColumns.subIdIndex >= 0) cursor.getInt(payamakColumns.subIdIndex) else Payamak.NO_SIM
     )
 }
 

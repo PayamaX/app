@@ -37,6 +37,10 @@
     <string name="calendar_settings_subtitle">فرمت تاریخ نمایش داده شده در کارت‌های پیامک</string>
     <string name="calendar_language_default">پیش‌فرض زبان 🌐</string>
     <string name="calendar_persian">تقویم شمسی (خورشیدی) 📅</string>
+    <string name="phone_digits_settings_title">ارقام شماره تلفن</string>
+    <string name="phone_digits_language_default">پیش‌فرض زبان 🌐</string>
+    <string name="phone_digits_persian">فارسی (۰۹۱۲)</string>
+    <string name="phone_digits_english">انگلیسی (0912)</string>
     <string name="calendar_gregorian">تقویم میلادی 📆</string>
     <string name="language_settings_title">زبان برنامه</string>
     <string name="language_settings_subtitle">زبان نمایش رابط کاربری را انتخاب کنید</string>
@@ -212,6 +216,13 @@
     <string name="delete_requires_default_sms_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
 
     <!-- Onboarding Pager Strings -->
+    <string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
+    <string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند.</string>
+    <string name="sim_permission_allow">ادامه</string>
+    <string name="sim_permission_not_now">فعلاً نه</string>
+    <string name="sim_label">سیم‌کارت %1$d</string>
+    <string name="sim_send_from">ارسال از %1$s</string>
+    <string name="sim_choose">انتخاب سیم‌کارت</string>
     <string name="onboarding_step_indicator">گام %1$d از %2$d</string>
     <string name="onboarding_skip">رد شدن</string>
     <string name="onboarding_next">مرحله بعد</string>

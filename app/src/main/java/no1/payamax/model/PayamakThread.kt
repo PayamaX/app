@@ -1,5 +1,6 @@
 package no1.payamax.model
 
+import no1.payamax.utils.toEnglishDigits
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 
@@ -21,12 +22,16 @@ data class PayamakThread(
     val newest: Payamak
         get() = lastSent ?: latestMessage.pp.payamak
 
-    fun matchesSearch(query: String): Boolean =
-        query.isEmpty() ||
-            origin.displayable().contains(query, ignoreCase = true) ||
-            address.contains(query, ignoreCase = true) ||
+    fun matchesSearch(query: String): Boolean {
+        if (query.isEmpty()) return true
+        // Numbers are stored in English digits, whatever digits they were typed in.
+        val number = query.toEnglishDigits()
+        return origin.displayable().contains(query, ignoreCase = true) ||
+            origin.displayable().contains(number, ignoreCase = true) ||
+            address.contains(number, ignoreCase = true) ||
             latestMessage.pp.payamak.body.contains(query, ignoreCase = true) ||
             lastSent?.body?.contains(query, ignoreCase = true) == true
+    }
 }
 
 /** [PayamakThread.latestMessage] and [PayamakThread.lastSent] before there is a verdict. */

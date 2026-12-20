@@ -1,5 +1,11 @@
 package no1.payamax.composables
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import no1.payamax.utils.toEnglishDigits
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.ContactsContract
@@ -153,15 +159,17 @@ fun ComposeMessageScreen(
             contactsList
         } else {
             val q = searchQuery.trim()
+            // Numbers are stored in English digits, whatever digits they were typed in.
+            val number = q.toEnglishDigits()
             contactsList.filter { entry ->
                 entry.contact.name.contains(q, ignoreCase = true) ||
-                        entry.phoneNumber.contains(q)
+                        entry.phoneNumber.contains(number)
             }
         }
     }
 
     val isSearchDirectNumber = remember(searchQuery) {
-        val cleaned = SmsAddressUtils.cleanAddress(searchQuery)
+        val cleaned = SmsAddressUtils.cleanAddress(searchQuery.toEnglishDigits())
         SmsAddressUtils.canReplyToAddress(cleaned)
     }
 
@@ -209,6 +217,13 @@ fun ComposeMessageScreen(
                             )
                         },
                         singleLine = true,
+                        // A number reads left to right in Persian too, but stays on the layout's side.
+                        textStyle = if (searchQuery.trimStart().firstOrNull()?.let { it == '+' || it.isDigit() } == true) {
+                            LocalTextStyle.current.copy(
+                                textDirection = TextDirection.Ltr,
+                                textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+                            )
+                        } else LocalTextStyle.current,
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
@@ -239,7 +254,7 @@ fun ComposeMessageScreen(
                         .fillMaxWidth()
                         .padding(horizontal = spacing.medium, vertical = spacing.small)
                         .clickable {
-                            val directNum = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim())
+                            val directNum = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim().toEnglishDigits())
                             navController.navigate(
                                 ThreadConversationRoute(
                                     address = directNum,
@@ -274,12 +289,12 @@ fun ComposeMessageScreen(
 
                         Column {
                             Text(
-                                text = stringResource(R.string.compose_start_chat_with, searchQuery.trim()),
+                                text = stringResource(R.string.compose_start_chat_with, displayPhoneNumber(searchQuery.trim())),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim()),
+                                text = displayPhoneNumber(SmsAddressUtils.normalizeSmsDestination(searchQuery.trim().toEnglishDigits())),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -388,7 +403,7 @@ fun ComposeMessageScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = entry.phoneNumber,
+                                    text = displayPhoneNumber(entry.phoneNumber),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

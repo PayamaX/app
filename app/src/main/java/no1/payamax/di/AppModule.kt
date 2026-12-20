@@ -87,6 +87,16 @@ val appModule = module {
                         """.trimIndent()
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received)")
+                    // Same safety net for the SIM columns of migration 3.
+                    val entityColumns = db.query("PRAGMA table_info(PayamakEntity)")
+                    val existing = try {
+                        generateSequence { if (entityColumns.moveToNext()) entityColumns.getString(1) else null }.toSet()
+                    } finally {
+                        entityColumns.close()
+                    }
+                    for ((column, type) in listOf("sim_id" to "INTEGER", "sim_name" to "TEXT", "sim_number" to "TEXT")) {
+                        if (column !in existing) db.execSQL("ALTER TABLE PayamakEntity ADD COLUMN $column $type")
+                    }
                 }
             }
         )

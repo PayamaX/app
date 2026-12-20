@@ -88,6 +88,19 @@ fun String.localizedDigits(language: AppLanguage): String = when (language) {
     AppLanguage.ENGLISH -> this
 }
 
+/** Persian (۰–۹) and Arabic (٠–٩) digits turned into English ones, as phone numbers are stored. */
+fun String.toEnglishDigits(): String = buildString(length) {
+    for (c in this@toEnglishDigits) {
+        append(
+            when (c) {
+                in '۰'..'۹' -> '0' + (c - '۰')
+                in '٠'..'٩' -> '0' + (c - '٠')
+                else -> c
+            }
+        )
+    }
+}
+
 fun String.toPersianDigits(): String {
     val englishDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
     val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')

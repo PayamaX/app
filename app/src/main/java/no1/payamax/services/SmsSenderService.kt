@@ -1,5 +1,6 @@
 package no1.payamax.services
 
+import no1.payamax.contracts.Payamak
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -26,6 +27,8 @@ object SmsSenderService {
         context: Context,
         destinationAddress: String,
         body: String,
+        /** The SIM to send through, as a subscription id; the phone's default if none. */
+        subId: Int = Payamak.NO_SIM,
         onResult: (success: Boolean, errorMessage: String?) -> Unit
     ) {
         val normalizedDest = SmsAddressUtils.normalizeSmsDestination(destinationAddress)
@@ -39,7 +42,7 @@ object SmsSenderService {
         }
 
         val appContext = context.applicationContext
-        val smsManager = getSmsManager(appContext)
+        val smsManager = getSmsManager(appContext, subId)
         if (smsManager == null) {
             onResult(false, "SmsManager unavailable")
             return
@@ -85,7 +88,7 @@ object SmsSenderService {
                             }
                             val failed = anyFailed.get()
                             if (!failed && no1.payamax.utils.DefaultSmsHelper.isDefaultSmsApp(appContext)) {
-                                persistSentSms(appContext, normalizedDest, body)
+                                persistSentSms(appContext, normalizedDest, body, subId)
                             }
                             onResult(!failed, if (failed) "Failed to send SMS (code $resultCode)" else null)
                         }
@@ -145,7 +148,7 @@ object SmsSenderService {
         }
     }
 
-    private fun persistSentSms(context: Context, destination: String, body: String) {
+    private fun persistSentSms(context: Context, destination: String, body: String, subId: Int) {
         try {
             val values = android.content.ContentValues().apply {
                 put(android.provider.Telephony.Sms.ADDRESS, destination)
@@ -154,6 +157,7 @@ object SmsSenderService {
                 put(android.provider.Telephony.Sms.READ, 1)
                 put(android.provider.Telephony.Sms.SEEN, 1)
                 put(android.provider.Telephony.Sms.TYPE, android.provider.Telephony.Sms.MESSAGE_TYPE_SENT)
+                if (subId >= 0) put(android.provider.Telephony.Sms.SUBSCRIPTION_ID, subId)
             }
             context.contentResolver.insert(android.provider.Telephony.Sms.Sent.CONTENT_URI, values)
         } catch (e: Exception) {
@@ -162,11 +166,12 @@ object SmsSenderService {
     }
 
     @Suppress("DEPRECATION")
-    private fun getSmsManager(context: Context): SmsManager? {
+    private fun getSmsManager(context: Context, subId: Int): SmsManager? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
+            val manager = context.getSystemService(SmsManager::class.java)
+            if (subId >= 0) manager?.createForSubscriptionId(subId) else manager
         } else {
-            SmsManager.getDefault()
+            if (subId >= 0) SmsManager.getSmsManagerForSubscriptionId(subId) else SmsManager.getDefault()
         }
     }
 }

@@ -63,7 +63,7 @@ class ThreadConversationViewModel : ViewModel() {
         private set
 
     private val tempIdGenerator = AtomicLong(-1L)
-    private val smsProjection = arrayOf("_id", "date", "address", "body", "type")
+    private val smsProjection = arrayOf("_id", "date", "address", "body", "type", "sub_id")
 
     private fun buildSelection(
         contentResolver: ContentResolver, address: String, title: String
@@ -230,6 +230,7 @@ class ThreadConversationViewModel : ViewModel() {
         context: Context,
         address: String,
         body: String,
+        subId: Int = Payamak.NO_SIM,
         onSendFailed: (String?) -> Unit = {}
     ) {
         val trimmed = body.trim()
@@ -249,7 +250,8 @@ class ThreadConversationViewModel : ViewModel() {
             received = System.currentTimeMillis(),
             origin = origin,
             body = trimmed,
-            type = Payamak.MESSAGE_TYPE_OUTBOX
+            type = Payamak.MESSAGE_TYPE_OUTBOX,
+            subId = subId
         )
         val optimisticMessage = ReviewableProcessedPayamak(
             pp = ProcessedPayamakModel(
@@ -263,7 +265,7 @@ class ThreadConversationViewModel : ViewModel() {
 
         messages.add(0, optimisticMessage)
 
-        dispatchSms(context, normalizedDest, tempId, trimmed, onSendFailed)
+        dispatchSms(context, normalizedDest, tempId, trimmed, subId, onSendFailed)
     }
 
     fun retryMessage(
@@ -277,7 +279,7 @@ class ThreadConversationViewModel : ViewModel() {
 
         val msgId = failedMessage.pp.id
         updateMessageSendStatus(msgId, Payamak.MESSAGE_TYPE_OUTBOX, SmsSendStatus.SENDING)
-        dispatchSms(context, normalizedDest, msgId, failedMessage.pp.payamak.body, onSendFailed)
+        dispatchSms(context, normalizedDest, msgId, failedMessage.pp.payamak.body, failedMessage.pp.payamak.subId, onSendFailed)
     }
 
     private fun dispatchSms(
@@ -285,12 +287,14 @@ class ThreadConversationViewModel : ViewModel() {
         destination: String,
         messageId: Long,
         body: String,
+        subId: Int,
         onSendFailed: (String?) -> Unit
     ) {
         SmsSenderService.sendSms(
             context = context,
             destinationAddress = destination,
-            body = body
+            body = body,
+            subId = subId
         ) { success, error ->
             viewModelScope.launch(Dispatchers.Main) {
                 if (success) {

@@ -1,5 +1,11 @@
 package no1.payamax.composables
 
+import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.StoredSim
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.ui.semantics.Role
+import no1.payamax.model.defaultSendingSim
 import no1.payamax.contracts.cellNumberOrNull
 import android.Manifest
 import android.content.ContentResolver
@@ -142,6 +148,8 @@ fun ThreadConversationScreen(
     val userPreferences = remember { KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java) }
     val calendarType by userPreferences.calendarType.collectAsState()
     val instantProvider = remember { InstantProviderService() }
+    val simCards = rememberSimCards()
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -188,14 +196,30 @@ fun ThreadConversationScreen(
     var inputText by remember { mutableStateOf("") }
     val inputFocusRequester = remember { FocusRequester() }
 
+    // The SIM to send through: the one chosen by long-pressing Send, else that of the last message.
+    var chosenSubId by remember(address) { mutableStateOf<Int?>(null) }
+    var showSimMenu by remember { mutableStateOf(false) }
+    val sendingSubId = chosenSubId ?: defaultSendingSim(viewModel.messages.map { it.pp.payamak }) {
+        simCards.of(it) != null
+    }
+    // The SIMs to choose from; Android before 14 cannot list them, so those of this conversation then.
+    val simOptions = remember(viewModel.messages.size) {
+        simCards.inserted().ifEmpty {
+            viewModel.messages.map { it.pp.payamak.subId }.distinct().mapNotNull { id -> simCards.of(id)?.let { id to it } }
+        }
+    }
+
     fun doSendSms() {
         val textToSend = inputText.trim()
         if (textToSend.isEmpty()) return
         inputText = ""
+        // From now on the sent message is the last one, so its SIM stays the default.
+        chosenSubId = null
         viewModel.sendMessage(
             context = context,
             address = address,
             body = textToSend,
+            subId = sendingSubId,
             onSendFailed = { err ->
                 val errorMsg = if (!err.isNullOrBlank()) "$smsSendFailedMessage: $err" else smsSendFailedMessage
                 Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
@@ -909,18 +933,34 @@ fun ThreadConversationScreen(
                             .fillMaxWidth()
                             .padding(horizontal = spacing.medium, vertical = spacing.small)
                     ) {
-                        if (inputText.isNotEmpty()) {
+                        val sendingSim = if (simCards.hasSeveralSims) simCards.of(sendingSubId) else null
+                        if (inputText.isNotEmpty() || sendingSim != null) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 4.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.End
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = "${segmentInfo.length}/${segmentInfo.maxPerSegment} (${segmentInfo.segmentCount})",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (sendingSim != null) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.sim_send_from,
+                                            simLabel(sendingSim)
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.clickable { showSimMenu = true }
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.width(1.dp))
+                                }
+                                if (inputText.isNotEmpty()) {
+                                    Text(
+                                        text = "${segmentInfo.length}/${segmentInfo.maxPerSegment} (${segmentInfo.segmentCount})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
 
@@ -955,21 +995,70 @@ fun ThreadConversationScreen(
                                 )
                             )
 
-                            FilledIconButton(
-                                onClick = { onSendClicked() },
-                                enabled = inputText.trim().isNotEmpty(),
-                                modifier = Modifier.size(48.dp),
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = stringResource(R.string.compose_send),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                            // A long press chooses the SIM, so it works before anything is typed too.
+                            val canSend = inputText.trim().isNotEmpty()
+                            val chooseSimLabel = stringResource(R.string.sim_choose)
+                            Box {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (canSend) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                    contentColor = if (canSend) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .combinedClickable(
+                                            role = Role.Button,
+                                            onLongClickLabel = if (simOptions.size > 1) chooseSimLabel else null,
+                                            onClick = { if (canSend) onSendClicked() },
+                                            onLongClick = if (simOptions.size > 1) {
+                                                { showSimMenu = true }
+                                            } else null
+                                        )
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            contentDescription = stringResource(R.string.compose_send),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showSimMenu && simOptions.size > 1,
+                                    onDismissRequest = { showSimMenu = false }
+                                ) {
+                                    Text(
+                                        text = chooseSimLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
+                                    for ((subId, sim) in simOptions) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(simLabel(sim))
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Default.SimCard, contentDescription = null)
+                                            },
+                                            trailingIcon = if (subId == sendingSubId) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                chosenSubId = subId
+                                                showSimMenu = false
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1077,7 +1166,12 @@ fun ThreadConversationScreen(
                             maxBodyLines = Int.MAX_VALUE
                         )
                     } else if (viewModel.canReply) {
+                        // The SIM as stored with the message, else as the phone tells it now.
+                        val subId = msg.pp.payamak.subId
+                        val sim = payamakStore.simOf(msgId)
+                            ?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId)) else null
                         ConversationBubbleComposable(
+                            simLabel = sim?.let { storedSimLabel(it, simCards.of(it.id)) },
                             message = msg,
                             isSelectionMode = isDeleteMode,
                             isSelected = isSelectedForDelete,

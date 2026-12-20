@@ -1,5 +1,7 @@
 package no1.payamax.composables
 
+import androidx.compose.material.icons.outlined.Dialpad
+import no1.payamax.utils.PhoneDigits
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,12 +61,14 @@ fun ProfileScreen(
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     val currentThemeMode by userPreferences.themeMode.collectAsState()
     val currentCalendarType by userPreferences.calendarType.collectAsState()
+    val currentPhoneDigits by userPreferences.phoneDigits.collectAsState()
     val currentAppLanguage by userPreferences.appLanguage.collectAsState()
     val spacing = MaterialTheme.spacing
 
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var showCalendarSheet by remember { mutableStateOf(false) }
+    var showDigitsSheet by remember { mutableStateOf(false) }
 
     PayamaxScaffold(
         title = stringResource(R.string.profile_settings_title),
@@ -171,6 +175,19 @@ fun ProfileScreen(
                         },
                         onClick = { showCalendarSheet = true }
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Phone number digits ProfileItem
+                    ProfileItem(
+                        title = stringResource(R.string.phone_digits_settings_title),
+                        icon = Icons.Outlined.Dialpad,
+                        valueText = when (currentPhoneDigits) {
+                            PhoneDigits.LANGUAGE_DEFAULT -> stringResource(R.string.phone_digits_language_default)
+                            PhoneDigits.PERSIAN -> stringResource(R.string.phone_digits_persian)
+                            PhoneDigits.ENGLISH -> stringResource(R.string.phone_digits_english)
+                        },
+                        onClick = { showDigitsSheet = true }
+                    )
                 }
             }
 
@@ -270,6 +287,20 @@ fun ProfileScreen(
                 selectedOption = currentThemeMode,
                 onOptionSelected = { userPreferences.setThemeMode(it) },
                 onDismissRequest = { showThemeSheet = false }
+            )
+        }
+
+        if (showDigitsSheet) {
+            SelectionBottomSheet(
+                title = stringResource(R.string.phone_digits_settings_title),
+                options = listOf(
+                    PhoneDigits.LANGUAGE_DEFAULT to stringResource(R.string.phone_digits_language_default),
+                    PhoneDigits.PERSIAN to stringResource(R.string.phone_digits_persian),
+                    PhoneDigits.ENGLISH to stringResource(R.string.phone_digits_english)
+                ),
+                selectedOption = currentPhoneDigits,
+                onOptionSelected = { userPreferences.setPhoneDigits(it) },
+                onDismissRequest = { showDigitsSheet = false }
             )
         }
 
