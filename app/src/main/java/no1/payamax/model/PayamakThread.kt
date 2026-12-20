@@ -72,7 +72,12 @@ fun threadOf(
     lastSent: Payamak? = null,
 ): PayamakThread {
     val origin = message.pp.payamak.origin
-    val address = origin.number?.let { if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString() }
-        ?: (origin.title ?: origin.displayable())
-    return PayamakThread(key = key, address = address, origin = origin, latestMessage = message, lastSent = lastSent)
+    return PayamakThread(
+        key = key, address = origin.threadAddress(), origin = origin, latestMessage = message, lastSent = lastSent
+    )
 }
+
+/** The address to look up or write to the conversation with this origin. */
+fun Origin.threadAddress(): String =
+    number?.let { if (it.prefix != null) "+${it.prefix}${it.main}" else it.main.toString() }
+        ?: (title ?: displayable())

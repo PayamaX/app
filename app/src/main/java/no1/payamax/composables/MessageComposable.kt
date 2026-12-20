@@ -48,7 +48,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import no1.payamax.utils.toFormattedDateString
-import no1.payamax.utils.toPersianTimeString
+import no1.payamax.utils.toFormattedTimeString
 import org.koin.java.KoinJavaComponent.inject
 
 @Composable
@@ -59,6 +59,7 @@ fun MessageComposable(
     onClicked: (Long) -> Unit,
     onDesiredResultChanged: () -> Unit,
     isReportMode: Boolean = false,
+    isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClicked: (() -> Unit)? = null,
     userOpinion: PayamakUsabilityClass? = null,
@@ -73,6 +74,7 @@ fun MessageComposable(
     val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else msgValue.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
+    val inSelectionMode = isReportMode || isSelectionMode
 
     Card(
         modifier = Modifier
@@ -80,7 +82,7 @@ fun MessageComposable(
             .padding(horizontal = spacing.medium, vertical = spacing.extraSmall + 2.dp)
             .combinedClickable(
                 onClick = {
-                    if (isReportMode) {
+                    if (inSelectionMode) {
                         onSelected(!isSelected)
                     } else {
                         onClicked(msgValue.pp.id)
@@ -92,13 +94,16 @@ fun MessageComposable(
             ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isReportMode && isSelected)
+            containerColor = if (inSelectionMode && isSelected)
                 MaterialTheme.colorScheme.surfaceVariant
             else
                 MaterialTheme.colorScheme.surfaceContainerHigh
         ),
-        border = if (isReportMode && isSelected)
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        border = if (inSelectionMode && isSelected)
+            BorderStroke(
+                1.5.dp,
+                if (isReportMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
         else
             null,
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -117,7 +122,7 @@ fun MessageComposable(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    if (isReportMode) {
+                    if (inSelectionMode) {
                         Checkbox(
                             checked = isSelected,
                             onCheckedChange = { onSelected(it) },
@@ -169,7 +174,7 @@ fun MessageComposable(
                     }
                     UsabilityPill(
                         usabilityClass = usabilityClass,
-                        onClick = if (!isReportMode) {
+                        onClick = if (!inSelectionMode) {
                             { onClicked(msgValue.pp.id) }
                         } else null
                     )
@@ -292,6 +297,7 @@ fun PersianDateTimeChips(
     modifier: Modifier = Modifier
 ) {
     val spacing = MaterialTheme.spacing
+    val language = currentAppLanguage()
 
     Row(
         modifier = modifier,
@@ -310,11 +316,11 @@ fun PersianDateTimeChips(
                 horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
             ) {
                 Text(
-                    text = if (calendarType == CalendarType.PERSIAN) "📅" else "📆",
+                    text = if (calendarType.resolvedFor(language) == CalendarType.PERSIAN) "📅" else "📆",
                     fontSize = 11.sp
                 )
                 Text(
-                    text = timeInMillis.toFormattedDateString(calendarType),
+                    text = timeInMillis.toFormattedDateString(calendarType, language),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -337,7 +343,7 @@ fun PersianDateTimeChips(
                     fontSize = 11.sp
                 )
                 Text(
-                    text = timeInMillis.toPersianTimeString(),
+                    text = timeInMillis.toFormattedTimeString(language),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

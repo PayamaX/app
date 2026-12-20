@@ -4,7 +4,7 @@ import no1.payamax.utils.calendar.PersianCalendar
 import no1.payamax.utils.toGregorianDateString
 import no1.payamax.utils.toPersianDateString
 import no1.payamax.utils.toPersianDigits
-import no1.payamax.utils.toPersianTimeString
+import no1.payamax.utils.toFormattedTimeString
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Calendar
@@ -40,12 +40,12 @@ class PersianCalendarTest {
     }
 
     @Test
-    fun `test Long toPersianTimeString`() {
+    fun `test Long toFormattedTimeString`() {
         val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran"))
         cal.set(2026, Calendar.OCTOBER, 28, 14, 30)
         val millis = cal.timeInMillis
 
-        val timeStr = millis.toPersianTimeString()
+        val timeStr = millis.toFormattedTimeString()
         assertEquals("۱۴:۳۰", timeStr)
     }
 

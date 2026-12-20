@@ -165,6 +165,9 @@ fun ThreadConversationScreen(
     val userComments = remember { mutableStateMapOf<Long, String>() }
     val reportedPayamakIds = remember { mutableStateMapOf<Long, Boolean>() }
 
+    // Delete mode, started by a long press on a message
+    val deleteController = remember(address) { DeleteController<Long>() }
+
     var showReportConfirmDialog by remember { mutableStateOf(false) }
     var allowAllSpamInfo by remember { mutableStateOf(true) }
     var usableSharingOption by remember { mutableStateOf(UsableInfoSharingOption.PARTIAL) }
@@ -237,6 +240,8 @@ fun ThreadConversationScreen(
         selectedItemIds.clear()
     }
 
+    BackHandler(enabled = deleteController.isActive) { deleteController.stop() }
+
     DisposableEffect(navController.currentBackStackEntry) {
         for (i in viewModel.messages.indices) {
             val oldMsg = viewModel.messages[i]
@@ -262,6 +267,10 @@ fun ThreadConversationScreen(
 
     val reportMessageIds = viewModel.messages.map { it.pp.id }
     LaunchedEffect(reportMessageIds) {
+        // Messages may leave the screen while selected, e.g. when another app deletes them.
+        (deleteController.selectedKeys.keys - reportMessageIds.toSet()).forEach {
+            deleteController.setSelected(it, false)
+        }
         if (reportMessageIds.isEmpty()) return@LaunchedEffect
         val saved = reportService.savedReportsByPayamakId()
         applySavedPayamakReports(
@@ -370,6 +379,16 @@ fun ThreadConversationScreen(
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    DeleteDialog(deleteController) {
+        val deleted = viewModel.deleteMessages(contentResolver, deleteController.selectedKeys.keys.toSet())
+        if (deleted && viewModel.messages.isEmpty()) {
+            // Only the loaded pages are gone; older messages may be left.
+            viewModel.refresh(contentResolver, address, title, engine)
+            if (viewModel.messages.isEmpty()) navController.navigateUp()
+        }
+        deleted
     }
 
     // Confirmation dialog for batch report mode
@@ -601,9 +620,15 @@ fun ThreadConversationScreen(
     }
 
     PayamaxScaffold(
-        title = if (isReportMode) stringResource(R.string.report_mode_title) else titleText,
+        title = when {
+            deleteController.isActive -> stringResource(R.string.delete_mode_title)
+            isReportMode -> stringResource(R.string.report_mode_title)
+            else -> titleText
+        },
         topBarHeader = {
-            if (isReportMode) {
+            if (deleteController.isActive) {
+                DeleteTopBar(deleteController, viewModel.messages.map { it.pp.id })
+            } else if (isReportMode) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -869,7 +894,7 @@ fun ThreadConversationScreen(
                         }
                     }
                 }
-            } else if (viewModel.canReply) {
+            } else if (viewModel.canReply && !deleteController.isActive) {
                 // Interactive Compose Input Bar
                 Surface(
                     tonalElevation = 4.dp,
@@ -1006,6 +1031,12 @@ fun ThreadConversationScreen(
                 ) { msg ->
                     val msgId = msg.pp.id
                     val isSelected = selectedItemIds.containsKey(msgId)
+                    val isDeleteMode = deleteController.isActive
+                    val isSelectedForDelete = msgId in deleteController.selectedKeys
+                    val onLongPressed = {
+                        if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
+                        else deleteController.start(msgId)
+                    }
 
                     if (isReportMode) {
                         MessageComposable(
@@ -1048,17 +1079,14 @@ fun ThreadConversationScreen(
                     } else if (viewModel.canReply) {
                         ConversationBubbleComposable(
                             message = msg,
-                            isReportMode = false,
-                            isSelected = false,
+                            isSelectionMode = isDeleteMode,
+                            isSelected = isSelectedForDelete,
                             calendarType = calendarType,
                             onClick = {
-                                navController.navigate(MessageRoute(msgId))
+                                if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
+                                else navController.navigate(MessageRoute(msgId))
                             },
-                            onLongClick = {
-                                isReportMode = true
-                                selectedItemIds.clear()
-                                selectedItemIds[msgId] = true
-                            },
+                            onLongClick = onLongPressed,
                             onRetryClick = {
                                 viewModel.retryMessage(
                                     context = context,
@@ -1075,18 +1103,14 @@ fun ThreadConversationScreen(
                         MessageComposable(
                             msgValue = msg,
                             instantProvider = instantProvider,
-                            onSelected = {},
+                            onSelected = { deleteController.setSelected(msgId, it) },
                             onClicked = { id ->
                                 navController.navigate(MessageRoute(id))
                             },
                             onDesiredResultChanged = {},
-                            isReportMode = false,
-                            isSelected = false,
-                            onLongClicked = {
-                                isReportMode = true
-                                selectedItemIds.clear()
-                                selectedItemIds[msgId] = true
-                            },
+                            isSelectionMode = isDeleteMode,
+                            isSelected = isSelectedForDelete,
+                            onLongClicked = onLongPressed,
                             calendarType = calendarType,
                             isReported = reportedPayamakIds.containsKey(msgId),
                             maxBodyLines = Int.MAX_VALUE
@@ -1100,6 +1124,7 @@ fun ThreadConversationScreen(
                     cachedContact == null &&
                     !isBannerDismissed &&
                     !isReportMode &&
+                    !deleteController.isActive &&
                     overriddenSenderCategory == null &&
                     singleMessage != null &&
                     !singleMessage.pp.payamak.isOutgoing &&

@@ -7,15 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
+import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.ThemeMode
 
 @Composable
 fun PayamaxTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    language: AppLanguage = AppLanguage.PERSIAN,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -47,12 +47,11 @@ fun PayamaxTheme(
     }
 
     CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalSpacing provides Spacing()
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = typographyFor(language),
             content = content
         )
     }

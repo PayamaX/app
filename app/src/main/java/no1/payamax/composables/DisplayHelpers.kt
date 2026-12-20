@@ -27,10 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import no1.payamax.R
 import no1.payamax.contracts.Origin
+import no1.payamax.cleanCompose.core.presentation.ui.theme.PersianFont
+import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.CalendarType
 import no1.payamax.utils.formatPhoneForDisplay
+import no1.payamax.utils.localizedDigits
 import no1.payamax.utils.toFormattedDateString
-import no1.payamax.utils.toPersianDigits
 import java.util.Calendar
 import java.util.Locale
 
@@ -107,16 +109,26 @@ fun withLatinFont(text: String): AnnotatedString {
     }
 }
 
-/** Returns a copy of [style] laid out in the detected direction of [text], aligned to its start. */
-@Composable
-fun rememberDirectionalStyle(text: String, style: TextStyle): TextStyle {
-    return remember(text, style) {
-        val direction = detectTextDirection(text) ?: TextDirection.Content
-        style.copy(textDirection = direction, textAlign = TextAlign.Start)
+private const val RTL_MARK = '\u200F'
+private const val LTR_MARK = '\u200E'
+
+/**
+ * [text] with an invisible direction mark in front of each line, so that a layout using the first
+ * strong character ([TextDirection.Content]) gives every line the dominant direction of its own
+ * content. Lines without letters, such as a code or an amount, follow the message as a whole.
+ */
+fun withLineDirections(text: String): String {
+    val messageDirection = detectTextDirection(text) ?: return text
+    return text.split('\n').joinToString("\n") { line ->
+        when {
+            line.isBlank() -> line
+            (detectTextDirection(line) ?: messageDirection) == TextDirection.Rtl -> RTL_MARK + line
+            else -> LTR_MARK + line
+        }
     }
 }
 
-/** Message body text that is laid out in the direction of its own content. */
+/** Message body text with each line laid out in the direction of its own content. */
 @Composable
 fun DirectionalText(
     text: String,
@@ -126,11 +138,16 @@ fun DirectionalText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    val styled = remember(text) { withLatinFont(text) }
+    val styled = remember(text) { withLatinFont(withLineDirections(text)) }
     Text(
         text = styled,
         modifier = modifier,
-        style = rememberDirectionalStyle(text, style),
+        // Persian words keep the app font in English too; withLatinFont covers the Latin parts.
+        style = style.copy(
+            textDirection = TextDirection.Content,
+            textAlign = TextAlign.Start,
+            fontFamily = PersianFont,
+        ),
         color = color,
         maxLines = maxLines,
         overflow = overflow,
@@ -158,7 +175,7 @@ fun OriginText(
         if (direction == TextDirection.Ltr) {
             style.copy(textDirection = TextDirection.Ltr, fontFamily = FontFamily.SansSerif)
         } else {
-            style.copy(textDirection = TextDirection.Rtl)
+            style.copy(textDirection = TextDirection.Rtl, fontFamily = PersianFont)
         }
     }
     // Persian names may still contain Latin words or digits; draw those in the Latin font too.
@@ -213,6 +230,13 @@ fun rememberCurrentTimeMillis(periodMillis: Long = 60_000L): Long {
 private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE
 
+/** The language the screen is shown in, for text that isn't in string resources. */
+@Composable
+fun currentAppLanguage(): AppLanguage {
+    val code = LocalConfiguration.current.locales[0].language
+    return AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.PERSIAN
+}
+
 /** "Just now", "5 min ago", "3 h ago", "Yesterday", "4 days ago", or the date for older times. */
 @Composable
 fun relativeTimeString(
@@ -220,8 +244,8 @@ fun relativeTimeString(
     now: Long,
     calendarType: CalendarType = CalendarType.PERSIAN,
 ): String {
-    val isPersian = LocalConfiguration.current.locales[0].language == "fa"
-    fun Number.localized(): String = if (isPersian) toString().toPersianDigits() else toString()
+    val language = currentAppLanguage()
+    fun Number.localized(): String = toString().localizedDigits(language)
 
     val diff = now - timeInMillis
     val dayDiff = remember(timeInMillis, now) { calendarDayDifference(timeInMillis, now) }
@@ -231,7 +255,9 @@ fun relativeTimeString(
         dayDiff == 0 -> stringResource(R.string.time_hours_ago, (diff / HOUR).localized())
         dayDiff == 1 -> stringResource(R.string.time_yesterday)
         dayDiff in 2..6 -> stringResource(R.string.time_days_ago, dayDiff.localized())
-        else -> remember(timeInMillis, calendarType) { timeInMillis.toFormattedDateString(calendarType) }
+        else -> remember(timeInMillis, calendarType, language) {
+            timeInMillis.toFormattedDateString(calendarType, language)
+        }
     }
 }
 

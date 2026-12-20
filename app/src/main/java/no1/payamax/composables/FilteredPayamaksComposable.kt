@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Checklist
@@ -223,11 +226,17 @@ fun FilteredPayamaksComposable(
                     LocalContext provides currentContext,
                     LocalConfiguration provides currentConfiguration
                 ) {
-                    Text(
-                        text = stringResource(R.string.default_sms_dialog_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.default_sms_dialog_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        DefaultSmsWarning()
+                    }
                 }
             },
             confirmButton = {
@@ -298,7 +307,7 @@ fun FilteredPayamaksComposable(
         topBarHeader = {
             Column {
                 if (deleteController.isActive) {
-                    ThreadDeleteTopBar(deleteController, filteredThreads)
+                    DeleteTopBar(deleteController, filteredThreads.map { it.key })
                 } else if (reportController.isActive) {
                     ThreadReportTopBar(reportController, filteredThreads)
                 } else {

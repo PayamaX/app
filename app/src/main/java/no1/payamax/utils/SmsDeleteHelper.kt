@@ -68,6 +68,24 @@ object SmsDeleteHelper {
         return candidates
     }
 
+    private fun deleteByIds(contentResolver: ContentResolver, ids: Collection<Long>): Int =
+        ids.chunked(200).sumOf { chunk ->
+            val placeholders = chunk.joinToString(separator = ",") { "?" }
+            val args = chunk.map { it.toString() }.toTypedArray()
+            contentResolver.delete(Uri.parse("content://sms"), "_id IN ($placeholders)", args)
+        }
+
+    /** Deletes only the messages with these [ids]; returns how many were deleted, 0 if it failed. */
+    suspend fun deleteMessages(contentResolver: ContentResolver, ids: Collection<Long>): Int =
+        withContext(Dispatchers.IO) {
+            try {
+                deleteByIds(contentResolver, ids)
+            } catch (e: Exception) {
+                Log.e("SmsDeleteHelper", "Failed to delete selected SMS messages", e)
+                0
+            }
+        }
+
     suspend fun deleteSelectedThreads(
         contentResolver: ContentResolver,
         threadsToDelete: List<PayamakThread>
@@ -121,13 +139,7 @@ object SmsDeleteHelper {
                 }
             }
 
-            var totalDeleted = 0
-            for (chunk in idsToDelete.chunked(200)) {
-                val placeholders = chunk.joinToString(separator = ",") { "?" }
-                val args = chunk.map { it.toString() }.toTypedArray()
-                val deleted = contentResolver.delete(smsUri, "_id IN ($placeholders)", args)
-                totalDeleted += deleted
-            }
+            val totalDeleted = deleteByIds(contentResolver, idsToDelete)
 
             SmsDeleteResult(
                 deletedSmsCount = totalDeleted,

@@ -45,7 +45,7 @@ import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamakThread
-import no1.payamax.utils.toPersianDigits
+import no1.payamax.utils.localizedDigits
 
 @Composable
 fun ThreadComposable(
@@ -198,7 +198,8 @@ fun ThreadComposable(
                                     color = MaterialTheme.colorScheme.secondaryContainer
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.message_count_format, thread.messageCount).toPersianDigits(),
+                                        text = stringResource(R.string.message_count_format, thread.messageCount)
+                                            .localizedDigits(currentAppLanguage()),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer

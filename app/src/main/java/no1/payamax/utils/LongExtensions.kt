@@ -8,22 +8,29 @@ import java.util.TimeZone
 
 private val persianTimeZone: TimeZone = TimeZone.getTimeZone("Asia/Tehran")
 
-fun Long.dayOfWeek(): String {
+fun Long.dayOfWeek(language: AppLanguage = AppLanguage.PERSIAN): String {
     val calendar = Calendar.getInstance(persianTimeZone, Locale.ENGLISH)
     calendar.timeInMillis = this
-    return PersianCalendarConstants.persianWeekDays[calendar.get(Calendar.DAY_OF_WEEK) % 7]
-}
-
-/** Date with its weekday first, e.g. "شنبه ۱۵ آذر ۱۴۰۵". */
-fun Long.toFormattedDateString(calendarType: CalendarType = CalendarType.PERSIAN): String {
-    val date = when (calendarType) {
-        CalendarType.PERSIAN -> toPersianDateString()
-        CalendarType.GREGORIAN -> toGregorianDateString()
+    val names = when (language) {
+        AppLanguage.PERSIAN -> PersianCalendarConstants.persianWeekDays
+        AppLanguage.ENGLISH -> PersianCalendarConstants.weekDaysInEnglish
     }
-    return "${dayOfWeek()} $date"
+    return names[calendar.get(Calendar.DAY_OF_WEEK) % 7]
 }
 
-fun Long.toGregorianDateString(): String {
+/** Date with its weekday first, e.g. "شنبه ۱۵ آذر ۱۴۰۵" or "Saturday 15 Azar 1405". */
+fun Long.toFormattedDateString(
+    calendarType: CalendarType = CalendarType.PERSIAN,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    val date = when (calendarType.resolvedFor(language)) {
+        CalendarType.GREGORIAN -> toGregorianDateString(language)
+        else -> toPersianDateString(language)
+    }
+    return "${dayOfWeek(language)} $date"
+}
+
+fun Long.toGregorianDateString(language: AppLanguage = AppLanguage.PERSIAN): String {
     val calendar = Calendar.getInstance(persianTimeZone)
     calendar.timeInMillis = this
 
@@ -31,15 +38,21 @@ fun Long.toGregorianDateString(): String {
     val month = calendar.get(Calendar.MONTH)
     val day = calendar.get(Calendar.DAY_OF_MONTH)
 
-    val gregorianPersianMonths = arrayOf(
-        "ژانویه", "فوریه", "مارس", "آوریل", "می", "ژوئن",
-        "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
-    )
-    val monthName = gregorianPersianMonths.getOrElse(month) { "" }
-    return "$day $monthName $year".toPersianDigits()
+    val monthNames = when (language) {
+        AppLanguage.PERSIAN -> arrayOf(
+            "ژانویه", "فوریه", "مارس", "آوریل", "می", "ژوئن",
+            "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
+        )
+        AppLanguage.ENGLISH -> arrayOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        )
+    }
+    val monthName = monthNames.getOrElse(month) { "" }
+    return "$day $monthName $year".localizedDigits(language)
 }
 
-fun Long.toPersianDateString(): String {
+fun Long.toPersianDateString(language: AppLanguage = AppLanguage.PERSIAN): String {
     val calendar = Calendar.getInstance(persianTimeZone)
     calendar.timeInMillis = this
 
@@ -50,11 +63,15 @@ fun Long.toPersianDateString(): String {
     val pc = PersianCalendar()
     val (pYear, pMonth, pDay) = pc.gregorianToPersian(gYear, gMonth, gDay)
 
-    val monthName = PersianCalendarConstants.persianMonthNames[pMonth]
-    return "$pDay $monthName $pYear".toPersianDigits()
+    val monthNames = when (language) {
+        AppLanguage.PERSIAN -> PersianCalendarConstants.persianMonthNames
+        AppLanguage.ENGLISH -> PersianCalendarConstants.persianMonthNamesInEnglish
+    }
+    val monthName = monthNames[pMonth]
+    return "$pDay $monthName $pYear".localizedDigits(language)
 }
 
-fun Long.toPersianTimeString(): String {
+fun Long.toFormattedTimeString(language: AppLanguage = AppLanguage.PERSIAN): String {
     val calendar = Calendar.getInstance(persianTimeZone)
     calendar.timeInMillis = this
 
@@ -62,7 +79,13 @@ fun Long.toPersianTimeString(): String {
     val minute = calendar.get(Calendar.MINUTE)
 
     val timeStr = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
-    return timeStr.toPersianDigits()
+    return timeStr.localizedDigits(language)
+}
+
+/** Persian digits when the app is in Persian, unchanged otherwise. */
+fun String.localizedDigits(language: AppLanguage): String = when (language) {
+    AppLanguage.PERSIAN -> toPersianDigits()
+    AppLanguage.ENGLISH -> this
 }
 
 fun String.toPersianDigits(): String {

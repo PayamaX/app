@@ -27,6 +27,7 @@ import no1.payamax.model.Conversation
 import no1.payamax.model.PayamakThread
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
+import no1.payamax.model.threadAddress
 import no1.payamax.model.threadKeyOf
 import no1.payamax.model.threadOf
 import no1.payamax.modules.payamak.PayamakStoreService
@@ -267,12 +268,16 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
         contentResolver.query("content://sms".toUri(), arrayOf("_id"), null, null, "_id desc")
             ?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
 
-    private fun latestReceived(address: String, contentResolver: ContentResolver): Payamak? {
+    private fun latestReceived(address: String, contentResolver: ContentResolver): Payamak? =
+        latestMessage(address, "type = ${Payamak.MESSAGE_TYPE_INBOX}", contentResolver)
+
+    private fun latestMessage(address: String, selection: String, contentResolver: ContentResolver): Payamak? {
         val spellings = contentResolver.storedAddressSpellings(address)
         if (spellings.isEmpty()) return null
         return contentResolver.query(
-            "content://sms/inbox".toUri(), SMS_PROJECTION,
-            spellings.joinToString(" OR ") { "address = ?" }, spellings.toTypedArray(), "date desc"
+            "content://sms".toUri(), SMS_PROJECTION,
+            "$selection AND (${spellings.joinToString(" OR ") { "address = ?" }})",
+            spellings.toTypedArray(), "date desc"
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return null
             val columns = PayamakColumns(cursor)
@@ -282,7 +287,8 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
 
     /**
      * Conversations with newer messages become pending (their old row stays until the new
-     * message has a verdict), and those whose latest received message was deleted are dropped.
+     * message has a verdict). Those whose shown message was deleted fall back to what is left of
+     * them, and are dropped if nothing is.
      */
     private suspend fun refreshFromInbox(contentResolver: ContentResolver) = readMutex.withLock {
         val latest = threads.associate {
@@ -326,6 +332,12 @@ class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
                             if (updated != null) fresh[key] = updated
                         }
                     }
+                }
+                for ((key, known) in latest) {
+                    if (key in fresh || listOfNotNull(known.message.id, known.lastSent?.id).all { it in stillThere }) continue
+                    val address = known.message.origin.threadAddress()
+                    val newest = latestMessage(address, CONVERSATION_TYPES_SELECTION, contentResolver) ?: continue
+                    fresh[key] = conversationOf(newest, address, contentResolver)
                 }
                 synchronized(inboxLock) {
                     seenThreadKeys += fresh.keys

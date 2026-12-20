@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -74,11 +75,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +101,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -115,12 +120,14 @@ import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
+import no1.payamax.cleanCompose.core.presentation.ui.theme.PersianFont
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
+import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.UserPreferences
 import no1.payamax.utils.toPersianDigits
 import org.koin.java.KoinJavaComponent
@@ -128,7 +135,12 @@ import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val ONBOARDING_PAGE_COUNT = 4
+private const val PAGE_LANGUAGE = 0
+private const val PAGE_WELCOME = 1
+private const val PAGE_CONTACTS = 2
+private const val PAGE_SMS = 3
+private const val PAGE_DEFAULT_SMS = 4
+private const val ONBOARDING_PAGE_COUNT = 5
 
 @Composable
 fun OnboardingScreen(navController: NavHostController? = null) {
@@ -165,6 +177,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             Manifest.permission.READ_SMS
         ) == PackageManager.PERMISSION_GRANTED
     }
+
+    // Choosing a language recreates the activity; the pager keeps its page through that.
+    val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
 
     var hasContactsPermission by remember { mutableStateOf(checkContactsGranted()) }
     var hasSmsPermission by remember { mutableStateOf(checkSmsGranted()) }
@@ -241,7 +256,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         if (granted || hasContactsPermission) {
             scope.launch {
                 delay(320L.milliseconds)
-                animateToPageSmoothly(2)
+                animateToPageSmoothly(PAGE_SMS)
             }
         }
     }
@@ -254,7 +269,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         if (hasSmsPermission && hasNotifPermission) {
             scope.launch {
                 delay(320L.milliseconds)
-                animateToPageSmoothly(3)
+                animateToPageSmoothly(PAGE_DEFAULT_SMS)
             }
         }
     }
@@ -343,7 +358,8 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.CenterStart) {
+                // Equal sides keep the step indicator centered.
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = pagerState.currentPage > 0,
                         enter = fadeIn(tween(220)) + scaleIn(tween(220)),
@@ -388,9 +404,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     )
                 }
 
-                Box(contentAlignment = Alignment.CenterEnd) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage < ONBOARDING_PAGE_COUNT - 1,
+                        visible = pagerState.currentPage in PAGE_WELCOME until ONBOARDING_PAGE_COUNT - 1,
                         enter = fadeIn(tween(220)),
                         exit = fadeOut(tween(160))
                     ) {
@@ -447,25 +463,32 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         when (page) {
-                            0 -> WelcomeOnboardingPage(
+                            PAGE_LANGUAGE -> LanguageOnboardingPage(
+                                selected = appLanguage,
+                                onSelected = { userPreferences?.setAppLanguage(it) },
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            1 -> ContactsOnboardingPage(
+                            PAGE_WELCOME -> WelcomeOnboardingPage(
+                                haloScale = haloScale,
+                                parallaxProvider = parallaxProvider
+                            )
+
+                            PAGE_CONTACTS -> ContactsOnboardingPage(
                                 isGranted = hasContactsPermission,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            2 -> SmsAndNotifOnboardingPage(
+                            PAGE_SMS -> SmsAndNotifOnboardingPage(
                                 isSmsGranted = hasSmsPermission,
                                 isNotifGranted = hasNotifPermission,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            3 -> DefaultSmsOnboardingPage(
+                            PAGE_DEFAULT_SMS -> DefaultSmsOnboardingPage(
                                 isDefaultSms = isDefaultSmsApp,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
@@ -530,13 +553,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     !canShowRationale(context, Manifest.permission.READ_SMS)
 
                 val primaryButtonLabel = when (currentPage) {
-                    0 -> stringResource(R.string.onboarding_get_started)
-                    1 -> when {
+                    PAGE_LANGUAGE -> stringResource(R.string.onboarding_next)
+                    PAGE_WELCOME -> stringResource(R.string.onboarding_get_started)
+                    PAGE_CONTACTS -> when {
                         hasContactsPermission -> stringResource(R.string.onboarding_next)
                         contactsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
                         else -> stringResource(R.string.onboarding_contacts_action)
                     }
-                    2 -> when {
+                    PAGE_SMS -> when {
                         hasSmsPermission && hasNotifPermission -> stringResource(R.string.onboarding_next)
                         smsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
                         !hasSmsPermission && !hasNotifPermission -> stringResource(R.string.onboarding_sms_notif_action)
@@ -553,14 +577,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 Button(
                     onClick = {
                         when (currentPage) {
-                            0 -> {
-                                scope.launch { animateToPageSmoothly(1) }
+                            PAGE_LANGUAGE, PAGE_WELCOME -> {
+                                scope.launch { animateToPageSmoothly(currentPage + 1) }
                             }
 
-                            1 -> {
+                            PAGE_CONTACTS -> {
                                 when {
                                     hasContactsPermission -> {
-                                        scope.launch { animateToPageSmoothly(2) }
+                                        scope.launch { animateToPageSmoothly(PAGE_SMS) }
                                     }
                                     contactsNeedsSettings -> {
                                         openAppDetailsSettings(context)
@@ -571,10 +595,10 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                                 }
                             }
 
-                            2 -> {
+                            PAGE_SMS -> {
                                 when {
                                     hasSmsPermission && hasNotifPermission -> {
-                                        scope.launch { animateToPageSmoothly(3) }
+                                        scope.launch { animateToPageSmoothly(PAGE_DEFAULT_SMS) }
                                     }
                                     smsNeedsSettings -> {
                                         openAppDetailsSettings(context)
@@ -604,7 +628,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                                 }
                             }
 
-                            3 -> {
+                            PAGE_DEFAULT_SMS -> {
                                 if (isDefaultSmsApp) {
                                     completeOnboardingAndEnter()
                                 } else {
@@ -656,9 +680,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                 // Contextual Secondary Skip / Later Button
                 val showSecondaryButton = when (currentPage) {
-                    1 -> !hasContactsPermission
-                    2 -> !(hasSmsPermission && hasNotifPermission)
-                    3 -> !isDefaultSmsApp
+                    PAGE_CONTACTS -> !hasContactsPermission
+                    PAGE_SMS -> !(hasSmsPermission && hasNotifPermission)
+                    PAGE_DEFAULT_SMS -> !isDefaultSmsApp
                     else -> false
                 }
 
@@ -676,20 +700,20 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                         TextButton(
                             onClick = {
                                 when (currentPage) {
-                                    1 -> scope.launch { animateToPageSmoothly(2) }
-                                    2 -> {
+                                    PAGE_CONTACTS -> scope.launch { animateToPageSmoothly(PAGE_SMS) }
+                                    PAGE_SMS -> {
                                         if (!hasNotifPermission) {
                                             NotificationPermissionSession.skippedForSession = true
                                         }
-                                        scope.launch { animateToPageSmoothly(3) }
+                                        scope.launch { animateToPageSmoothly(PAGE_DEFAULT_SMS) }
                                     }
-                                    3 -> completeOnboardingAndEnter()
+                                    PAGE_DEFAULT_SMS -> completeOnboardingAndEnter()
                                 }
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
-                                text = if (currentPage == 3) {
+                                text = if (currentPage == PAGE_DEFAULT_SMS) {
                                     stringResource(R.string.onboarding_default_skip)
                                 } else {
                                     stringResource(R.string.onboarding_skip_step)
@@ -699,6 +723,129 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOnboardingPage(
+    selected: AppLanguage,
+    onSelected: (AppLanguage) -> Unit,
+    haloScale: Float,
+    parallaxProvider: () -> Float
+) {
+    val spacing = MaterialTheme.spacing
+
+    OnboardingHeroIcon(
+        icon = Icons.Default.Language,
+        isGranted = false,
+        haloScale = haloScale,
+        parallaxProvider = parallaxProvider
+    )
+
+    Spacer(modifier = Modifier.height(spacing.large))
+
+    // Asked in both languages, as the reader may not know the current one.
+    Text(
+        text = stringResource(R.string.onboarding_language_title_fa),
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        fontFamily = PersianFont,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
+    Text(
+        text = stringResource(R.string.onboarding_language_title_en),
+        style = MaterialTheme.typography.titleMedium,
+        fontFamily = FontFamily.SansSerif,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+
+    Spacer(modifier = Modifier.height(spacing.large))
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.small + 2.dp)
+    ) {
+        LanguageOptionCard(
+            title = stringResource(R.string.language_persian),
+            subtitle = stringResource(R.string.onboarding_language_persian_desc),
+            fontFamily = PersianFont,
+            direction = LayoutDirection.Rtl,
+            isSelected = selected == AppLanguage.PERSIAN,
+            onClick = { onSelected(AppLanguage.PERSIAN) }
+        )
+        LanguageOptionCard(
+            title = stringResource(R.string.language_english),
+            subtitle = stringResource(R.string.onboarding_language_english_desc),
+            fontFamily = FontFamily.SansSerif,
+            direction = LayoutDirection.Ltr,
+            isSelected = selected == AppLanguage.ENGLISH,
+            onClick = { onSelected(AppLanguage.ENGLISH) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(spacing.medium))
+
+    Text(
+        text = stringResource(R.string.onboarding_language_later),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+}
+
+/** One language, written in that language and laid out in its own direction. */
+@Composable
+private fun LanguageOptionCard(
+    title: String,
+    subtitle: String,
+    fontFamily: FontFamily,
+    direction: LayoutDirection,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val spacing = MaterialTheme.spacing
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        label = "language_card_border"
+    )
+    val cardBg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "language_card_bg"
+    )
+
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(18.dp),
+            color = cardBg,
+            border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = spacing.medium, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = isSelected, onClick = onClick)
+                Spacer(modifier = Modifier.width(spacing.small))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        fontFamily = fontFamily,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = fontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -1019,7 +1166,12 @@ private fun DefaultSmsOnboardingPage(
         textAlign = TextAlign.Center
     )
 
-    Spacer(modifier = Modifier.height(spacing.large))
+    Spacer(modifier = Modifier.height(spacing.medium))
+
+    if (!isDefaultSms) {
+        DefaultSmsWarning()
+        Spacer(modifier = Modifier.height(spacing.medium))
+    }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -1373,6 +1525,19 @@ private fun OnboardingPagePreviewContainer(content: @Composable () -> Unit) {
                 content()
             }
         }
+    }
+}
+
+@Preview(name = "Language", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun LanguageOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        LanguageOnboardingPage(
+            selected = AppLanguage.PERSIAN,
+            onSelected = {},
+            haloScale = 1f,
+            parallaxProvider = { 0f }
+        )
     }
 }
 

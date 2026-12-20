@@ -11,7 +11,19 @@ enum class ThemeMode {
 }
 
 enum class CalendarType {
-    PERSIAN, GREGORIAN
+    /** The usual calendar of the app language. */
+    LANGUAGE_DEFAULT,
+    PERSIAN,
+    GREGORIAN;
+
+    /** The calendar to show dates in: never [LANGUAGE_DEFAULT]. */
+    fun resolvedFor(language: AppLanguage): CalendarType = when (this) {
+        LANGUAGE_DEFAULT -> when (language) {
+            AppLanguage.PERSIAN -> PERSIAN
+            AppLanguage.ENGLISH -> GREGORIAN
+        }
+        else -> this
+    }
 }
 
 enum class AppLanguage(val code: String) {
@@ -47,11 +59,11 @@ class UserPreferences(context: Context) {
     }
 
     private fun getSavedCalendarType(): CalendarType {
-        val name = prefs.getString(KEY_CALENDAR_TYPE, CalendarType.PERSIAN.name) ?: CalendarType.PERSIAN.name
+        val name = prefs.getString(KEY_CALENDAR_TYPE, null) ?: return CalendarType.LANGUAGE_DEFAULT
         return try {
             CalendarType.valueOf(name)
         } catch (e: Exception) {
-            CalendarType.PERSIAN
+            CalendarType.LANGUAGE_DEFAULT
         }
     }
 

@@ -4,12 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +39,12 @@ import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
 import no1.payamax.utils.CalendarType
 import no1.payamax.utils.toFormattedDateString
-import no1.payamax.utils.toPersianTimeString
+import no1.payamax.utils.toFormattedTimeString
 
 @Composable
 fun ConversationBubbleComposable(
     message: ReviewableProcessedPayamak,
-    isReportMode: Boolean,
+    isSelectionMode: Boolean,
     isSelected: Boolean,
     calendarType: CalendarType,
     onClick: () -> Unit,
@@ -62,12 +64,12 @@ fun ConversationBubbleComposable(
     }
 
     val containerColor = when {
-        isReportMode && isSelected -> MaterialTheme.colorScheme.surfaceVariant
+        isSelectionMode && isSelected -> MaterialTheme.colorScheme.surfaceVariant
         isOutgoing -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
 
-    val textColor = if (isOutgoing) {
+    val textColor = if (isOutgoing && !(isSelectionMode && isSelected)) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurface
@@ -85,8 +87,8 @@ fun ConversationBubbleComposable(
             shape = bubbleShape,
             color = containerColor,
             tonalElevation = if (isOutgoing) 1.dp else 2.dp,
-            border = if (isReportMode && isSelected) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            border = if (isSelectionMode && isSelected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.error)
             } else if (!isOutgoing && usabilityClass == PayamakUsabilityClass.Spam) {
                 BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f))
             } else {
@@ -100,7 +102,10 @@ fun ConversationBubbleComposable(
                 )
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                // As wide as its widest child, so that the body can fill it.
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .width(IntrinsicSize.Max)
             ) {
                 if (!isOutgoing && usabilityClass == PayamakUsabilityClass.Spam) {
                     Surface(
@@ -119,6 +124,8 @@ fun ConversationBubbleComposable(
 
                 DirectionalText(
                     text = message.pp.payamak.body,
+                    // Lines of both directions reach their own edge of the bubble.
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = textColor
                 )
@@ -130,8 +137,9 @@ fun ConversationBubbleComposable(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val language = currentAppLanguage()
                     Text(
-                        text = "${message.pp.payamak.received.toFormattedDateString(calendarType)}  ${message.pp.payamak.received.toPersianTimeString()}",
+                        text = "${message.pp.payamak.received.toFormattedDateString(calendarType, language)}  ${message.pp.payamak.received.toFormattedTimeString(language)}",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = textColor.copy(alpha = 0.7f)
                     )

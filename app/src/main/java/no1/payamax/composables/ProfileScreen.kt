@@ -165,6 +165,7 @@ fun ProfileScreen(
                         title = stringResource(R.string.calendar_settings_title),
                         icon = Icons.Outlined.CalendarMonth,
                         valueText = when (currentCalendarType) {
+                            CalendarType.LANGUAGE_DEFAULT -> stringResource(R.string.calendar_language_default)
                             CalendarType.PERSIAN -> stringResource(R.string.calendar_persian)
                             CalendarType.GREGORIAN -> stringResource(R.string.calendar_gregorian)
                         },
@@ -276,6 +277,7 @@ fun ProfileScreen(
             SelectionBottomSheet(
                 title = stringResource(R.string.calendar_settings_title),
                 options = listOf(
+                    CalendarType.LANGUAGE_DEFAULT to stringResource(R.string.calendar_language_default),
                     CalendarType.PERSIAN to stringResource(R.string.calendar_persian),
                     CalendarType.GREGORIAN to stringResource(R.string.calendar_gregorian)
                 ),

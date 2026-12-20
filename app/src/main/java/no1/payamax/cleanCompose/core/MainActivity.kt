@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     private val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     private var pendingNotificationTarget by mutableStateOf<Pair<String, String>?>(null)
+    private var attachedLanguage = AppLanguage.PERSIAN
 
     override fun attachBaseContext(newBase: Context) {
         val prefs = newBase.getSharedPreferences("payamax_user_prefs", Context.MODE_PRIVATE)
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             AppLanguage.PERSIAN
         }
+        attachedLanguage = lang
         val locale = Locale(lang.code)
         Locale.setDefault(locale)
         val config = Configuration(newBase.resources.configuration)
@@ -107,6 +109,12 @@ class MainActivity : ComponentActivity() {
             val themeMode by userPreferences.themeMode.collectAsState()
             val appLanguage by userPreferences.appLanguage.collectAsState()
 
+            // Menus and dialogs open in their own window and read strings from the activity,
+            // so it has to be recreated for them to follow a language change.
+            LaunchedEffect(appLanguage) {
+                if (appLanguage != attachedLanguage) recreate()
+            }
+
             val context = LocalContext.current
             val configuration = LocalConfiguration.current
             val locale = remember(appLanguage) { Locale(appLanguage.code) }
@@ -131,7 +139,7 @@ class MainActivity : ComponentActivity() {
                 LocalConfiguration provides localizedConfiguration,
                 LocalLayoutDirection provides layoutDirection
             ) {
-                PayamaxTheme(themeMode = themeMode) {
+                PayamaxTheme(themeMode = themeMode, language = appLanguage) {
                     val navController = rememberNavController()
                     val currentBackStackEntry by navController.currentBackStackEntryAsState()
 

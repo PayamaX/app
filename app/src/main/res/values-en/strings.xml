@@ -35,6 +35,7 @@
     <string name="theme_dark">Dark Mode 🌙</string>
     <string name="calendar_settings_title">Calendar &amp; Date Display</string>
     <string name="calendar_settings_subtitle">Format of dates displayed on message cards</string>
+    <string name="calendar_language_default">Language default 🌐</string>
     <string name="calendar_persian">Solar Hijri (Persian) 📅</string>
     <string name="calendar_gregorian">Gregorian 📆</string>
     <string name="language_settings_title">App Language</string>
@@ -171,6 +172,9 @@
     <!-- Default SMS App Suggestion Strings -->
     <string name="default_sms_dialog_title">Set PayamaX as Default SMS App</string>
     <string name="default_sms_dialog_desc">Set PayamaX as your default SMS handler for smooth message delivery, direct replying, and unified spam filtering.</string>
+    <string name="default_sms_warning_title">Before you switch</string>
+    <string name="default_sms_warning_rcs">If RCS chats are on in your current messaging app, turn them off in its settings first. PayamaX doesn\'t support RCS, so messages from iPhones and other phones may not reach you.</string>
+    <string name="default_sms_warning_mms">PayamaX can\'t receive MMS yet. While it\'s your default app, photos and group messages won\'t appear.</string>
     <string name="default_sms_action_set">Set as Default</string>
     <string name="default_sms_action_later">Maybe Later</string>
     <string name="default_sms_action_never">Don\'t Ask Again</string>
@@ -216,6 +220,7 @@
     <string name="onboarding_open_app_settings">Open Permission Settings</string>
     <string name="onboarding_skip_step">Not Now</string>
 
+    <string name="onboarding_language_later">You can change this later in Settings.</string>
     <string name="onboarding_welcome_badge">Smart SMS Experience</string>
     <string name="onboarding_welcome_title">Welcome to PayamaX</string>
     <string name="onboarding_welcome_desc">PayamaX is an intelligent SMS assistant that automatically separates your OTPs, banking alerts, and personal chats from promotional spam.</string>

@@ -35,6 +35,7 @@
     <string name="theme_dark">حالت تاریک 🌙</string>
     <string name="calendar_settings_title">نوع تقویم و نمایش تاریخ</string>
     <string name="calendar_settings_subtitle">فرمت تاریخ نمایش داده شده در کارت‌های پیامک</string>
+    <string name="calendar_language_default">پیش‌فرض زبان 🌐</string>
     <string name="calendar_persian">تقویم شمسی (خورشیدی) 📅</string>
     <string name="calendar_gregorian">تقویم میلادی 📆</string>
     <string name="language_settings_title">زبان برنامه</string>
@@ -121,7 +122,7 @@
     <string name="report_system_detection">تشخیص سیستم:</string>
     <string name="report_user_opinion">نظر شما:</string>
     <string name="report_comment_label">نظر شما</string>
-    <string name="report_comment_placeholder">نظر یا توضیحات خود را درباره این پیامک بنویسید...</string>
+    <string name="report_comment_placeholder">نظر یا توضیحات خود را درباره این پیامک بنویسید…</string>
     <string name="report_dialog_title">تأیید ارسال گزارش پیامک‌ها</string>
     <string name="report_dialog_desc">آیا از ارسال گزارش %1$d پیامک انتخابی به سرور پیامکص اطمینان دارید؟ لطفاً دسترسی‌های حریم خصوصی را مشخص کنید:</string>
     <string name="report_dialog_spam_consent">من اجازه می‌دهم تمامی اطلاعات پیام‌های اسپم با پیامکص به اشتراک گذاشته شود</string>
@@ -130,7 +131,7 @@
     <string name="report_dialog_usable_partial">جزئی (فقط هش متن - حفظ حریم خصوصی)</string>
     <string name="report_dialog_usable_full">کامل (شامل متن پیامک)</string>
     <string name="report_dialog_confirm">ارسال گزارش</string>
-    <string name="report_dialog_submitting">در حال ذخیره‌سازی و ارسال به سرور...</string>
+    <string name="report_dialog_submitting">در حال ذخیره‌سازی و ارسال به سرور…</string>
     <string name="report_success_toast">گزارش پیامک‌ها با موفقیت ذخیره و ارسال شد</string>
     <string name="report_saved_offline_toast">گزارش در پایگاه داده محلی ذخیره شد، اما ارسال به سرور با خطا مواجه شد</string>
     <string name="report_no_selection_toast">لطفاً حداقل یک پیامک را برای گزارش انتخاب کنید</string>
@@ -152,16 +153,16 @@
 
     <!-- Conversation & Compose Strings -->
     <string name="compose_new_message">پیام جدید</string>
-    <string name="compose_message_placeholder">پیامک بنویسید...</string>
+    <string name="compose_message_placeholder">پیامک بنویسید…</string>
     <string name="compose_send">ارسال</string>
     <string name="compose_to_label">گیرنده</string>
-    <string name="compose_to_placeholder">نام مخاطب یا شماره تلفن را وارد کنید...</string>
+    <string name="compose_to_placeholder">نام مخاطب یا شماره تلفن را وارد کنید…</string>
     <string name="compose_start_chat_with">ارسال پیام به %1$s</string>
     <string name="compose_contacts_header">مخاطبین</string>
     <string name="compose_no_contacts">مخاطبی یافت نشد</string>
     <string name="compose_invalid_number">شماره تلفن معتبر وارد کنید</string>
     <string name="compose_empty_conversation">هنوز پیامی در این گفتگو وجود ندارد. اولین پیام خود را بنویسید!</string>
-    <string name="sms_sending">در حال ارسال...</string>
+    <string name="sms_sending">در حال ارسال…</string>
     <string name="thread_sent_by_you">شما:</string>
     <string name="sms_sent">ارسال شد</string>
     <string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
@@ -171,6 +172,9 @@
     <!-- Default SMS App Suggestion Strings -->
     <string name="default_sms_dialog_title">انتخاب پیامکص به عنوان برنامه پیامک اصلی</string>
     <string name="default_sms_dialog_desc">برای تجربه بهتر، ارسال و دریافت روان پیام‌ها و جلوگیری از ارسال اعلان‌های تکراری، پیامکص را به عنوان برنامه پیش‌فرض پیامک دستگاه انتخاب کنید.</string>
+    <string name="default_sms_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
+    <string name="default_sms_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
+    <string name="default_sms_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
     <string name="default_sms_action_set">تنظیم به عنوان پیش‌فرض</string>
     <string name="default_sms_action_later">بعداً</string>
     <string name="default_sms_action_never">دیگر نشان نده</string>
@@ -216,6 +220,12 @@
     <string name="onboarding_open_app_settings">باز کردن تنظیمات مجوزها</string>
     <string name="onboarding_skip_step">فعلاً رد شدن</string>
 
+    <string name="onboarding_language_later">می‌توانید بعداً آن را در تنظیمات تغییر دهید.</string>
+    <!-- Shown in their own language, whatever the app language is. -->
+    <string name="onboarding_language_title_fa" translatable="false">زبان برنامه را انتخاب کنید</string>
+    <string name="onboarding_language_title_en" translatable="false">Choose the app language</string>
+    <string name="onboarding_language_persian_desc" translatable="false">رابط فارسی، راست‌به‌چپ، تقویم شمسی</string>
+    <string name="onboarding_language_english_desc" translatable="false">English interface, left to right, Gregorian calendar</string>
     <string name="onboarding_welcome_badge">نسل جدید مدیریت پیامک</string>
     <string name="onboarding_welcome_title">به پیامکص خوش آمدید</string>
     <string name="onboarding_welcome_desc">پیامکص یک دستیار هوشمند است که پیامک‌های مهم بانکی، کدهای تأیید و گفت‌وگوهای شخصی شما را از انبوه پیام‌های تبلیغاتی جدا می‌کند.</string>

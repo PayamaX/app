@@ -34,6 +34,7 @@ import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.CONVERSATION_TYPES_SELECTION
 import no1.payamax.utils.ContactCache
 import no1.payamax.utils.SmsAddressUtils
+import no1.payamax.utils.SmsDeleteHelper
 import no1.payamax.utils.processFast
 import no1.payamax.utils.storedAddressSpellings
 import java.util.concurrent.atomic.AtomicLong
@@ -320,6 +321,16 @@ class ThreadConversationViewModel : ViewModel() {
         if (index != -1) {
             messages[index] = updatedMsg
         }
+    }
+
+    /**
+     * Deletes the messages with these [ids] and returns whether any was deleted. Those only known
+     * to this screen (not stored yet, or failed to send) are just taken off it.
+     */
+    suspend fun deleteMessages(contentResolver: ContentResolver, ids: Set<Long>): Boolean {
+        val stored = ids.filter { it > 0 }
+        if (stored.isNotEmpty() && SmsDeleteHelper.deleteMessages(contentResolver, stored) == 0) return false
+        return messages.removeAll { it.pp.id in ids }
     }
 
     /**

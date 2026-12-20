@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -55,27 +57,24 @@ import no1.payamax.utils.SmsDeleteHelper
 import no1.payamax.utils.SmsDeleteResult
 
 /**
- * Deletes whole conversations. Holds the selection of delete mode and the state of the confirmation;
- * [ThreadDeleteTopBar] and [ThreadDeleteDialog] are its UI.
+ * The selection of delete mode and the state of its confirmation; [DeleteTopBar] and [DeleteDialog]
+ * are its UI. [K] identifies what is deleted.
  */
-class ThreadDeleteController(
-    private val contentResolver: ContentResolver,
-    private val detector: PayamakUsabilityProcessorContract,
-) {
+open class DeleteController<K : Any> {
     var isActive by mutableStateOf(false)
         private set
-    val selectedKeys = mutableStateMapOf<String, Boolean>()
+    val selectedKeys = mutableStateMapOf<K, Boolean>()
 
     var isConfirming by mutableStateOf(false)
     var isDeleting by mutableStateOf(false)
         private set
 
-    /** Whether the confirmation is about all spam instead of the selected conversations. */
+    /** Whether the confirmation is about all spam instead of the selection. */
     var deletesAll by mutableStateOf(false)
         private set
 
-    /** Starts delete mode, with the conversation [key] selected if given. */
-    fun start(key: String? = null) {
+    /** Starts delete mode, with [key] selected if given. */
+    fun start(key: K? = null) {
         isActive = true
         selectOnly(listOfNotNull(key))
     }
@@ -85,11 +84,11 @@ class ThreadDeleteController(
         selectedKeys.clear()
     }
 
-    fun setSelected(key: String, selected: Boolean) {
+    fun setSelected(key: K, selected: Boolean) {
         if (selected) selectedKeys[key] = true else selectedKeys.remove(key)
     }
 
-    fun selectOnly(keys: List<String>) {
+    fun selectOnly(keys: List<K>) {
         selectedKeys.clear()
         keys.forEach { selectedKeys[it] = true }
     }
@@ -99,26 +98,13 @@ class ThreadDeleteController(
         isConfirming = true
     }
 
-    /** Carries out the confirmed deletion; its result has no messages if it failed. */
-    suspend fun delete(loadedThreads: List<PayamakThread>, searchQuery: String): SmsDeleteResult {
+    /** Carries out the confirmed deletion with [action], which returns whether it deleted anything. */
+    suspend fun runDeletion(action: suspend () -> Boolean): Boolean {
         isDeleting = true
         try {
-            val result = if (deletesAll) {
-                SmsDeleteHelper.deleteAllThreadsInCategory(
-                    contentResolver = contentResolver,
-                    loadedThreads = loadedThreads,
-                    targetTypes = listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown),
-                    searchQuery = searchQuery,
-                    engine = detector
-                )
-            } else {
-                SmsDeleteHelper.deleteSelectedThreads(
-                    contentResolver = contentResolver,
-                    threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
-                )
-            }
-            if (result.deletedSmsCount > 0) stop()
-            return result
+            val deleted = action()
+            if (deleted) stop()
+            return deleted
         } finally {
             isDeleting = false
             isConfirming = false
@@ -126,12 +112,36 @@ class ThreadDeleteController(
     }
 }
 
+/** Deletes whole conversations, selected by their thread key. */
+class ThreadDeleteController(
+    private val contentResolver: ContentResolver,
+    private val detector: PayamakUsabilityProcessorContract,
+) : DeleteController<String>() {
+
+    /** Deletes what was confirmed; the result has no messages if it failed. */
+    suspend fun delete(loadedThreads: List<PayamakThread>, searchQuery: String): SmsDeleteResult =
+        if (deletesAll) {
+            SmsDeleteHelper.deleteAllThreadsInCategory(
+                contentResolver = contentResolver,
+                loadedThreads = loadedThreads,
+                targetTypes = listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown),
+                searchQuery = searchQuery,
+                engine = detector
+            )
+        } else {
+            SmsDeleteHelper.deleteSelectedThreads(
+                contentResolver = contentResolver,
+                threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
+            )
+        }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThreadDeleteTopBar(controller: ThreadDeleteController, visibleThreads: List<PayamakThread>) {
+fun <K : Any> DeleteTopBar(controller: DeleteController<K>, visibleKeys: List<K>) {
     val context = LocalContext.current
     val noSelectionMessage = stringResource(R.string.delete_no_selection_toast)
-    val allSelected = visibleThreads.isNotEmpty() && controller.selectedKeys.size == visibleThreads.size
+    val allSelected = visibleKeys.isNotEmpty() && controller.selectedKeys.size == visibleKeys.size
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
@@ -163,7 +173,7 @@ fun ThreadDeleteTopBar(controller: ThreadDeleteController, visibleThreads: List<
         },
         actions = {
             IconButton(onClick = {
-                controller.selectOnly(if (allSelected) emptyList() else visibleThreads.map { it.key })
+                controller.selectOnly(if (allSelected) emptyList() else visibleKeys)
             }) {
                 Icon(
                     imageVector = if (allSelected) Icons.Default.Deselect else Icons.Default.SelectAll,
@@ -189,11 +199,6 @@ fun ThreadDeleteTopBar(controller: ThreadDeleteController, visibleThreads: List<
     )
 }
 
-/**
- * Asks for confirmation and deletes. Only the default SMS app may delete messages, so the role is
- * requested first if needed. Keep this in the composition even while nothing is being confirmed:
- * the answer to that request arrives here.
- */
 @Composable
 fun ThreadDeleteDialog(
     controller: ThreadDeleteController,
@@ -201,6 +206,21 @@ fun ThreadDeleteDialog(
     searchQuery: String,
     onDeleted: (SmsDeleteResult) -> Unit,
 ) {
+    DeleteDialog(controller) {
+        val result = controller.delete(threads.toList(), searchQuery)
+        val deleted = result.deletedSmsCount > 0
+        if (deleted) onDeleted(result)
+        deleted
+    }
+}
+
+/**
+ * Asks for confirmation and runs [onDelete], which returns whether it deleted anything. Only the
+ * default SMS app may delete messages, so the role is requested first if needed. Keep this in the
+ * composition even while nothing is being confirmed: the answer to that request arrives here.
+ */
+@Composable
+fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val spacing = MaterialTheme.spacing
@@ -210,9 +230,7 @@ fun ThreadDeleteDialog(
 
     fun delete() {
         scope.launch {
-            val result = controller.delete(threads.toList(), searchQuery)
-            val deleted = result.deletedSmsCount > 0
-            if (deleted) onDeleted(result)
+            val deleted = controller.runDeletion(onDelete)
             Toast.makeText(context, if (deleted) successMessage else failedMessage, Toast.LENGTH_SHORT).show()
         }
     }
@@ -273,7 +291,9 @@ fun ThreadDeleteDialog(
                     LocalConfiguration provides currentConfiguration
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
                         Text(
@@ -285,6 +305,15 @@ fun ThreadDeleteDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (!DefaultSmsHelper.isDefaultSmsApp(context)) {
+                            // Confirming asks to become the default app first.
+                            Text(
+                                text = stringResource(R.string.delete_requires_default_sms_toast),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            DefaultSmsWarning()
+                        }
                         if (controller.isDeleting) {
                             Row(
                                 modifier = Modifier
