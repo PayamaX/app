@@ -7,4 +7,8 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- The app's brand color, behind its white envelope logo: the iPhone system blue. -->
+    <color name="brand_blue">#FF007AFF</color>
+    <!-- Behind the launcher icon; the debug build uses its own. -->
+    <color name="launcher_background">@color/brand_blue</color>
 </resources>

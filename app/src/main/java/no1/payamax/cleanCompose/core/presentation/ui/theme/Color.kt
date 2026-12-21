@@ -31,6 +31,9 @@ private val SurfaceContainerHighDark = Color(0xFF2B2930)
 private val OnSurfaceDark = Color(0xFFE6E1E5)
 private val OnSurfaceVariantDark = Color(0xFFCAC4D0)
 
+/** The app's brand color, behind its white envelope logo: the iPhone system blue. */
+val BrandBlue = Color(0xFF007AFF)
+
 // Conversation bubbles: the user's own messages in the iPhone system blue (light and dark
 // variants), received ones in a pale blue.
 val OutgoingBubbleLight = Color(0xFF2B7FFF)

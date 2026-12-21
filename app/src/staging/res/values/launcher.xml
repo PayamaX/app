@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the launcher icon of the staging build: orange, so staging installs are easy to tell apart. -->
+    <color name="launcher_background">#FFFF9800</color>
+</resources>

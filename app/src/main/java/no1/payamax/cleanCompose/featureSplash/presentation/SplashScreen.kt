@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import no1.payamax.R
+import no1.payamax.cleanCompose.core.presentation.ui.theme.BrandBlue
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRoute
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -96,7 +97,7 @@ fun SplashScreen(navController: NavHostController) {
             Surface(
                 modifier = Modifier.size(180.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = BrandBlue,
                 shadowElevation = 12.dp
             ) {
                 Box(
@@ -104,9 +105,10 @@ fun SplashScreen(navController: NavHostController) {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.email_spam_svgrepo_com),
+                        painter = painterResource(id = R.drawable.pax_logo),
                         contentDescription = stringResource(R.string.app_logo_desc),
-                        modifier = Modifier.size(90.dp),
+                        // The logo image has a margin around the envelope.
+                        modifier = Modifier.size(126.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
