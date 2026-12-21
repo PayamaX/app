@@ -51,6 +51,9 @@
     <string name="about_feature_1">• Smart filtering of promotional and spam SMS</string>
     <string name="about_feature_2">• Customizable Persian and Gregorian calendar dates</string>
     <string name="about_feature_3">• Full support for Light and Dark themes</string>
+    <string name="section_third_party">Third-party libraries</string>
+    <string name="third_party_usage_vazirmatn">App font and incoming messages</string>
+    <string name="third_party_usage_dastkhat">Outgoing messages</string>
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
 
     <!-- Category Filters & Messages -->
@@ -70,8 +73,6 @@
     <string name="sms_body_title">SMS Body</string>
     <string name="copy_text">Copy Text</string>
     <string name="text_copied_toast">Message text copied to clipboard</string>
-    <string name="share_text">Share</string>
-    <string name="share_dialog_title">Share SMS Information</string>
     <string name="reclassify_title">Reclassify Message</string>
     <string name="processing_details_title">Processing Rules Details (Rate: %1$s)</string>
     <string name="no_rate">No Rate</string>
@@ -170,6 +171,9 @@
     <string name="thread_sent_by_you">You:</string>
     <string name="sms_sent">Sent</string>
     <string name="sms_failed">Failed — tap to retry</string>
+    <string name="sms_status_sending">Sending</string>
+    <string name="sms_status_sent">Sent</string>
+    <string name="sms_status_delivered">Delivered</string>
     <string name="sms_send_permission_required">SEND_SMS permission is required to send text messages</string>
     <string name="sms_send_failed_toast">Failed to send SMS</string>
 
@@ -201,14 +205,12 @@
     <!-- Spam Category Delete Menu & Dialog Strings -->
     <string name="spam_menu_select_messages">Select messages</string>
     <string name="spam_menu_report_to_server">Report spam to server</string>
-    <string name="spam_menu_delete_all">Delete all</string>
     <string name="delete_mode_title">Delete Messages</string>
     <string name="delete_mode_selected_count">%1$d selected</string>
     <string name="delete_mode_action">Delete</string>
     <string name="delete_no_selection_toast">Please select at least one item to delete</string>
     <string name="delete_confirm_dialog_title">Confirm Deletion</string>
     <string name="delete_selected_confirm_desc">Are you sure you want to delete %1$d selected item(s)? This action cannot be undone.</string>
-    <string name="delete_all_confirm_desc">Are you sure you want to delete all spam messages? This action cannot be undone.</string>
     <string name="action_yes">Yes</string>
     <string name="action_no">No</string>
     <string name="delete_success_toast">Messages deleted successfully</string>
@@ -261,13 +263,16 @@
     <string name="onboarding_notif_only_action">Enable Notifications</string>
 
     <string name="onboarding_default_title">Set as Default SMS App</string>
-    <string name="onboarding_default_desc">Finally, set PayamaX as your default SMS app to unlock the complete messaging experience:</string>
+    <string name="onboarding_default_desc">Set PayamaX as your default SMS app to unlock the complete messaging experience:</string>
     <string name="onboarding_default_benefit_1">Direct SMS delivery with automatic silent spam filtering</string>
     <string name="onboarding_default_benefit_2">Modern two-way chat conversations and direct replying</string>
     <string name="onboarding_default_benefit_3">One-tap bulk cleanup and deletion of spam messages</string>
     <string name="onboarding_default_granted">PayamaX is your default SMS app</string>
     <string name="onboarding_default_action">Set as Default SMS App</string>
     <string name="onboarding_default_skip">Maybe Later, Enter App</string>
+    <string name="onboarding_sim_title">Show Your SIMs</string>
+    <string name="onboarding_sim_action">Allow SIM Access</string>
+    <string name="onboarding_sim_granted">Each message will show the SIM it came in on</string>
     <string name="replay_onboarding_title">Replay Onboarding Tour</string>
     <string name="time_just_now">Just now</string>
     <string name="time_minutes_ago">%1$s min ago</string>

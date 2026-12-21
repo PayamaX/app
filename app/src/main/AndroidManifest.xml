@@ -65,6 +65,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Delivery reports of the messages PaX sends -->
+        <receiver
+            android:name=".services.SmsDeliveryReportReceiver"
+            android:exported="false" />
+
         <!-- BroadcastReceiver for receiving WAP PUSH / MMS (Required for Default SMS App) -->
         <receiver
             android:name=".services.MmsReceiver"
@@ -90,16 +95,6 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
-
-        <provider
-            android:name=".system.PayamaXFileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/providable_paths" />
-        </provider>
     </application>
 
 </manifest>

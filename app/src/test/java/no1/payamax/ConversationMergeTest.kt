@@ -69,4 +69,17 @@ class ConversationMergeTest {
         assertEquals(SmsSendStatus.SENDING, merged.single().sendStatus)
     }
 
+
+    @Test
+    fun `when a sent message's delivery report arrives, then the conversation shows it delivered`() {
+        // Arrange
+        val current = listOf(message(5, 500, sent, status = SmsSendStatus.SENT))
+        val stored = listOf(message(5, 500, sent, status = SmsSendStatus.DELIVERED))
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
+        assertEquals(SmsSendStatus.DELIVERED, merged.single().sendStatus)
+    }
 }

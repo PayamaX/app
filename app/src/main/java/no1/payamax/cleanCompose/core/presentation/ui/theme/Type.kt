@@ -11,15 +11,26 @@ import no1.payamax.utils.AppLanguage
 
 
 
-// IRANYekan with real light / regular / bold faces. Previously every face was registered at
-// the default (normal) weight, so the older Yekan face was always used and bold was faked.
-// Its faces draw Persian shapes for the ASCII digits too, so English text must not use it.
+// Vazirmatn with standard digits (English digits stay English, Persian digits stay Persian):
+// the app font in Persian and the font of incoming messages.
 val PersianFont = FontFamily(
-    Font(R.font.iran_yekan_light_fa_num, FontWeight.Light),
-    Font(R.font.iran_yekan_regular_fa_num, FontWeight.Normal),
-    Font(R.font.iran_yekan_regular_fa_num, FontWeight.Medium),
-    Font(R.font.iran_yekan_bold_fa_num, FontWeight.SemiBold),
-    Font(R.font.iran_yekan_bold_fa_num, FontWeight.Bold),
+    Font(R.font.vazirmatn_light, FontWeight.Light),
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
+/** The font of incoming messages. */
+val IncomingMessageFont = PersianFont
+
+/** Dastkhat with standard digits, a handwriting-like face: the font of the user's own messages. */
+val OutgoingMessageFont = FontFamily(
+    Font(R.font.dastkhat_light, FontWeight.Light),
+    Font(R.font.dastkhat_regular, FontWeight.Normal),
+    Font(R.font.dastkhat_medium, FontWeight.Medium),
+    Font(R.font.dastkhat_semibold, FontWeight.SemiBold),
+    Font(R.font.dastkhat_bold, FontWeight.Bold),
 )
 
 /** The app font in Persian; the system font in English, whose digits are Latin. */

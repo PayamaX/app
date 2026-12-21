@@ -1,6 +1,5 @@
 package no1.payamax.composables
 
-import no1.payamax.model.BodyMatcher
 import android.content.ContentResolver
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.AlertDialog
@@ -32,12 +30,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -49,8 +47,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
-import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.model.PayamakThread
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
@@ -68,10 +64,6 @@ open class DeleteController<K : Any> {
 
     var isConfirming by mutableStateOf(false)
     var isDeleting by mutableStateOf(false)
-        private set
-
-    /** Whether the confirmation is about all spam instead of the selection. */
-    var deletesAll by mutableStateOf(false)
         private set
 
     /** Starts delete mode, with [key] selected if given. */
@@ -94,8 +86,8 @@ open class DeleteController<K : Any> {
         keys.forEach { selectedKeys[it] = true }
     }
 
-    fun confirm(deleteAll: Boolean) {
-        deletesAll = deleteAll
+    /** Asks to confirm deleting the selection. */
+    fun confirm() {
         isConfirming = true
     }
 
@@ -116,30 +108,14 @@ open class DeleteController<K : Any> {
 /** Deletes whole conversations, selected by their thread key. */
 class ThreadDeleteController(
     private val contentResolver: ContentResolver,
-    private val detector: PayamakUsabilityProcessorContract,
 ) : DeleteController<String>() {
 
-    /** Deletes what was confirmed; the result has no messages if it failed. */
-    suspend fun delete(
-        loadedThreads: List<PayamakThread>,
-        searchQuery: String,
-        bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
-    ): SmsDeleteResult =
-        if (deletesAll) {
-            SmsDeleteHelper.deleteAllThreadsInCategory(
-                contentResolver = contentResolver,
-                loadedThreads = loadedThreads,
-                targetTypes = listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown),
-                searchQuery = searchQuery,
-                bodies = bodies,
-                engine = detector
-            )
-        } else {
-            SmsDeleteHelper.deleteSelectedThreads(
-                contentResolver = contentResolver,
-                threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
-            )
-        }
+    /** Deletes the selected conversations; the result has no messages if it failed. */
+    suspend fun delete(loadedThreads: List<PayamakThread>): SmsDeleteResult =
+        SmsDeleteHelper.deleteSelectedThreads(
+            contentResolver = contentResolver,
+            threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
+        )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -192,7 +168,7 @@ fun <K : Any> DeleteTopBar(controller: DeleteController<K>, visibleKeys: List<K>
                 if (controller.selectedKeys.isEmpty()) {
                     Toast.makeText(context, noSelectionMessage, Toast.LENGTH_SHORT).show()
                 } else {
-                    controller.confirm(deleteAll = false)
+                    controller.confirm()
                 }
             }) {
                 Icon(
@@ -209,12 +185,10 @@ fun <K : Any> DeleteTopBar(controller: DeleteController<K>, visibleKeys: List<K>
 fun ThreadDeleteDialog(
     controller: ThreadDeleteController,
     threads: List<PayamakThread>,
-    searchQuery: String,
-    bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
     onDeleted: (SmsDeleteResult) -> Unit,
 ) {
     DeleteDialog(controller) {
-        val result = controller.delete(threads.toList(), searchQuery, bodies)
+        val result = controller.delete(threads.toList())
         val deleted = result.deletedSmsCount > 0
         if (deleted) onDeleted(result)
         deleted
@@ -273,7 +247,7 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
             },
             icon = {
                 Icon(
-                    imageVector = if (controller.deletesAll) Icons.Default.DeleteSweep else Icons.Default.Delete,
+                    imageVector = Icons.Default.Delete,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(32.dp)
@@ -304,11 +278,7 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
                         verticalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
                         Text(
-                            text = if (controller.deletesAll) {
-                                stringResource(R.string.delete_all_confirm_desc)
-                            } else {
-                                stringResource(R.string.delete_selected_confirm_desc, controller.selectedKeys.size)
-                            },
+                            text = stringResource(R.string.delete_selected_confirm_desc, controller.selectedKeys.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )

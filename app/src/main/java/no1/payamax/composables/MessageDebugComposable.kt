@@ -3,7 +3,6 @@ package no1.payamax.composables
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -63,7 +60,6 @@ fun MessageDebugComposable(
 ) {
     val ctx = LocalContext.current
     val textCopiedMessage = stringResource(R.string.text_copied_toast)
-    val shareDialogTitle = stringResource(R.string.share_dialog_title)
     val scope = rememberCoroutineScope()
     val repo by inject<RankedOriginContract>(RankedOriginContract::class.java)
     val engine by inject<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java)
@@ -174,6 +170,7 @@ fun MessageDebugComposable(
                     text = msgValue.pp.payamak.body,
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                    fontFamily = messageFontOf(msgValue.pp.payamak.isOutgoing),
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
@@ -196,24 +193,6 @@ fun MessageDebugComposable(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(stringResource(R.string.copy_text))
-                    }
-
-                    Button(
-                        onClick = {
-                            val sendIntent = Intent().apply {
-                                action = Intent.ACTION_SEND
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, msgValue.pp.dump())
-                            }
-                            val shareIntent = Intent.createChooser(sendIntent, shareDialogTitle)
-                            ctx.startActivity(shareIntent)
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.share_text))
                     }
                 }
             }

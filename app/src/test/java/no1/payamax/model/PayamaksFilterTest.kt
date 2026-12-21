@@ -111,9 +111,9 @@ class PayamaksFilterTest {
     fun `when the originator query is set, then names and numbers in any digits or letters match`() {
         // Arrange
         val ali = conversationsOf(listOf(processed(fromContact("علي كريمي", "09123456789", "hi")))).single()
-        val byName = usable.copy(otherPartyOriginatorQuery = "علی کریمی")
-        val byPersianDigits = usable.copy(otherPartyOriginatorQuery = "۹۱۲۳۴")
-        val byOther = usable.copy(otherPartyOriginatorQuery = "رضا")
+        val byName = usable.copy(incomingPayamakOriginatorQuery = "علی کریمی")
+        val byPersianDigits = usable.copy(incomingPayamakOriginatorQuery = "۹۱۲۳۴")
+        val byOther = usable.copy(incomingPayamakOriginatorQuery = "رضا")
 
         // Act
         val results = listOf(byName, byPersianDigits, byOther).map { it.accepts(ali, emptySet()) }
@@ -147,10 +147,10 @@ class PayamaksFilterTest {
         // Arrange
         val thread = conversationsOf(listOf(processed(fromTitle("BANK", "code")))).single()
         val filter = usable.copy(
-            otherPartyOriginatorContact = true,
-            thisPartySimLabel = "Irancell",
-            thisPartySimNumber = "+989121111111",
-            thisPartySimId = "2",
+            incomingPayamakOriginatorContact = true,
+            outcomingSimLabel = "Irancell",
+            outcomingSimNumber = "+989121111111",
+            outcomingSimId = "2",
         )
 
         // Act

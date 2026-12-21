@@ -64,7 +64,7 @@ class ThreadConversationViewModel : ViewModel() {
         private set
 
     private val tempIdGenerator = AtomicLong(-1L)
-    private val smsProjection = arrayOf("_id", "date", "address", "body", "type", "sub_id")
+    private val smsProjection = arrayOf("_id", "date", "address", "body", "type", "sub_id", "status")
 
     private fun buildSelection(
         contentResolver: ContentResolver, address: String, title: String

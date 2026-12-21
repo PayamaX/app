@@ -3,7 +3,6 @@ accompanistPermissions = "0.33.2-alpha"
 androidVersion = "9.5.1"
 foundation = "1.12.1"
 activityCompose = "1.13.0"
-commonsIo = "2.22.0"
 composeBomVersion = "2026.09.00"
 coreKtx = "1.19.1"
 coreSplashscreen = "1.2.0"
@@ -48,7 +47,6 @@ androidx-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
-commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBomVersion" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 junit = { module = "junit:junit", version.ref = "junit" }

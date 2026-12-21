@@ -1,17 +1,11 @@
 package no1.payamax.utils
 
-import no1.payamax.model.BodyMatcher
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamakThread
-import no1.payamax.model.threadKeyOf
-import no1.payamax.model.threadOf
-import no1.payamax.services.PayamakColumns
-import no1.payamax.contracts.PayamakUsabilityProcessorContract
 
 data class SmsDeleteResult(
     val deletedSmsCount: Int,
@@ -151,53 +145,5 @@ object SmsDeleteHelper {
             Log.e("SmsDeleteHelper", "Failed to delete selected SMS threads", e)
             SmsDeleteResult(0, emptySet(), emptySet())
         }
-    }
-
-    suspend fun deleteAllThreadsInCategory(
-        contentResolver: ContentResolver,
-        loadedThreads: List<PayamakThread>,
-        targetTypes: List<PayamakUsabilityClass>,
-        searchQuery: String,
-        bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
-        engine: PayamakUsabilityProcessorContract
-    ): SmsDeleteResult = withContext(Dispatchers.IO) {
-        val knownThreadKeys = HashSet<String>()
-        val seenScanRawAddresses = HashSet<String>()
-        val threadsToDelete = ArrayList<PayamakThread>()
-
-        for (thread in loadedThreads) {
-            knownThreadKeys.add(thread.key)
-            if (targetTypes.contains(thread.latestMessage.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery, bodies)) {
-                threadsToDelete.add(thread)
-            }
-        }
-
-        // Also scan remaining inbox messages in descending date order so unloaded spam threads are included
-        try {
-            val inboxUri = Uri.parse("content://sms/inbox")
-            val projection = arrayOf("_id", "date", "address", "body")
-            contentResolver.query(inboxUri, projection, null, null, "date desc")?.use { cursor ->
-                val payamakColumns = PayamakColumns(cursor)
-                if (cursor.moveToFirst()) {
-                    do {
-                        val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
-                        if (seenScanRawAddresses.add(addressValue)) {
-                            val message = process(cursor, contentResolver, payamakColumns, engine)
-                            val key = threadKeyOf(message.pp.payamak)
-                            if (knownThreadKeys.add(key)) {
-                                val thread = threadOf(message, key)
-                                if (targetTypes.contains(message.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery, bodies)) {
-                                    threadsToDelete.add(thread)
-                                }
-                            }
-                        }
-                    } while (cursor.moveToNext())
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SmsDeleteHelper", "Error scanning inbox for deleteAllThreadsInCategory", e)
-        }
-
-        deleteSelectedThreads(contentResolver, threadsToDelete)
     }
 }

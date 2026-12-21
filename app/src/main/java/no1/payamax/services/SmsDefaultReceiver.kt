@@ -6,8 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.IBinder
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         if (smsMessages.isNullOrEmpty()) return
 
         val appContext = context.applicationContext
+        // The SIM the message came in on. Without it, Android stamps the default SMS SIM on it.
+        val subId = subscriptionIdOf(intent)
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
@@ -97,7 +101,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         address = address,
                         body = fullBody,
                         timestamp = timestamp,
-                        serviceCenter = assembled.serviceCenter
+                        serviceCenter = assembled.serviceCenter,
+                        subId = subId
                     )
 
                     // 2. Classify message with PayamaX usability engine
@@ -152,7 +157,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         address: String,
         body: String,
         timestamp: Long,
-        serviceCenter: String?
+        serviceCenter: String?,
+        subId: Int
     ): Long {
         return try {
             val values = ContentValues().apply {
@@ -166,6 +172,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 if (!serviceCenter.isNullOrBlank()) {
                     put(Telephony.Sms.SERVICE_CENTER, serviceCenter)
                 }
+                if (subId >= 0) {
+                    put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+                }
             }
             val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
             uri?.lastPathSegment?.toLongOrNull() ?: timestamp
@@ -175,10 +184,43 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
     }
 
+    /** The subscription id of the SIM that received the message in [intent]; -1 if it doesn't say. */
+    private fun subscriptionIdOf(intent: Intent): Int = subscriptionIdFrom(
+        extra = { key -> if (intent.hasExtra(key)) intent.getIntExtra(key, -1) else null },
+        subscriptionOfSlot = { slot ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) SubscriptionManager.getSubscriptionId(slot) else -1
+        }
+    )
+
     companion object {
         private const val TAG = "SmsDeliverReceiver"
     }
 }
+
+/**
+ * The subscription id of the receiving SIM, from a delivered SMS intent's [extra]s: the subscription
+ * itself if given, else the one in the given SIM slot (via [subscriptionOfSlot]); -1 if neither is known.
+ */
+internal fun subscriptionIdFrom(extra: (String) -> Int?, subscriptionOfSlot: (Int) -> Int): Int {
+    for (key in SUBSCRIPTION_EXTRAS) {
+        val subId = extra(key)
+        if (subId != null && subId >= 0) return subId
+    }
+    for (key in SLOT_EXTRAS) {
+        val slot = extra(key)
+        if (slot != null && slot >= 0) {
+            val subId = subscriptionOfSlot(slot)
+            if (subId >= 0) return subId
+        }
+    }
+    return -1
+}
+
+/** SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, and the older names phones still use. */
+private val SUBSCRIPTION_EXTRAS = listOf("android.telephony.extra.SUBSCRIPTION_INDEX", "subscription", "subscription_id")
+
+/** SubscriptionManager.EXTRA_SLOT_INDEX, and the older names phones still use. */
+private val SLOT_EXTRAS = listOf("android.telephony.extra.SLOT_INDEX", "slot", "slot_id")
 
 /**
  * Required broadcast receiver to handle incoming WAP PUSH / MMS when set as the default SMS app.

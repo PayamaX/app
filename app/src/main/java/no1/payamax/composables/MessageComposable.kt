@@ -187,6 +187,7 @@ fun MessageComposable(
                 text = msgValue.pp.payamak.body,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                fontFamily = messageFontOf(msgValue.pp.payamak.isOutgoing),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (isReportMode && isSelected) Int.MAX_VALUE else maxBodyLines,
                 overflow = if ((isReportMode && isSelected) || maxBodyLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis

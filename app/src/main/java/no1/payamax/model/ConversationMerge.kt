@@ -19,7 +19,8 @@ fun mergeConversation(
 
     val updated = stored.map { row ->
         val known = currentById[row.pp.id]
-        val isUnchanged = known?.pp?.payamak?.type == row.pp.payamak.type
+        // A delivery report changes only the status.
+        val isUnchanged = known?.pp?.payamak?.type == row.pp.payamak.type && known?.sendStatus == row.sendStatus
         // A failed message being sent again stays as it is until that is done.
         val isRetrying = known?.sendStatus == SmsSendStatus.SENDING && row.sendStatus == SmsSendStatus.FAILED
         if (known != null && (isUnchanged || isRetrying)) known else row

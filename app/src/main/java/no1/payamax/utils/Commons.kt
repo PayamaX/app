@@ -16,6 +16,7 @@ import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.PayamakColumns
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.model.SmsSendStatus
+import no1.payamax.model.sendStatusOf
 import java.time.Instant
 
 object ContactCache {
@@ -144,12 +145,8 @@ fun processFast(
     cachedContact: Contact?
 ): ReviewableProcessedPayamak {
     val payamak = payamakFrom(cursor, payamakColumns, cachedContact)
-    val sendStatus = when (payamak.type) {
-        Payamak.MESSAGE_TYPE_SENT -> SmsSendStatus.SENT
-        Payamak.MESSAGE_TYPE_OUTBOX, Payamak.MESSAGE_TYPE_QUEUED -> SmsSendStatus.SENDING
-        Payamak.MESSAGE_TYPE_FAILED -> SmsSendStatus.FAILED
-        else -> SmsSendStatus.NONE
-    }
+    val deliveryStatus = payamakColumns.statusIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getInt(it) }
+    val sendStatus = sendStatusOf(payamak.type, deliveryStatus)
     return ReviewableProcessedPayamak(
         ProcessedPayamakModel(payamak.id, payamak, detector.detect(payamak)),
         false,

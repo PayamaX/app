@@ -7,24 +7,24 @@ import no1.payamax.utils.toQueryable
 /**
  * Which conversations a list shows. Every filter that is set must match; empty ones match all.
  *
- * Only [types], [bodyQuery] and [otherPartyOriginatorQuery] are supported so far; the others are
+ * Only [types], [bodyQuery] and [incomingPayamakOriginatorQuery] are supported so far; the others are
  * ignored.
  */
 data class PayamaksFilter(
-    /** Categories of the conversation's latest received message (or of its sent one, if none). */
+	/** Categories of the conversation's latest received message (or of its sent one, if none). */
     val types: List<PayamakUsabilityClass>,
-    /** Text in the conversation's last received or last sent message, as in `PayamakEntity.queryable`. */
+	/** Text in the conversation's last received or last sent message, as in `PayamakEntity.queryable`. */
     val bodyQuery: String = "",
-    /** Text in the other party's name, title or number. */
-    val otherPartyOriginatorQuery: String = "",
-    /** Only conversations with a contact; not supported yet. */
-    val otherPartyOriginatorContact: Boolean = false,
-    /** Label of this phone's SIM the messages went through; not supported yet. */
-    val thisPartySimLabel: String = "",
-    /** Number of this phone's SIM the messages went through; not supported yet. */
-    val thisPartySimNumber: String = "",
-    /** Id of this phone's SIM the messages went through; not supported yet. */
-    val thisPartySimId: String = "",
+	/** Text in the other party's name, title or number. */
+    val incomingPayamakOriginatorQuery: String = "",
+	/** Only conversations with a contact; not supported yet. */
+    val incomingPayamakOriginatorContact: Boolean = false,
+	/** Label of this phone's SIM the messages went through; not supported yet. */
+    val outcomingSimLabel: String = "",
+	/** Number of this phone's SIM the messages went through; not supported yet. */
+    val outcomingSimNumber: String = "",
+	/** Id of this phone's SIM the messages went through; not supported yet. */
+    val outcomingSimId: String = "",
 ) {
     /**
      * Whether [thread] passes this filter. [bodyMatchIds] are the ids of the messages whose
@@ -32,7 +32,7 @@ data class PayamaksFilter(
      */
     fun accepts(thread: PayamakThread, bodyMatchIds: Set<Long>): Boolean =
         thread.latestMessage.pp.activeUsabilityClass in types &&
-            (otherPartyOriginatorQuery.isBlank() || thread.originatorMatches(otherPartyOriginatorQuery)) &&
+            (incomingPayamakOriginatorQuery.isBlank() || thread.originatorMatches(incomingPayamakOriginatorQuery)) &&
             (bodyQuery.isBlank() || thread.lastMessagesIn(bodyMatchIds))
 }
 

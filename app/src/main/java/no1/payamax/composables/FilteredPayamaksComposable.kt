@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
@@ -297,7 +296,6 @@ fun FilteredPayamaksComposable(
     ThreadDeleteDialog(
         controller = deleteController,
         threads = threads,
-        searchQuery = searchQuery,
         onDeleted = { homeList.removeDeleted(it.deletedThreadKeys) }
     )
 
@@ -459,30 +457,6 @@ fun FilteredPayamaksComposable(
                                                     Toast.makeText(context, emptyMessagesMessage, Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     reportController.start()
-                                                }
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = stringResource(R.string.spam_menu_delete_all),
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.error
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Default.DeleteSweep,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            },
-                                            onClick = {
-                                                showSpamMenu = false
-                                                if (filteredThreads.isEmpty()) {
-                                                    Toast.makeText(context, emptyMessagesMessage, Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    deleteController.confirm(deleteAll = true)
                                                 }
                                             }
                                         )

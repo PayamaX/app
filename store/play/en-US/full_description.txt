@@ -1,0 +1,55 @@
+PayamaX keeps the messages that matter in front of you and moves promotional texts and spam out of the way. It sorts every SMS on your phone, so codes, bank alerts and messages from people you know are always easy to find.
+
+SMART SORTING, RIGHT ON YOUR PHONE
+Every message is placed in one of four groups:
+• Important: one-time codes, bank and payment alerts, and messages from your contacts
+• Useful: bills, deliveries, appointments and other service messages
+• Spam: advertising and unwanted texts
+• Unknown: messages PayamaX isn't sure about yet
+Sorting runs on your phone. Your messages are not uploaded to sort them.
+
+QUIET WHEN IT SHOULD BE
+PayamaX notifies you only for messages worth your attention. Spam arrives silently, so your phone doesn't buzz for every advert.
+
+YOU HAVE THE LAST WORD
+• Change the group of any message, and PayamaX remembers your choice for that sender
+• See and edit the senders you have ranked, in one list
+• Think a message was sorted wrongly? Report it to help improve detection. Reporting is optional, and you choose whether the message text is included
+
+A COMPLETE SMS APP
+Set PayamaX as your default SMS app for the full experience:
+• Conversations with both received and sent messages, grouped by sender
+• Write new messages and reply inside a conversation
+• Contact names and photos, with a clear default picture for numbers you haven't saved
+• Unread markers, and deleting single messages or whole conversations
+• Failed messages are marked, so you can send them again
+
+MADE FOR DUAL SIM
+• Each message shows the SIM it came in on or was sent from
+• PayamaX picks the SIM you last used with that person, and you can long-press Send to choose another
+
+SEARCH THAT UNDERSTANDS PERSIAN
+• Search names, numbers and message text in one place
+• Arabic and Persian forms of ی and ک match each other, and the zero-width non-joiner is handled for you
+• Type numbers in Persian, Arabic or English digits; they all find the same contact
+
+COMFORTABLE TO READ
+• Persian and English interfaces, laid out right-to-left or left-to-right
+• Each line of a message follows its own text direction, so mixed Persian and English reads naturally
+• Persian (Solar Hijri) or Gregorian dates, or follow the app language
+• Persian or English digits for phone numbers
+• Light and dark themes
+• Clear Vazirmatn type for received messages and a handwriting-style font for your own
+
+PRIVACY
+• Sorting happens on your device
+• PayamaX downloads a public list of known sender rankings to improve detection; it doesn't send your messages to do so
+• Message text leaves your phone only when you report a message and choose to include it
+
+PERMISSIONS
+• SMS: to read, sort, receive and send your messages
+• Contacts: to show names and photos, and to keep people you know out of spam
+• Notifications: to alert you about important messages
+• Phone (optional): to show the name and number of each SIM
+
+Get PayamaX and let your important messages stand out again.

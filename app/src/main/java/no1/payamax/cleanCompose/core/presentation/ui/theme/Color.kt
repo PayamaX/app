@@ -31,6 +31,18 @@ private val SurfaceContainerHighDark = Color(0xFF2B2930)
 private val OnSurfaceDark = Color(0xFFE6E1E5)
 private val OnSurfaceVariantDark = Color(0xFFCAC4D0)
 
+// Conversation bubbles: the user's own messages in the iPhone system blue (light and dark
+// variants), received ones in a pale blue.
+val OutgoingBubbleLight = Color(0xFF2B7FFF)
+val OnOutgoingBubbleLight = Color(0xFFFFFFFF)
+val IncomingBubbleLight = Color(0xFF2B7FFF)
+val OnIncomingBubbleLight = Color(0xFFFFFFFF)
+
+val OutgoingBubbleDark = Color(0xFF2B7FFF)
+val OnOutgoingBubbleDark = Color(0xFFFFFFFF)
+val IncomingBubbleDark = Color(0xFF2B7FFF)
+val OnIncomingBubbleDark = Color(0xFFFFFFFF)
+
 // Usability Class Semantic Colors
 val UsabilityImportantBg = Color(0xFFE8DEF8)
 val UsabilityImportantText = Color(0xFF210F48)

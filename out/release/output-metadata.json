@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "artifactType": {
+    "type": "APK",
+    "kind": "Directory"
+  },
+  "applicationId": "no1.payamax",
+  "variantName": "release",
+  "elements": [
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 22,
+      "versionName": "22",
+      "outputFile": "no1.payamax＿2612211550＿22＿9F_1C_ED_8A_93_DE_F0_1C_7D_23_D8_EF_14_10_06_07_C5_9E_A7_D8.apk"
+    }
+  ],
+  "elementType": "File",
+  "baselineProfiles": [
+    {
+      "minApi": 28,
+      "maxApi": 30,
+      "baselineProfiles": [
+        "baselineProfiles/1/no1.payamax＿2612211550＿22＿9F_1C_ED_8A_93_DE_F0_1C_7D_23_D8_EF_14_10_06_07_C5_9E_A7_D8.dm"
+      ]
+    },
+    {
+      "minApi": 31,
+      "maxApi": 2147483647,
+      "baselineProfiles": [
+        "baselineProfiles/0/no1.payamax＿2612211550＿22＿9F_1C_ED_8A_93_DE_F0_1C_7D_23_D8_EF_14_10_06_07_C5_9E_A7_D8.dm"
+      ]
+    }
+  ],
+  "minSdkVersionForDexing": 26
+}

@@ -152,7 +152,7 @@ val appModule = module {
     factoryOf(::ThousandPrefixedOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::TitledOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ThreadConversationViewModel)
-    factory { ThreadDeleteController(get<Context>().contentResolver, get()) }
+    factory { ThreadDeleteController(get<Context>().contentResolver) }
     factoryOf(::ThreadReportController)
     single { UsabilityProcessorEngine(getAll()) }
     // Cached detector used by every screen; the raw engine stays available for reports.

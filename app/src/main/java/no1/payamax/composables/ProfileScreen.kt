@@ -299,6 +299,9 @@ fun ProfileScreen(
                     Text(text = stringResource(R.string.about_feature_4), style = MaterialTheme.typography.bodySmall)
                 }
             }
+
+            SectionHeader(title = stringResource(R.string.section_third_party))
+            ThirdPartyLibrariesCard()
         }
 
         // Bottom Sheets

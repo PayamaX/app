@@ -51,6 +51,9 @@
 	<string name="about_feature_1">• فیلتر هوشمند پیامک‌های تبلیغاتی و اسپم</string>
 	<string name="about_feature_2">• نمایش تاریخ شمسی و میلادی با قابلیت تنظیم</string>
 	<string name="about_feature_3">• پشتیبانی کامل از حالت‌های مختلف تم و پوسته</string>
+	<string name="section_third_party">کتابخانه‌های جانبی</string>
+	<string name="third_party_usage_vazirmatn">قلم برنامه و پیامک‌های دریافتی</string>
+	<string name="third_party_usage_dastkhat">پیامک‌های ارسالی</string>
 	<string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
 
 	<!-- Category Filters & Messages -->
@@ -70,8 +73,6 @@
 	<string name="sms_body_title">متن پیامک</string>
 	<string name="copy_text">کپی متن</string>
 	<string name="text_copied_toast">متن پیام کپی شد</string>
-	<string name="share_text">اشتراک‌گذاری</string>
-	<string name="share_dialog_title">اشتراک‌گذاری اطلاعات پیامک</string>
 	<string name="reclassify_title">تغییر دسته‌بندی پیامک</string>
 	<string name="processing_details_title">جزئیات قوانین پردازش (نرخ: %1$s)</string>
 	<string name="no_rate">بدون نرخ</string>
@@ -170,6 +171,9 @@
 	<string name="thread_sent_by_you">شما:</string>
 	<string name="sms_sent">ارسال شد</string>
 	<string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
+	<string name="sms_status_sending">در حال ارسال</string>
+	<string name="sms_status_sent">ارسال شد</string>
+	<string name="sms_status_delivered">تحویل شد</string>
 	<string name="sms_send_permission_required">برای ارسال پیامک، مجوز ارسال SMS لازم است</string>
 	<string name="sms_send_failed_toast">خطا در ارسال پیامک</string>
 
@@ -201,14 +205,12 @@
 	<!-- Spam Category Delete Menu & Dialog Strings -->
 	<string name="spam_menu_select_messages">انتخاب پیامک‌ها</string>
 	<string name="spam_menu_report_to_server">گزارش اسپم‌ها به سرور</string>
-	<string name="spam_menu_delete_all">حذف همه</string>
 	<string name="delete_mode_title">حذف پیامک‌ها</string>
 	<string name="delete_mode_selected_count">%1$d مورد انتخاب شد</string>
 	<string name="delete_mode_action">حذف</string>
 	<string name="delete_no_selection_toast">لطفاً حداقل یک مورد را برای حذف انتخاب کنید</string>
 	<string name="delete_confirm_dialog_title">تأیید حذف پیامک‌ها</string>
 	<string name="delete_selected_confirm_desc">آیا از حذف %1$d مورد انتخاب‌شده مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
-	<string name="delete_all_confirm_desc">آیا از حذف تمام پیامک‌های اسپم مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
 	<string name="action_yes">بله</string>
 	<string name="action_no">خیر</string>
 	<string name="delete_success_toast">پیامک‌ها با موفقیت حذف شدند</string>
@@ -266,13 +268,16 @@
 	<string name="onboarding_notif_only_action">فعال‌سازی اعلان‌ها</string>
 
 	<string name="onboarding_default_title">انتخاب به عنوان برنامه پیش‌فرض</string>
-	<string name="onboarding_default_desc">در گام پایانی، پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
+	<string name="onboarding_default_desc">پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
 	<string name="onboarding_default_benefit_1">دریافت مستقیم پیامک‌ها و فیلتر خودکار اعلان‌های اسپم</string>
 	<string name="onboarding_default_benefit_2">گفت‌وگوی دوطرفه مدرن به همراه ارسال پیامک</string>
 	<string name="onboarding_default_benefit_3">امکان پاک‌سازی و حذف یکجای پیامک‌های تبلیغاتی</string>
 	<string name="onboarding_default_granted">پیامکص برنامه پیش‌فرض پیامک است</string>
 	<string name="onboarding_default_action">تنظیم به عنوان برنامه پیش‌فرض</string>
 	<string name="onboarding_default_skip">فعلاً نه، ورود به برنامه</string>
+	<string name="onboarding_sim_title">نمایش سیم‌کارت‌ها</string>
+	<string name="onboarding_sim_action">اجازه دسترسی به سیم‌کارت</string>
+	<string name="onboarding_sim_granted">کنار هر پیامک، سیم‌کارتی که با آن رسیده نشان داده می‌شود</string>
 	<string name="replay_onboarding_title">مشاهده مجدد راهنمای شروع برنامه</string>
 	<string name="time_just_now">همین الان</string>
 	<string name="time_minutes_ago">%1$s دقیقه پیش</string>

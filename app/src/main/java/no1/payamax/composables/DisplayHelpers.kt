@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import no1.payamax.R
 import no1.payamax.contracts.Origin
+import no1.payamax.cleanCompose.core.presentation.ui.theme.IncomingMessageFont
+import no1.payamax.cleanCompose.core.presentation.ui.theme.OutgoingMessageFont
 import no1.payamax.cleanCompose.core.presentation.ui.theme.PersianFont
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.CalendarType
@@ -113,7 +115,7 @@ fun latinRuns(text: CharSequence): List<IntRange> {
     return runs
 }
 
-/** Latin parts of message text are drawn in Roboto, slightly larger to match IRANYekan's size. */
+/** Latin parts of message text are drawn in Roboto, slightly larger to match the Persian fonts' size. */
 private val latinSpan = SpanStyle(fontFamily = FontFamily.SansSerif, fontSize = 1.05.em)
 
 /** [text] with its Latin runs (see [latinRuns]) in the Latin font; plain text if it has none. */
@@ -145,12 +147,16 @@ fun withLineDirections(text: String): String {
     }
 }
 
-/** Message body text with each line laid out in the direction of its own content. */
+/**
+ * Message body text with each line laid out in the direction of its own content, in [fontFamily]:
+ * [IncomingMessageFont] for received messages, [OutgoingMessageFont] for the user's own.
+ */
 @Composable
 fun DirectionalText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
+    fontFamily: FontFamily = IncomingMessageFont,
     color: Color = Color.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
@@ -159,11 +165,11 @@ fun DirectionalText(
     Text(
         text = styled,
         modifier = modifier,
-        // Persian words keep the app font in English too; withLatinFont covers the Latin parts.
+        // Persian words keep the message font in English too; withLatinFont covers the Latin parts.
         style = style.copy(
             textDirection = TextDirection.Content,
             textAlign = TextAlign.Start,
-            fontFamily = PersianFont,
+            fontFamily = fontFamily,
         ),
         color = color,
         maxLines = maxLines,
@@ -380,3 +386,7 @@ fun simLabel(sim: SimCard): String =
 fun storedSimLabel(sim: StoredSim, slot: SimCard?): String? =
     sim.name?.takeIf { it.isNotBlank() }?.isolatedByFirstLetter()
         ?: slot?.let { stringResource(R.string.sim_label, it.slotIndex + 1).localizedDigits(currentAppLanguage()) }
+
+/** The font of a message body: [OutgoingMessageFont] for the user's own messages, else [IncomingMessageFont]. */
+fun messageFontOf(isOutgoing: Boolean): FontFamily =
+    if (isOutgoing) OutgoingMessageFont else IncomingMessageFont

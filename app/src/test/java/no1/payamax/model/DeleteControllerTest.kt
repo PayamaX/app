@@ -40,7 +40,7 @@ class DeleteControllerTest {
     @Test
     fun `a successful deletion leaves delete mode`() = runBlocking {
         controller.start(1)
-        controller.confirm(deleteAll = false)
+        controller.confirm()
         assertTrue(controller.isConfirming)
         assertTrue(controller.runDeletion { true })
         assertFalse(controller.isActive)
@@ -51,8 +51,7 @@ class DeleteControllerTest {
     @Test
     fun `a failed deletion keeps the selection`() = runBlocking {
         controller.start(1)
-        controller.confirm(deleteAll = true)
-        assertTrue(controller.deletesAll)
+        controller.confirm()
         assertFalse(controller.runDeletion { false })
         assertTrue(controller.isActive)
         assertEquals(setOf(1L), controller.selectedKeys.keys)

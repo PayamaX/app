@@ -266,6 +266,7 @@ fun ThreadComposable(
                     lineHeight = 22.sp,
                     fontWeight = if (isUnread) FontWeight.Medium else FontWeight.Normal
                 ),
+                fontFamily = messageFontOf(shownMessage.isOutgoing),
                 color = if (isUnread) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
