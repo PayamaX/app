@@ -14,9 +14,6 @@
     <string name="profile_settings_title">Profile &amp; Settings</string>
 
     <!-- Permissions Strings -->
-    <string name="sms_permission_denied">SMS permission is required</string>
-    <string name="sms_permission_comment">Access to SMS is required to analyze and detect spam messages.</string>
-    <string name="sms_permission_command">Request SMS Permission</string>
     <string name="contact_permission_denied">Contacts permission is required</string>
     <string name="contact_permission_comment">Access to contacts is required to identify sender legitimacy.</string>
     <string name="contact_permission_command">Grant Contacts Access</string>
@@ -170,14 +167,12 @@
     <string name="sms_send_failed_toast">Failed to send SMS</string>
 
     <!-- Default SMS App Suggestion Strings -->
-    <string name="default_sms_dialog_title">Set PayamaX as Default SMS App</string>
-    <string name="default_sms_dialog_desc">Set PayamaX as your default SMS handler for smooth message delivery, direct replying, and unified spam filtering.</string>
     <string name="default_sms_warning_title">Before you switch</string>
     <string name="default_sms_warning_rcs">If RCS chats are on in your current messaging app, turn them off in its settings first. PayamaX doesn\'t support RCS, so messages from iPhones and other phones may not reach you.</string>
     <string name="default_sms_warning_mms">PayamaX can\'t receive MMS yet. While it\'s your default app, photos and group messages won\'t appear.</string>
+    <string name="default_sms_required_title">PayamaX isn\'t your default SMS app</string>
+    <string name="default_sms_required_desc">PayamaX reads, sorts and sends your messages only as your default SMS app. Set it as the default to continue.</string>
     <string name="default_sms_action_set">Set as Default</string>
-    <string name="default_sms_action_later">Maybe Later</string>
-    <string name="default_sms_action_never">Don\'t Ask Again</string>
 
     <!-- Notification Strings -->
     <string name="notification_channel_sms_name">Incoming SMS</string>
@@ -211,9 +206,8 @@
 
     <!-- Onboarding Pager Strings -->
     <string name="sim_permission_title">Show SIM numbers</string>
-    <string name="sim_permission_text">To show each SIM\'s number and name next to messages, PaX needs Android\'s permission. Android\'s next window asks about \"phone calls\": PaX only reads the names and numbers of your SIMs and never makes calls.</string>
+    <string name="sim_permission_text">To show each SIM\'s number and name next to messages, PaX needs Android\'s permission. Android\'s next window asks about \"phone calls\": PaX only reads the names and numbers of your SIMs and never makes calls. This access is required to use PaX.</string>
     <string name="sim_permission_allow">Continue</string>
-    <string name="sim_permission_not_now">Not now</string>
     <string name="sim_label">SIM %1$d</string>
     <string name="sim_send_from">Sending from %1$s</string>
     <string name="sim_choose">Choose SIM</string>
@@ -242,17 +236,8 @@
     <string name="onboarding_contacts_granted">Contacts access granted</string>
     <string name="onboarding_contacts_action">Allow Contacts Access</string>
 
-    <string name="onboarding_sms_notif_title">SMS &amp; Smart Notifications</string>
-    <string name="onboarding_sms_notif_desc">Grant SMS and Notification permissions so PayamaX can organize your inbox, send replies in chat, and alert you instantly when important messages arrive:</string>
-    <string name="onboarding_perm_sms_title">Read, Receive &amp; Send SMS</string>
-    <string name="onboarding_perm_sms_desc">Organize inbox threads and reply directly in conversations</string>
-    <string name="onboarding_perm_notif_title">Important Message Alerts</string>
-    <string name="onboarding_perm_notif_desc">Instant notifications for OTP codes and personal texts</string>
     <string name="onboarding_perm_status_granted">Granted</string>
     <string name="onboarding_perm_status_required">Required</string>
-    <string name="onboarding_sms_notif_action">Allow SMS &amp; Notifications</string>
-    <string name="onboarding_sms_only_action">Allow SMS Access</string>
-    <string name="onboarding_notif_only_action">Enable Notifications</string>
 
     <string name="onboarding_default_title">Set as Default SMS App</string>
     <string name="onboarding_default_desc">Set PayamaX as your default SMS app to unlock the complete messaging experience:</string>
@@ -261,7 +246,6 @@
     <string name="onboarding_default_benefit_3">One-tap bulk cleanup and deletion of spam messages</string>
     <string name="onboarding_default_granted">PayamaX is your default SMS app</string>
     <string name="onboarding_default_action">Set as Default SMS App</string>
-    <string name="onboarding_default_skip">Maybe Later, Enter App</string>
     <string name="onboarding_sim_title">Show Your SIMs</string>
     <string name="onboarding_sim_action">Allow SIM Access</string>
     <string name="onboarding_sim_granted">Each message will show the SIM it came in on</string>

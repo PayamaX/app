@@ -138,13 +138,14 @@ import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
+// PaX reads and sends SMS only as the default SMS app, so it asks to become it before anything
+// else and never asks for the SMS permissions on their own; the pages after it need it.
 private const val PAGE_LANGUAGE = 0
 private const val PAGE_WELCOME = 1
-private const val PAGE_CONTACTS = 2
-private const val PAGE_SMS = 3
-private const val PAGE_DEFAULT_SMS = 4
-private const val PAGE_SIM = 5
-private const val ONBOARDING_PAGE_COUNT = 6
+private const val PAGE_DEFAULT_SMS = 2
+private const val PAGE_CONTACTS = 3
+private const val PAGE_SIM = 4
+private const val ONBOARDING_PAGE_COUNT = 5
 
 @Composable
 fun OnboardingScreen(navController: NavHostController? = null) {
@@ -175,13 +176,6 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun checkSmsGranted(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
     fun checkSimGranted(): Boolean = SIM_PERMISSIONS.all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
@@ -190,7 +184,6 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
 
     var hasContactsPermission by remember { mutableStateOf(checkContactsGranted()) }
-    var hasSmsPermission by remember { mutableStateOf(checkSmsGranted()) }
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
@@ -198,11 +191,10 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     var hasSimPermission by remember { mutableStateOf(checkSimGranted()) }
 
     var contactsRequestCount by remember { mutableIntStateOf(0) }
-    var smsNotifRequestCount by remember { mutableIntStateOf(0) }
+    var simRequestCount by remember { mutableIntStateOf(0) }
 
     fun refreshAllStatuses() {
         hasContactsPermission = checkContactsGranted()
-        hasSmsPermission = checkSmsGranted()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
         isDefaultSmsApp = DefaultSmsHelper.isDefaultSmsApp(context)
         hasSimPermission = checkSimGranted()
@@ -238,9 +230,6 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         if (!hasNotifPermission) {
             NotificationPermissionSession.skippedForSession = true
         }
-        userPreferences?.setDismissDefaultSmsPrompt(neverShowAgain = true)
-        // The SIM page was the question; the message list doesn't ask again.
-        userPreferences?.setSimPermissionAsked()
         userPreferences?.setOnboardingCompleted(true)
         navController?.navigate(
             MessagesRoute(
@@ -268,21 +257,19 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         if (granted || hasContactsPermission) {
             scope.launch {
                 delay(320L.milliseconds)
-                animateToPageSmoothly(PAGE_SMS)
+                animateToPageSmoothly(PAGE_SIM)
             }
         }
     }
 
-    val smsAndNotifLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+    // Asked right after becoming the default SMS app, which is what new messages are shown for.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
     ) {
-        smsNotifRequestCount += 1
         refreshAllStatuses()
-        if (hasSmsPermission && hasNotifPermission) {
-            scope.launch {
-                delay(320L.milliseconds)
-                animateToPageSmoothly(PAGE_DEFAULT_SMS)
-            }
+        scope.launch {
+            delay(320L.milliseconds)
+            animateToPageSmoothly(PAGE_CONTACTS)
         }
     }
 
@@ -291,24 +278,32 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     ) {
         refreshAllStatuses()
         if (DefaultSmsHelper.isDefaultSmsApp(context)) {
-            scope.launch {
-                delay(350L.milliseconds)
-                animateToPageSmoothly(PAGE_SIM)
+            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                scope.launch {
+                    delay(350L.milliseconds)
+                    animateToPageSmoothly(PAGE_CONTACTS)
+                }
             }
         }
     }
 
     val simLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
+    ) { _ ->
+        simRequestCount += 1
         refreshAllStatuses()
-        if (results.values.any { it } && !isInspectionMode) {
-            // Messages read before the permission get their SIM's name and number now.
-            KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).refreshSims()
-        }
-        scope.launch {
-            delay(350L.milliseconds)
-            completeOnboardingAndEnter()
+        // Phone access is required: the app is entered only once it is granted.
+        if (hasSimPermission) {
+            if (!isInspectionMode) {
+                // Messages read before the permission get their SIM's name and number now.
+                KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).refreshSims()
+            }
+            scope.launch {
+                delay(350L.milliseconds)
+                completeOnboardingAndEnter()
+            }
         }
     }
 
@@ -457,6 +452,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             // Animated Horizontal Pager
             HorizontalPager(
                 state = pagerState,
+                // No swiping past the default SMS app page until PaX is the default SMS app.
+                userScrollEnabled = isDefaultSmsApp || pagerState.currentPage < PAGE_DEFAULT_SMS,
+                beyondViewportPageCount = 0,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -503,13 +501,6 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                             PAGE_CONTACTS -> ContactsOnboardingPage(
                                 isGranted = hasContactsPermission,
-                                haloScale = haloScale,
-                                parallaxProvider = parallaxProvider
-                            )
-
-                            PAGE_SMS -> SmsAndNotifOnboardingPage(
-                                isSmsGranted = hasSmsPermission,
-                                isNotifGranted = hasNotifPermission,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
@@ -579,10 +570,10 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 val contactsNeedsSettings = !hasContactsPermission &&
                     contactsRequestCount > 0 &&
                     !canShowRationale(context, Manifest.permission.READ_CONTACTS)
-
-                val smsNeedsSettings = !hasSmsPermission &&
-                    smsNotifRequestCount > 0 &&
-                    !canShowRationale(context, Manifest.permission.READ_SMS)
+                // Once Android stops showing its dialog, only the app's settings can grant it.
+                val simNeedsSettings = !hasSimPermission &&
+                    simRequestCount > 0 &&
+                    SIM_PERMISSIONS.none { canShowRationale(context, it) }
 
                 val primaryButtonLabel = when (currentPage) {
                     PAGE_LANGUAGE -> stringResource(R.string.onboarding_next)
@@ -592,22 +583,15 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                         contactsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
                         else -> stringResource(R.string.onboarding_contacts_action)
                     }
-                    PAGE_SMS -> when {
-                        hasSmsPermission && hasNotifPermission -> stringResource(R.string.onboarding_next)
-                        smsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
-                        !hasSmsPermission && !hasNotifPermission -> stringResource(R.string.onboarding_sms_notif_action)
-                        !hasSmsPermission -> stringResource(R.string.onboarding_sms_only_action)
-                        else -> stringResource(R.string.onboarding_notif_only_action)
-                    }
                     PAGE_DEFAULT_SMS -> if (isDefaultSmsApp) {
                         stringResource(R.string.onboarding_next)
                     } else {
                         stringResource(R.string.onboarding_default_action)
                     }
-                    else -> if (hasSimPermission) {
-                        stringResource(R.string.onboarding_enter_app)
-                    } else {
-                        stringResource(R.string.onboarding_sim_action)
+                    else -> when {
+                        hasSimPermission -> stringResource(R.string.onboarding_enter_app)
+                        simNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
+                        else -> stringResource(R.string.onboarding_sim_action)
                     }
                 }
 
@@ -621,7 +605,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                             PAGE_CONTACTS -> {
                                 when {
                                     hasContactsPermission -> {
-                                        scope.launch { animateToPageSmoothly(PAGE_SMS) }
+                                        scope.launch { animateToPageSmoothly(PAGE_SIM) }
                                     }
                                     contactsNeedsSettings -> {
                                         openAppDetailsSettings(context)
@@ -632,57 +616,23 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                                 }
                             }
 
-                            PAGE_SMS -> {
-                                when {
-                                    hasSmsPermission && hasNotifPermission -> {
-                                        scope.launch { animateToPageSmoothly(PAGE_DEFAULT_SMS) }
-                                    }
-                                    smsNeedsSettings -> {
-                                        openAppDetailsSettings(context)
-                                    }
-                                    !hasSmsPermission -> {
-                                        val perms = buildList {
-                                            add(Manifest.permission.READ_SMS)
-                                            add(Manifest.permission.RECEIVE_SMS)
-                                            add(Manifest.permission.SEND_SMS)
-                                            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                add(Manifest.permission.POST_NOTIFICATIONS)
-                                            }
-                                        }
-                                        smsAndNotifLauncher.launch(perms.toTypedArray())
-                                    }
-                                    else -> {
-                                        val canAskRuntime = NotificationPermissionHelper.canRequestRuntimePermission(
-                                            context = context,
-                                            alreadyRequestedOnce = smsNotifRequestCount > 0
-                                        )
-                                        if (canAskRuntime && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            smsAndNotifLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                                        } else {
-                                            NotificationPermissionHelper.openNotificationSettings(context)
-                                        }
-                                    }
-                                }
-                            }
-
                             PAGE_DEFAULT_SMS -> {
                                 val intent = if (isDefaultSmsApp) null else DefaultSmsHelper.createRequestDefaultSmsIntent(context)
                                 if (intent != null) {
                                     try {
                                         defaultSmsLauncher.launch(intent)
                                     } catch (_: Exception) {
-                                        scope.launch { animateToPageSmoothly(PAGE_SIM) }
                                     }
                                 } else {
-                                    scope.launch { animateToPageSmoothly(PAGE_SIM) }
+                                    scope.launch { animateToPageSmoothly(PAGE_CONTACTS) }
                                 }
                             }
 
                             PAGE_SIM -> {
-                                if (hasSimPermission) {
-                                    completeOnboardingAndEnter()
-                                } else {
-                                    simLauncher.launch(SIM_PERMISSIONS)
+                                when {
+                                    hasSimPermission -> completeOnboardingAndEnter()
+                                    simNeedsSettings -> openAppDetailsSettings(context)
+                                    else -> simLauncher.launch(SIM_PERMISSIONS)
                                 }
                             }
                         }
@@ -722,9 +672,6 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 // Contextual Secondary Skip / Later Button
                 val showSecondaryButton = when (currentPage) {
                     PAGE_CONTACTS -> !hasContactsPermission
-                    PAGE_SMS -> !(hasSmsPermission && hasNotifPermission)
-                    PAGE_DEFAULT_SMS -> !isDefaultSmsApp
-                    PAGE_SIM -> !hasSimPermission
                     else -> false
                 }
 
@@ -741,26 +688,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     ) {
                         TextButton(
                             onClick = {
-                                when (currentPage) {
-                                    PAGE_CONTACTS -> scope.launch { animateToPageSmoothly(PAGE_SMS) }
-                                    PAGE_SMS -> {
-                                        if (!hasNotifPermission) {
-                                            NotificationPermissionSession.skippedForSession = true
-                                        }
-                                        scope.launch { animateToPageSmoothly(PAGE_DEFAULT_SMS) }
-                                    }
-                                    PAGE_DEFAULT_SMS -> scope.launch { animateToPageSmoothly(PAGE_SIM) }
-                                    PAGE_SIM -> completeOnboardingAndEnter()
+                                if (currentPage == PAGE_CONTACTS) {
+                                    scope.launch { animateToPageSmoothly(PAGE_SIM) }
                                 }
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
-                                text = if (currentPage == PAGE_SIM) {
-                                    stringResource(R.string.onboarding_default_skip)
-                                } else {
-                                    stringResource(R.string.onboarding_skip_step)
-                                },
+                                text = stringResource(R.string.onboarding_skip_step),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1108,64 +1043,6 @@ private fun ContactsOnboardingPage(
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun SmsAndNotifOnboardingPage(
-    isSmsGranted: Boolean,
-    isNotifGranted: Boolean,
-    haloScale: Float,
-    parallaxProvider: () -> Float
-) {
-    val spacing = MaterialTheme.spacing
-    val bothGranted = isSmsGranted && isNotifGranted
-
-    OnboardingHeroIcon(
-        icon = Icons.Default.Email,
-        secondaryBadgeIcon = Icons.Default.NotificationsActive,
-        isGranted = bothGranted,
-        haloScale = haloScale,
-        parallaxProvider = parallaxProvider
-    )
-
-    Spacer(modifier = Modifier.height(spacing.medium + 4.dp))
-
-    Text(
-        text = stringResource(R.string.onboarding_sms_notif_title),
-        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(modifier = Modifier.height(spacing.small))
-
-    Text(
-        text = stringResource(R.string.onboarding_sms_notif_desc),
-        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(modifier = Modifier.height(spacing.large))
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.small + 2.dp)
-    ) {
-        PermissionStatusCard(
-            icon = Icons.Default.Email,
-            title = stringResource(R.string.onboarding_perm_sms_title),
-            subtitle = stringResource(R.string.onboarding_perm_sms_desc),
-            isGranted = isSmsGranted
-        )
-
-        PermissionStatusCard(
-            icon = Icons.Default.NotificationsActive,
-            title = stringResource(R.string.onboarding_perm_notif_title),
-            subtitle = stringResource(R.string.onboarding_perm_notif_desc),
-            isGranted = isNotifGranted
-        )
     }
 }
 
@@ -1561,12 +1438,12 @@ private fun PermissionStatusCard(
     }
 }
 
-private fun canShowRationale(context: Context, permission: String): Boolean {
+internal fun canShowRationale(context: Context, permission: String): Boolean {
     val activity = context.findHostActivity() ?: return false
     return ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
 }
 
-private fun openAppDetailsSettings(context: Context) {
+internal fun openAppDetailsSettings(context: Context) {
     try {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.fromParts("package", context.packageName, null)
@@ -1650,19 +1527,6 @@ private fun ContactsOnboardingPagePreview() {
 private fun ContactsOnboardingPageGrantedPreview() {
     OnboardingPagePreviewContainer {
         ContactsOnboardingPage(isGranted = true, haloScale = 1f, parallaxProvider = { 0f })
-    }
-}
-
-@Preview(name = "SMS & notifications - partial", showBackground = true, locale = "fa", heightDp = 800)
-@Composable
-private fun SmsAndNotifOnboardingPagePreview() {
-    OnboardingPagePreviewContainer {
-        SmsAndNotifOnboardingPage(
-            isSmsGranted = true,
-            isNotifGranted = false,
-            haloScale = 1f,
-            parallaxProvider = { 0f }
-        )
     }
 }
 

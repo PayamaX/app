@@ -29,8 +29,6 @@ class UserPreferencesTest {
         assertEquals(AppLanguage.PERSIAN, p.appLanguage.value)
         assertEquals(PhoneDigits.LANGUAGE_DEFAULT, p.phoneDigits.value)
         assertFalse(p.hasCompletedOnboarding())
-        assertTrue(p.shouldShowDefaultSmsPrompt())
-        assertFalse(p.wasSimPermissionAsked())
     }
 
     @Test
@@ -41,8 +39,6 @@ class UserPreferencesTest {
             setAppLanguage(AppLanguage.ENGLISH)
             setPhoneDigits(PhoneDigits.PERSIAN)
             setOnboardingCompleted()
-            setDismissDefaultSmsPrompt()
-            setSimPermissionAsked()
             dismissFeedbackBanner("BANK")
         }
         val p = prefs()
@@ -51,8 +47,6 @@ class UserPreferencesTest {
         assertEquals(AppLanguage.ENGLISH, p.appLanguage.value)
         assertEquals(PhoneDigits.PERSIAN, p.phoneDigits.value)
         assertTrue(p.hasCompletedOnboarding())
-        assertFalse(p.shouldShowDefaultSmsPrompt())
-        assertTrue(p.wasSimPermissionAsked())
         assertTrue(p.isFeedbackBannerDismissed("BANK"))
         assertFalse(p.isFeedbackBannerDismissed("SHOP"))
     }

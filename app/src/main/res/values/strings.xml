@@ -14,9 +14,6 @@
 	<string name="profile_settings_title">پروفایل و تنظیمات</string>
 
 	<!-- Permissions Strings -->
-	<string name="sms_permission_denied">مجوز دریافت پیامک‌ها لازم است</string>
-	<string name="sms_permission_comment">برای بررسی و تشخیص هرزپیامک‌ها، دسترسی به پیامک‌ها لازم است.</string>
-	<string name="sms_permission_command">درخواست مجوز دریافت پیامک‌ها</string>
 	<string name="contact_permission_denied">مجوز دسترسی به دفترتلفن لازم است</string>
 	<string name="contact_permission_comment">برای تشخیص هرز بودن یا نبودن پیامک‌ها، نیاز به دسترسی به دفترتلفن هست</string>
 	<string name="contact_permission_command">دسترسی به دفترتلفن</string>
@@ -170,14 +167,12 @@
 	<string name="sms_send_failed_toast">خطا در ارسال پیامک</string>
 
 	<!-- Default SMS App Suggestion Strings -->
-	<string name="default_sms_dialog_title">انتخاب پیامکص به عنوان برنامه پیامک اصلی</string>
-	<string name="default_sms_dialog_desc">برای تجربه بهتر، ارسال و دریافت روان پیام‌ها و جلوگیری از ارسال اعلان‌های تکراری، پیامکص را به عنوان برنامه پیش‌فرض پیامک دستگاه انتخاب کنید.</string>
 	<string name="default_sms_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
 	<string name="default_sms_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
 	<string name="default_sms_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
+	<string name="default_sms_required_title">پیامکص برنامه پیامک پیش‌فرض نیست</string>
+	<string name="default_sms_required_desc">پیامکص پیامک‌ها را فقط به عنوان برنامه پیش‌فرض پیامک می‌خواند، دسته‌بندی می‌کند و می‌فرستد. برای ادامه، آن را دوباره برنامه پیش‌فرض کنید.</string>
 	<string name="default_sms_action_set">تنظیم به عنوان پیش‌فرض</string>
-	<string name="default_sms_action_later">بعداً</string>
-	<string name="default_sms_action_never">دیگر نشان نده</string>
 
 	<!-- Notification Strings -->
 	<string name="notification_channel_sms_name">پیامک‌های ورودی</string>
@@ -211,9 +206,8 @@
 
 	<!-- Onboarding Pager Strings -->
 	<string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
-	<string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند.</string>
+	<string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند. این دسترسی برای استفاده از پیامکص لازم است.</string>
 	<string name="sim_permission_allow">ادامه</string>
-	<string name="sim_permission_not_now">فعلاً نه</string>
 	<string name="sim_label">سیم‌کارت %1$d</string>
 	<string name="sim_send_from">ارسال از %1$s</string>
 	<string name="sim_choose">انتخاب سیم‌کارت</string>
@@ -247,17 +241,8 @@
 	<string name="onboarding_contacts_granted">دسترسی به مخاطبین فعال شد</string>
 	<string name="onboarding_contacts_action">اعطای دسترسی مخاطبین</string>
 
-	<string name="onboarding_sms_notif_title">دسترسی پیامک‌ها و اعلان هوشمند</string>
-	<string name="onboarding_sms_notif_desc">برای نمایش و دسته‌بندی صندوق پیامک‌ها، ارسال پاسخ در محیط چت و اطلاع‌رسانی به‌موقع پیام‌های مهم، مجوزهای زیر مورد نیاز است:</string>
-	<string name="onboarding_perm_sms_title">خواندن، دریافت و ارسال پیامک</string>
-	<string name="onboarding_perm_sms_desc">دسته‌بندی صندوق ورودی و امکان پاسخ‌دهی مستقیم</string>
-	<string name="onboarding_perm_notif_title">نمایش اعلان پیام‌های مهم</string>
-	<string name="onboarding_perm_notif_desc">اطلاع‌رسانی آنی کدهای تأیید و پیامک‌های کاربردی</string>
 	<string name="onboarding_perm_status_granted">فعال</string>
 	<string name="onboarding_perm_status_required">نیازمند تأیید</string>
-	<string name="onboarding_sms_notif_action">اعطای مجوزهای پیامک و اعلان</string>
-	<string name="onboarding_sms_only_action">اعطای دسترسی پیامک</string>
-	<string name="onboarding_notif_only_action">فعال‌سازی اعلان‌ها</string>
 
 	<string name="onboarding_default_title">انتخاب به عنوان برنامه پیش‌فرض</string>
 	<string name="onboarding_default_desc">پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
@@ -266,7 +251,6 @@
 	<string name="onboarding_default_benefit_3">امکان پاک‌سازی و حذف یکجای پیامک‌های تبلیغاتی</string>
 	<string name="onboarding_default_granted">پیامکص برنامه پیش‌فرض پیامک است</string>
 	<string name="onboarding_default_action">تنظیم به عنوان برنامه پیش‌فرض</string>
-	<string name="onboarding_default_skip">فعلاً نه، ورود به برنامه</string>
 	<string name="onboarding_sim_title">نمایش سیم‌کارت‌ها</string>
 	<string name="onboarding_sim_action">اجازه دسترسی به سیم‌کارت</string>
 	<string name="onboarding_sim_granted">کنار هر پیامک، سیم‌کارتی که با آن رسیده نشان داده می‌شود</string>

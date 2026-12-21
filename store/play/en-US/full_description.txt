@@ -50,6 +50,6 @@ PERMISSIONS
 • SMS: to read, sort, receive and send your messages
 • Contacts: to show names and photos, and to keep people you know out of spam
 • Notifications: to alert you about important messages
-• Phone (optional): to show the name and number of each SIM
+• Phone: to show the name and number of each SIM
 
 Get PayamaX and let your important messages stand out again.

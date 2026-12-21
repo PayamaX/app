@@ -115,21 +115,6 @@ class UserPreferences(context: Context) {
         _appLanguage.value = language
     }
 
-    fun shouldShowDefaultSmsPrompt(): Boolean {
-        return prefs.getBoolean(KEY_SHOW_DEFAULT_SMS_PROMPT, true)
-    }
-
-    fun setDismissDefaultSmsPrompt(neverShowAgain: Boolean = true) {
-        prefs.edit().putBoolean(KEY_SHOW_DEFAULT_SMS_PROMPT, !neverShowAgain).apply()
-    }
-
-    /** Whether PaX already asked for the phone permissions that tell it each SIM's number. */
-    fun wasSimPermissionAsked(): Boolean = prefs.getBoolean(KEY_SIM_PERMISSION_ASKED, false)
-
-    fun setSimPermissionAsked() {
-        prefs.edit().putBoolean(KEY_SIM_PERMISSION_ASKED, true).apply()
-    }
-
     fun isFeedbackBannerDismissed(senderKey: String): Boolean {
         if (senderKey.isBlank()) return true
         val dismissed = prefs.getStringSet(KEY_DISMISSED_FEEDBACK_BANNERS, emptySet()) ?: emptySet()
@@ -158,9 +143,7 @@ class UserPreferences(context: Context) {
         private const val KEY_CALENDAR_TYPE = "key_calendar_type"
         private const val KEY_APP_LANGUAGE = "key_app_language"
         private const val KEY_PHONE_DIGITS = "key_phone_digits"
-        private const val KEY_SHOW_DEFAULT_SMS_PROMPT = "key_show_default_sms_prompt"
         private const val KEY_DISMISSED_FEEDBACK_BANNERS = "key_dismissed_feedback_banners"
         private const val KEY_ONBOARDING_COMPLETED = "key_onboarding_completed"
-        private const val KEY_SIM_PERMISSION_ASKED = "key_sim_permission_asked"
     }
 }

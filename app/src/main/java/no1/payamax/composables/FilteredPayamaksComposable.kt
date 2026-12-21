@@ -100,30 +100,16 @@ fun FilteredPayamaksComposable(
     // List state lives in a ViewModel so returning from a conversation keeps the conversations
     // and the scroll position instead of rebuilding the list from the top.
 
-    val userPreferences by inject<no1.payamax.utils.UserPreferences>(no1.payamax.utils.UserPreferences::class.java)
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
-    var showDefaultSmsPrompt by remember { mutableStateOf(false) }
 
     var showSpamMenu by remember { mutableStateOf(false) }
     var showHomeMenu by remember { mutableStateOf(false) }
 
-    val defaultSmsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (no1.payamax.utils.DefaultSmsHelper.isDefaultSmsApp(context)) {
-            no1.payamax.services.SmsNotificationManager.ensureChannel(context)
-        }
-    }
-
+    // Shown only while PaX is the default SMS app (see EnsurePermissions).
     LaunchedEffect(Unit) {
-        val isDefault = no1.payamax.utils.DefaultSmsHelper.isDefaultSmsApp(context)
-        if (isDefault) {
-            no1.payamax.services.SmsNotificationManager.ensureChannel(context)
-        } else if (userPreferences.shouldShowDefaultSmsPrompt()) {
-            showDefaultSmsPrompt = true
-        }
+        no1.payamax.services.SmsNotificationManager.ensureChannel(context)
     }
 
     // Refresh whenever this screen is resumed (e.g. after the user re-classified a sender in a
@@ -192,104 +178,6 @@ fun FilteredPayamaksComposable(
 
     val reportMessageIds = threads.map { it.latestMessage.pp.id }
     LaunchedEffect(reportMessageIds) { reportController.loadSavedReports(reportMessageIds) }
-
-    if (showDefaultSmsPrompt) {
-        val currentLayoutDirection = LocalLayoutDirection.current
-        val currentContext = LocalContext.current
-        val currentConfiguration = LocalConfiguration.current
-
-        AlertDialog(
-            onDismissRequest = {
-                showDefaultSmsPrompt = false
-            },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Email,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp)
-                )
-            },
-            title = {
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides currentLayoutDirection,
-                    LocalContext provides currentContext,
-                    LocalConfiguration provides currentConfiguration
-                ) {
-                    Text(
-                        text = stringResource(R.string.default_sms_dialog_title),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            },
-            text = {
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides currentLayoutDirection,
-                    LocalContext provides currentContext,
-                    LocalConfiguration provides currentConfiguration
-                ) {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.default_sms_dialog_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        DefaultSmsWarning()
-                    }
-                }
-            },
-            confirmButton = {
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides currentLayoutDirection,
-                    LocalContext provides currentContext,
-                    LocalConfiguration provides currentConfiguration
-                ) {
-                    Button(
-                        onClick = {
-                            showDefaultSmsPrompt = false
-                            val intent = no1.payamax.utils.DefaultSmsHelper.createRequestDefaultSmsIntent(context)
-                            if (intent != null) {
-                                try {
-                                    defaultSmsLauncher.launch(intent)
-                                } catch (_: Exception) {
-                                }
-                            }
-                        }
-                    ) {
-                        Text(stringResource(R.string.default_sms_action_set))
-                    }
-                }
-            },
-            dismissButton = {
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides currentLayoutDirection,
-                    LocalContext provides currentContext,
-                    LocalConfiguration provides currentConfiguration
-                ) {
-                    Row {
-                        TextButton(
-                            onClick = {
-                                showDefaultSmsPrompt = false
-                                userPreferences.setDismissDefaultSmsPrompt(neverShowAgain = true)
-                            }
-                        ) {
-                            Text(stringResource(R.string.default_sms_action_never))
-                        }
-                        TextButton(
-                            onClick = {
-                                showDefaultSmsPrompt = false
-                            }
-                        ) {
-                            Text(stringResource(R.string.default_sms_action_later))
-                        }
-                    }
-                }
-            }
-        )
-    }
 
     ThreadReportDialog(reportController, threads)
     ThreadDeleteDialog(
