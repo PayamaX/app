@@ -70,6 +70,7 @@ import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.Contact
+import no1.payamax.utils.ContactNameOrder
 import no1.payamax.utils.SmsAddressUtils
 
 data class ContactEntry(
@@ -141,7 +142,10 @@ fun ComposeMessageScreen(
 
             withContext(Dispatchers.Main) {
                 contactsList.clear()
-                contactsList.addAll(loaded.distinctBy { it.phoneNumber })
+                contactsList.addAll(
+                    loaded.distinctBy { it.phoneNumber }
+                        .sortedWith(compareBy(ContactNameOrder()) { it.contact.name })
+                )
                 isLoadingContacts = false
             }
         }
