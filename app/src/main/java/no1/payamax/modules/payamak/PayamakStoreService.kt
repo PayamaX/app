@@ -120,6 +120,19 @@ class PayamakStoreService(
 		StoredVerdicts(verdicts, unprocessed)
 	}
 
+	/**
+	 * Reads the stored verdicts of the messages with [ids] into memory, so that [detect] finds them
+	 * instead of classifying those messages again. Needed when [sync] was skipped and so never read
+	 * the table.
+	 */
+	suspend fun preload(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+		if (rules.rulesFingerprint == null) rules.ensureLoaded()
+		if (cacheLoaded) return@withContext
+		ids.filterNot { cache.containsKey(it) }.chunked(LOOKUP_CHUNK_SIZE).forEach { chunk ->
+			cacheRows(queries.listByIds(chunk).awaitAsList())
+		}
+	}
+
 	/** Classifies and stores the messages in the background; [verdictRevision] changes when done. */
 	fun enqueueUnprocessed(payamaks: List<Payamak>) {
 		if (payamaks.isNotEmpty()) processQueue.trySend(payamaks)
@@ -299,7 +312,15 @@ class PayamakStoreService(
 	 */
 	fun conversations(filter: PayamaksFilter, search: String = ""): Flow<List<PayamakThread>> {
 		val newest = queries.latestPerOrigin().asFlow().map { query ->
-			conversationsOf(query.awaitAsList().mapNotNull { it.toProcessed() })
+			val startedAt = System.currentTimeMillis()
+			val rows = query.awaitAsList()
+			val queriedAt = System.currentTimeMillis()
+			val processed = rows.mapNotNull { it.toProcessed() }
+			val processedAt = System.currentTimeMillis()
+			conversationsOf(processed).also {
+				Log.d(TAG, "conversations: ${rows.size} rows, query ${queriedAt - startedAt} ms, " +
+					"read ${processedAt - queriedAt} ms, group ${System.currentTimeMillis() - processedAt} ms")
+			}
 		}
 		return combine(newest, idsContaining(filter.bodyQuery), idsContaining(search)) { threads, bodyIds, searchIds ->
 			threads.filter { thread ->

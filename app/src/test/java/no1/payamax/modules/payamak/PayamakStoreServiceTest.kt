@@ -475,6 +475,28 @@ class PayamakStoreServiceTest {
         assertTrue(restarted.syncState.value is SyncState.Done)
     }
 
+    @Test
+    fun `when the app restarts and sync is skipped, then preloaded messages are not classified again`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "SPAM", "buy now", read = true)
+        inbox += Row(2, 2000, "BANK", "code 1234", read = true)
+        val first = newStore()
+        first.sync()
+        rows(first)
+        val restarted = newStore()
+        restarted.sync() // Skipped: every message is classified already.
+        val callsBefore = engine.calls
+        val spam = Payamak(1, 1000, Origin(null, "SPAM", null), "buy now", Payamak.MESSAGE_TYPE_INBOX, true)
+
+        // Act
+        restarted.preload(listOf(1L, 2L))
+        val usability = restarted.detect(spam)
+
+        // Assert
+        assertEquals(PayamakUsabilityClass.Spam, usability.clazz)
+        assertEquals("not classified again", callsBefore, engine.calls)
+    }
+
     private data class Row(
         val id: Long,
         val date: Long,

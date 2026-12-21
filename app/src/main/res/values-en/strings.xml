@@ -12,7 +12,6 @@
     <string name="press_back_again_to_exit">Press back again to exit</string>
     <string name="message_count_format">%1$d messages</string>
     <string name="profile_settings_title">Profile &amp; Settings</string>
-    <string name="message_details_title">Message Details</string>
 
     <!-- Permissions Strings -->
     <string name="sms_permission_denied">SMS permission is required</string>
@@ -69,13 +68,6 @@
 
     <!-- Message Details & Debug Strings -->
     <string name="unknown_number">Unknown Number</string>
-    <string name="contact_label">Contact: %1$s</string>
-    <string name="sms_body_title">SMS Body</string>
-    <string name="copy_text">Copy Text</string>
-    <string name="text_copied_toast">Message text copied to clipboard</string>
-    <string name="reclassify_title">Reclassify Message</string>
-    <string name="processing_details_title">Processing Rules Details (Rate: %1$s)</string>
-    <string name="no_rate">No Rate</string>
 
     <!-- Gregorian Month Names -->
     <string name="month_january">January</string>

@@ -236,13 +236,13 @@ fun InfiniteListHandler(
     val currentIsLoading by rememberUpdatedState(isLoading)
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
 
+    // Loading counts too: when a page arrives and the end is still near, the next page is loaded
+    // at once, and nearing the end during a load isn't missed.
     LaunchedEffect(shouldLoadMore) {
-        snapshotFlow { shouldLoadMore.value }
+        snapshotFlow { shouldLoadMore.value && !currentIsLoading }
             .distinctUntilChanged()
-            .collect { isNearEnd ->
-                if (isNearEnd && !currentIsLoading) {
-                    currentOnLoadMore()
-                }
+            .collect { shouldLoad ->
+                if (shouldLoad) currentOnLoadMore()
             }
     }
 

@@ -12,7 +12,6 @@
 	<string name="press_back_again_to_exit">برای خروج یک بار دیگر بزنید</string>
 	<string name="message_count_format">%1$d پیام</string>
 	<string name="profile_settings_title">پروفایل و تنظیمات</string>
-	<string name="message_details_title">جزئیات پیامک</string>
 
 	<!-- Permissions Strings -->
 	<string name="sms_permission_denied">مجوز دریافت پیامک‌ها لازم است</string>
@@ -47,8 +46,8 @@
 	<string name="language_persian">فارسی 🇮🇷</string>
 	<string name="language_english">English 🇬🇧</string>
 	<string name="about_app_title">درباره پیامکص | PayamaX</string>
-	<string name="about_app_description">پیامکص یک دستیار هوشمند برای فیلتر و گروه‌بندی پیامک‌های ورودی است. با استفاده از موتور پردازش محلی، پیامک‌های کاربردی و مهم را جدا کرده و پیامک‌های اسپم را دسته‌بندی می‌کند.</string>
-	<string name="about_feature_1">• فیلتر هوشمند پیامک‌های تبلیغاتی و اسپم</string>
+	<string name="about_app_description">پیامکص یک دستیار هوشمند برای فیلتر و گروه‌بندی پیامک‌های ورودی است. با استفاده از موتور پردازش محلی، پیامک‌های کاربردی و مهم را جدا کرده و هرزپیامک‌ها را دسته‌بندی می‌کند.</string>
+	<string name="about_feature_1">• فیلتر هوشمند پیامک‌های تبلیغاتی و هرزپیامک‌ها</string>
 	<string name="about_feature_2">• نمایش تاریخ شمسی و میلادی با قابلیت تنظیم</string>
 	<string name="about_feature_3">• پشتیبانی کامل از حالت‌های مختلف تم و پوسته</string>
 	<string name="section_third_party">کتابخانه‌های جانبی</string>
@@ -64,18 +63,11 @@
 	<!-- Usability Titles -->
 	<string name="usability_important">مهم</string>
 	<string name="usability_usable">کاربردی</string>
-	<string name="usability_spam">اسپم</string>
+	<string name="usability_spam">هرزپیامک</string>
 	<string name="usability_unknown">نامشخص</string>
 
 	<!-- Message Details & Debug Strings -->
 	<string name="unknown_number">شماره نامشخص</string>
-	<string name="contact_label">مخاطب: %1$s</string>
-	<string name="sms_body_title">متن پیامک</string>
-	<string name="copy_text">کپی متن</string>
-	<string name="text_copied_toast">متن پیام کپی شد</string>
-	<string name="reclassify_title">تغییر دسته‌بندی پیامک</string>
-	<string name="processing_details_title">جزئیات قوانین پردازش (نرخ: %1$s)</string>
-	<string name="no_rate">بدون نرخ</string>
 
 	<!-- Gregorian Month Names -->
 	<string name="month_january">ژانویه</string>
@@ -130,7 +122,7 @@
 	<string name="report_comment_placeholder">نظر یا توضیحات خود را درباره این پیامک بنویسید…</string>
 	<string name="report_dialog_title">تأیید ارسال گزارش پیامک‌ها</string>
 	<string name="report_dialog_desc">آیا از ارسال گزارش %1$d پیامک انتخابی به سرور پیامکص اطمینان دارید؟ لطفاً دسترسی‌های حریم خصوصی را مشخص کنید:</string>
-	<string name="report_dialog_spam_consent">من اجازه می‌دهم تمامی اطلاعات پیام‌های اسپم با پیامکص به اشتراک گذاشته شود</string>
+	<string name="report_dialog_spam_consent">من اجازه می‌دهم تمامی اطلاعات هرزپیامک‌ها با پیامکص به اشتراک گذاشته شود</string>
 	<string name="report_dialog_spam_consent_desc">شامل متن کامل و فرستنده پیامک برای ارتقای تشخیص هرزنامه‌ها</string>
 	<string name="report_dialog_usable_consent">من اجازه می‌دهم اطلاعات جزئی/کامل پیام‌های مفید با پیامکص به اشتراک گذاشته شود</string>
 	<string name="report_dialog_usable_partial">جزئی (فقط هش متن - حفظ حریم خصوصی)</string>
@@ -143,8 +135,8 @@
 	<string name="report_already_reported">گزارش شده</string>
 
 	<!-- Interactive Feedback Banner & Sheet Strings -->
-	<string name="banner_is_spam_question">آیا پیام‌های این فرستنده اسپم هستند؟</string>
-	<string name="banner_action_spam">اسپم است</string>
+	<string name="banner_is_spam_question">آیا پیام‌های این فرستنده هرزپیامک هستند؟</string>
+	<string name="banner_action_spam">هرزپیامک است</string>
 	<string name="banner_action_useful">مفید است</string>
 	<string name="banner_dismiss">بستن</string>
 	<string name="report_sender_title">گزارش فرستنده: %1$s</string>
@@ -189,7 +181,7 @@
 
 	<!-- Notification Strings -->
 	<string name="notification_channel_sms_name">پیامک‌های ورودی</string>
-	<string name="notification_channel_sms_desc">اعلان پیامک‌های مهم، کاربردی و نامشخص (پیامک‌های اسپم بدون اعلان هستند)</string>
+	<string name="notification_channel_sms_desc">اعلان پیامک‌های مهم، کاربردی و نامشخص (هرزپیامک‌ها بدون اعلان هستند)</string>
 	<string name="notification_new_message_hidden">پیامک جدید</string>
 	<string name="notification_permission_denied">مجوز نمایش اعلان‌ها غیرفعال است. برای دریافت اعلان پیامک‌های جدید آن را فعال کنید.</string>
 	<string name="notification_permission_comment">برای نمایش اعلان پیامک‌های مهم و کاربردی به محض دریافت، مجوز ارسال اعلان (نوتیفیکیشن) لازم است.</string>
@@ -204,7 +196,7 @@
 
 	<!-- Spam Category Delete Menu & Dialog Strings -->
 	<string name="spam_menu_select_messages">انتخاب پیامک‌ها</string>
-	<string name="spam_menu_report_to_server">گزارش اسپم‌ها به سرور</string>
+	<string name="spam_menu_report_to_server">گزارش هرزپیامک‌ها به سرور</string>
 	<string name="delete_mode_title">حذف پیامک‌ها</string>
 	<string name="delete_mode_selected_count">%1$d مورد انتخاب شد</string>
 	<string name="delete_mode_action">حذف</string>
@@ -244,13 +236,13 @@
 	<string name="onboarding_welcome_desc">پیامکص یک دستیار هوشمند است که پیامک‌های مهم بانکی، کدهای تأیید و گفت‌وگوهای شخصی شما را از انبوه پیام‌های تبلیغاتی جدا می‌کند.</string>
 	<string name="onboarding_feature_smart_title">تفکیک هوشمند پیامک‌ها</string>
 	<string name="onboarding_feature_smart_desc">جداسازی خودکار پیام‌های مهم و کاربردی از هرزنامه‌ها</string>
-	<string name="onboarding_feature_silent_title">سکوت در برابر اسپم</string>
+	<string name="onboarding_feature_silent_title">سکوت در برابر هرزپیامک</string>
 	<string name="onboarding_feature_silent_desc">اعلان و ویبره فقط برای پیام‌های مهم؛ بدون مزاحمت تبلیغات</string>
 	<string name="onboarding_feature_privacy_title">پردازش کاملاً محلی و امن</string>
 	<string name="onboarding_feature_privacy_desc">تحلیل پیام‌ها روی دستگاه شما با حفظ کامل حریم خصوصی</string>
 
 	<string name="onboarding_contacts_title">شناسایی مخاطبین شما</string>
-	<string name="onboarding_contacts_desc">با دسترسی به دفترچه تلفن، پیامک‌های دوستان، خانواده و مخاطبین ذخیره‌شده همیشه با نام و عکس خودشان در بخش پیام‌های مهم قرار می‌گیرند و هرگز اسپم تشخیص داده نمی‌شوند.</string>
+	<string name="onboarding_contacts_desc">با دسترسی به دفترچه تلفن، پیامک‌های دوستان، خانواده و مخاطبین ذخیره‌شده همیشه با نام و عکس خودشان در بخش پیام‌های مهم قرار می‌گیرند و هرگز هرزپیامک تشخیص داده نمی‌شوند.</string>
 	<string name="onboarding_contacts_privacy_note">فهرست مخاطبین شما فقط روی گوشی پردازش می‌شود</string>
 	<string name="onboarding_contacts_granted">دسترسی به مخاطبین فعال شد</string>
 	<string name="onboarding_contacts_action">اعطای دسترسی مخاطبین</string>
@@ -269,7 +261,7 @@
 
 	<string name="onboarding_default_title">انتخاب به عنوان برنامه پیش‌فرض</string>
 	<string name="onboarding_default_desc">پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
-	<string name="onboarding_default_benefit_1">دریافت مستقیم پیامک‌ها و فیلتر خودکار اعلان‌های اسپم</string>
+	<string name="onboarding_default_benefit_1">دریافت مستقیم پیامک‌ها و فیلتر خودکار اعلان‌های هرزپیامک</string>
 	<string name="onboarding_default_benefit_2">گفت‌وگوی دوطرفه مدرن به همراه ارسال پیامک</string>
 	<string name="onboarding_default_benefit_3">امکان پاک‌سازی و حذف یکجای پیامک‌های تبلیغاتی</string>
 	<string name="onboarding_default_granted">پیامکص برنامه پیش‌فرض پیامک است</string>

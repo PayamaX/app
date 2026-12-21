@@ -54,12 +54,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -100,7 +98,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -108,12 +105,10 @@ import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessageRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.contracts.cellNumber
 import no1.payamax.enums.OriginRankSource
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.modules.report.applySavedPayamakReports
@@ -341,14 +336,11 @@ fun ThreadConversationScreen(
     val titleText = cachedContact?.name ?: (if (title.isNotBlank()) title else firstOrigin?.displayable() ?: address)
     val photoUri = cachedContact?.photoUri ?: firstOrigin?.contact?.photoUri
 
-    val singleMessage = if (!viewModel.isLoading && !viewModel.hasMore && viewModel.messages.size == 1) {
-        viewModel.messages.firstOrNull()
-    } else {
-        null
-    }
+    // The newest message received from this sender; the feedback card asks about its sender.
+    val latestIncoming = viewModel.messages.firstOrNull { !it.pp.payamak.isOutgoing }
 
-    LaunchedEffect(address, singleMessage?.pp?.id) {
-        val msg = singleMessage
+    LaunchedEffect(address, latestIncoming != null) {
+        val msg = latestIncoming
         if (msg != null) {
             rankedOriginProcessor.ensureLoaded()
             hasExistingUserOverride = rankedOriginProcessor.hasUserOverride(msg.pp.payamak)
@@ -1086,231 +1078,230 @@ fun ThreadConversationScreen(
                 )
             }
         } else {
-            LazyColumn(
-                state = listState,
-                reverseLayout = true,
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(vertical = spacing.small)
+                    .padding(paddingValues)
             ) {
-                if (viewModel.isPageLoading) {
-                    item(key = "conversation_page_loading") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                strokeWidth = 2.5.dp
-                            )
-                        }
-                    }
-                }
-
-                items(
-                    items = viewModel.messages,
-                    key = { it.pp.id }
-                ) { msg ->
-                    val msgId = msg.pp.id
-                    val isSelected = selectedItemIds.containsKey(msgId)
-                    val isDeleteMode = deleteController.isActive
-                    val isSelectedForDelete = msgId in deleteController.selectedKeys
-                    val onLongPressed = {
-                        if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
-                        else deleteController.start(msgId)
-                    }
-
-                    if (isReportMode) {
-                        MessageComposable(
-                            msgValue = msg,
-                            instantProvider = instantProvider,
-                            onSelected = { isChecked ->
-                                if (isChecked) {
-                                    selectedItemIds[msgId] = true
-                                } else {
-                                    selectedItemIds.remove(msgId)
-                                }
-                            },
-                            onClicked = { id ->
-                                if (selectedItemIds.containsKey(id)) {
-                                    selectedItemIds.remove(id)
-                                } else {
-                                    selectedItemIds[id] = true
-                                }
-                            },
-                            onDesiredResultChanged = {},
-                            isReportMode = true,
-                            isSelected = isSelected,
-                            onLongClicked = {
-                                selectedItemIds[msgId] = !isSelected
-                            },
-                            userOpinion = userOpinions[msgId],
-                            onUserOpinionChanged = { opinion ->
-                                userOpinions[msgId] = opinion
-                                selectedItemIds[msgId] = true
-                            },
-                            userComment = userComments[msgId] ?: "",
-                            onUserCommentChanged = { comment ->
-                                userComments[msgId] = comment
-                                if (comment.isNotBlank()) selectedItemIds[msgId] = true
-                            },
-                            calendarType = calendarType,
-                            isReported = reportedPayamakIds.containsKey(msgId),
-                            maxBodyLines = Int.MAX_VALUE
-                        )
-                    } else if (viewModel.canReply) {
-                        // The SIM as stored with the message, else as the phone tells it now.
-                        val subId = msg.pp.payamak.subId
-                        val sim = payamakStore.simOf(msgId)
-                            ?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId)) else null
-                        ConversationBubbleComposable(
-                            simLabel = sim?.let { storedSimLabel(it, simCards.of(it.id)) },
-                            message = msg,
-                            isSelectionMode = isDeleteMode,
-                            isSelected = isSelectedForDelete,
-                            calendarType = calendarType,
-                            onClick = {
-                                if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
-                                else navController.navigate(MessageRoute(msgId))
-                            },
-                            onLongClick = onLongPressed,
-                            onRetryClick = {
-                                viewModel.retryMessage(
-                                    context = context,
-                                    address = address,
-                                    failedMessage = msg,
-                                    onSendFailed = { err ->
-                                        val errorMsg = if (!err.isNullOrBlank()) "$smsSendFailedMessage: $err" else smsSendFailedMessage
-                                        Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            }
-                        )
-                    } else {
-                        MessageComposable(
-                            msgValue = msg,
-                            instantProvider = instantProvider,
-                            onSelected = { deleteController.setSelected(msgId, it) },
-                            onClicked = { id ->
-                                navController.navigate(MessageRoute(id))
-                            },
-                            onDesiredResultChanged = {},
-                            isSelectionMode = isDeleteMode,
-                            isSelected = isSelectedForDelete,
-                            onLongClicked = onLongPressed,
-                            calendarType = calendarType,
-                            isReported = reportedPayamakIds.containsKey(msgId),
-                            maxBodyLines = Int.MAX_VALUE
-                        )
-                    }
-                }
-
-                // Interactive feedback banner: shown only once on the very first incoming SMS
-                // from an unknown/unclassified sender (never shown if > 1 message or already decided)
+                // Feedback card, pinned above the messages: asks about a sender that isn't a contact
+                // and that the user hasn't ranked or dismissed the card for.
                 val shouldShowFeedbackBanner =
                     cachedContact == null &&
                     !isBannerDismissed &&
                     !isReportMode &&
                     !deleteController.isActive &&
                     overriddenSenderCategory == null &&
-                    singleMessage != null &&
-                    !singleMessage.pp.payamak.isOutgoing &&
+                    latestIncoming != null &&
                     isOverrideChecked &&
                     !hasExistingUserOverride
 
                 if (shouldShowFeedbackBanner) {
-                    item(key = "sender_feedback_banner") {
-                        val spamCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Spam)
-                        val usableCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Usable)
+                    val spamCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Spam)
+                    val usableCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Usable)
 
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
-                        ) {
-                            Column(modifier = Modifier.padding(spacing.medium)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                    ) {
+                        Column(modifier = Modifier.padding(spacing.medium)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Info,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(spacing.small))
-                                        Text(
-                                            text = stringResource(R.string.banner_is_spam_question),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { dismissBannerPermanently() },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.banner_dismiss),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(spacing.small))
+                                    Text(
+                                        text = stringResource(R.string.banner_is_spam_question),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
-
-                                Spacer(modifier = Modifier.height(spacing.small))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                                IconButton(
+                                    onClick = { dismissBannerPermanently() },
+                                    modifier = Modifier.size(28.dp)
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            reclassifySender(PayamakUsabilityClass.Spam, spamCategoryLabel)
-                                        },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.banner_action_spam),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                    }
-
-                                    FilledTonalButton(
-                                        onClick = {
-                                            reclassifySender(PayamakUsabilityClass.Usable, usableCategoryLabel)
-                                        },
-                                        colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.banner_action_useful),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.banner_dismiss),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(spacing.small))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        reclassifySender(PayamakUsabilityClass.Spam, spamCategoryLabel)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.banner_action_spam),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+
+                                FilledTonalButton(
+                                    onClick = {
+                                        reclassifySender(PayamakUsabilityClass.Usable, usableCategoryLabel)
+                                    },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.banner_action_useful),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                LazyColumn(
+                    state = listState,
+                    reverseLayout = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(vertical = spacing.small)
+                ) {
+                    if (viewModel.isPageLoading) {
+                        item(key = "conversation_page_loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                            }
+                        }
+                    }
+
+                    items(
+                        items = viewModel.messages,
+                        key = { it.pp.id }
+                    ) { msg ->
+                        val msgId = msg.pp.id
+                        val isSelected = selectedItemIds.containsKey(msgId)
+                        val isDeleteMode = deleteController.isActive
+                        val isSelectedForDelete = msgId in deleteController.selectedKeys
+                        val onLongPressed = {
+                            if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
+                            else deleteController.start(msgId)
+                        }
+
+                        if (isReportMode) {
+                            MessageComposable(
+                                msgValue = msg,
+                                instantProvider = instantProvider,
+                                onSelected = { isChecked ->
+                                    if (isChecked) {
+                                        selectedItemIds[msgId] = true
+                                    } else {
+                                        selectedItemIds.remove(msgId)
+                                    }
+                                },
+                                onClicked = { id ->
+                                    if (selectedItemIds.containsKey(id)) {
+                                        selectedItemIds.remove(id)
+                                    } else {
+                                        selectedItemIds[id] = true
+                                    }
+                                },
+                                onDesiredResultChanged = {},
+                                isReportMode = true,
+                                isSelected = isSelected,
+                                onLongClicked = {
+                                    selectedItemIds[msgId] = !isSelected
+                                },
+                                userOpinion = userOpinions[msgId],
+                                onUserOpinionChanged = { opinion ->
+                                    userOpinions[msgId] = opinion
+                                    selectedItemIds[msgId] = true
+                                },
+                                userComment = userComments[msgId] ?: "",
+                                onUserCommentChanged = { comment ->
+                                    userComments[msgId] = comment
+                                    if (comment.isNotBlank()) selectedItemIds[msgId] = true
+                                },
+                                calendarType = calendarType,
+                                isReported = reportedPayamakIds.containsKey(msgId),
+                                maxBodyLines = Int.MAX_VALUE
+                            )
+                        } else if (viewModel.canReply) {
+                            // The SIM as stored with the message, else as the phone tells it now.
+                            val subId = msg.pp.payamak.subId
+                            val sim = payamakStore.simOf(msgId)
+                                ?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId)) else null
+                            ConversationBubbleComposable(
+                                simLabel = sim?.let { storedSimLabel(it, simCards.of(it.id)) },
+                                message = msg,
+                                isSelectionMode = isDeleteMode,
+                                isSelected = isSelectedForDelete,
+                                calendarType = calendarType,
+                                onClick = {
+                                    if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
+                                },
+                                onLongClick = onLongPressed,
+                                onRetryClick = {
+                                    viewModel.retryMessage(
+                                        context = context,
+                                        address = address,
+                                        failedMessage = msg,
+                                        onSendFailed = { err ->
+                                            val errorMsg = if (!err.isNullOrBlank()) "$smsSendFailedMessage: $err" else smsSendFailedMessage
+                                            Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+                            )
+                        } else {
+                            MessageComposable(
+                                msgValue = msg,
+                                instantProvider = instantProvider,
+                                onSelected = { deleteController.setSelected(msgId, it) },
+                                onClicked = null,
+                                onDesiredResultChanged = {},
+                                isSelectionMode = isDeleteMode,
+                                isSelected = isSelectedForDelete,
+                                onLongClicked = onLongPressed,
+                                calendarType = calendarType,
+                                isReported = reportedPayamakIds.containsKey(msgId),
+                                maxBodyLines = Int.MAX_VALUE
+                            )
                         }
                     }
                 }
@@ -1318,7 +1309,8 @@ fun ThreadConversationScreen(
 
             InfiniteListHandler(
                 listState = listState,
-                buffer = 2,
+                // Older messages are loaded well before they are reached: with 100 still to go.
+                buffer = 100,
                 isLoading = viewModel.isPageLoading
             ) {
                 if (viewModel.hasMore) {

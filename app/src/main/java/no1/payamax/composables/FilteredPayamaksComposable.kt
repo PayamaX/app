@@ -51,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -628,13 +627,6 @@ fun FilteredPayamaksComposable(
                     }
                 },
                 reportedPayamakIds = reportController.reportedPayamakIds.keys,
-                onDetectionReportClicked = { thread ->
-                    navController.navigate(
-                        no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessageRoute(
-                            thread.latestMessage.pp.id
-                        )
-                    )
-                }
             )
         }
     }

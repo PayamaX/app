@@ -56,7 +56,8 @@ fun MessageComposable(
     msgValue: ReviewableProcessedPayamak,
     instantProvider: InstantProvider,
     onSelected: (Boolean) -> Unit,
-    onClicked: (Long) -> Unit,
+    /** What a tap does outside selection mode; nothing if null. */
+    onClicked: ((Long) -> Unit)? = null,
     onDesiredResultChanged: () -> Unit,
     isReportMode: Boolean = false,
     isSelectionMode: Boolean = false,
@@ -85,7 +86,7 @@ fun MessageComposable(
                     if (inSelectionMode) {
                         onSelected(!isSelected)
                     } else {
-                        onClicked(msgValue.pp.id)
+                        onClicked?.invoke(msgValue.pp.id)
                     }
                 },
                 onLongClick = {
@@ -137,12 +138,7 @@ fun MessageComposable(
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            SenderAvatarContent(
-                                origin = msgValue.pp.payamak.origin,
-                                color = strokeColor,
-                                letterStyle = MaterialTheme.typography.titleMedium,
-                                iconSize = 22.dp
-                            )
+                            DefaultAvatar(color = strokeColor, size = 22.dp)
                         }
                     }
 
@@ -174,7 +170,7 @@ fun MessageComposable(
                     }
                     UsabilityPill(
                         usabilityClass = usabilityClass,
-                        onClick = if (!inSelectionMode) {
+                        onClick = if (!inSelectionMode && onClicked != null) {
                             { onClicked(msgValue.pp.id) }
                         } else null
                     )

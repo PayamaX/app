@@ -1,6 +1,5 @@
 package no1.payamax.composables
 
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -228,32 +227,7 @@ fun OriginText(
 /** Marks everything about reporting messages to the server: an arrow pointing up to a line. */
 val ReportIcon = Icons.Outlined.Publish
 
-/**
- * The letter for the avatar of a titled sender, such as "S" for Snapp; null for contacts and
- * numbers, which get [DefaultAvatar] when they have no photo.
- */
-fun Origin.avatarInitial(): String? {
-    if (contact != null) return null
-    val initial = title?.trim()?.take(1).orEmpty()
-    // Titles of unknown senders can be numbers too, e.g. ones the number parser does not know.
-    return initial.takeIf { it.isNotEmpty() && it[0].isLetter() }
-}
-
-/**
- * The inside of a sender's round avatar when there is no photo: a titled sender's first letter, or
- * the default person icon for contacts and numbers.
- */
-@Composable
-fun SenderAvatarContent(origin: Origin, color: Color, letterStyle: TextStyle, iconSize: Dp) {
-    val initial = origin.avatarInitial()
-    if (initial == null) {
-        DefaultAvatar(color, iconSize)
-    } else {
-        Text(text = initial, style = letterStyle, color = color, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** The person icon of contacts and numbers without a photo. */
+/** The avatar of any sender without a photo: contacts, numbers and titled senders such as Snapp alike. */
 @Composable
 fun DefaultAvatar(color: Color, size: Dp) {
     Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = color, modifier = Modifier.size(size))

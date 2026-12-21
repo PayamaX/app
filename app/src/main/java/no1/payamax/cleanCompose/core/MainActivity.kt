@@ -32,7 +32,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import no1.payamax.BuildConfig
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ComposeMessageRoute
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessageRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
@@ -42,7 +41,6 @@ import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversa
 import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
 import no1.payamax.cleanCompose.featureSplash.presentation.SplashScreen
 import no1.payamax.composables.ComposeMessageScreen
-import no1.payamax.composables.MessageScreen
 import no1.payamax.composables.MessagesScreen
 import no1.payamax.composables.OnboardingScreen
 import no1.payamax.composables.ThreadConversationScreen
@@ -213,15 +211,6 @@ class MainActivity : ComponentActivity() {
                             RankedOriginsScreen(
                                 contentResolver = contentResolver,
                                 onBack = { navController.popBackStack() }
-                            )
-                        }
-
-                        composable<MessageRoute> { entry ->
-                            val route = entry.toRoute<MessageRoute>()
-                            MessageScreen(
-                                contentResolver,
-                                navController,
-                                route.payamakId
                             )
                         }
                     }

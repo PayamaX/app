@@ -59,7 +59,10 @@ class ThreadConversationViewModel : ViewModel() {
     private var loadedAddress: String? = null
     /** Messages loaded from the SMS provider, i.e. without those only known to this screen. */
     private val storedCount get() = messages.count { it.pp.id > 0 }
-    private val pageSize = 25
+    // A small first page opens the conversation quickly; the large pages after it, loaded in the
+    // background straight away, keep older messages there before they are scrolled to.
+    private val firstPageSize = 50
+    private val pageSize = 200
     var hasMore by mutableStateOf(true)
         private set
 
@@ -142,13 +145,14 @@ class ThreadConversationViewModel : ViewModel() {
                     "date desc"
                 )?.use { cursor ->
                     val payamakColumns = PayamakColumns(cursor)
+                    preloadVerdicts(engine, cursor, payamakColumns, 0, firstPageSize)
                     if (cursor.moveToFirst()) {
                         var count = 0
                         do {
                             val msg = processFast(cursor, payamakColumns, engine, contactInfo)
                             initialList.add(msg)
                             count++
-                        } while (cursor.moveToNext() && count < pageSize)
+                        } while (cursor.moveToNext() && count < firstPageSize)
                     }
                 }
 
@@ -159,7 +163,7 @@ class ThreadConversationViewModel : ViewModel() {
                 withContext(Dispatchers.Main) {
                     cachedContact = contactInfo
                     messages.addAll(initialList)
-                    if (initialList.size < pageSize) {
+                    if (initialList.size < firstPageSize) {
                         hasMore = false
                     }
                 }
@@ -172,6 +176,25 @@ class ThreadConversationViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    /**
+     * Reads the stored categories of the [count] messages from [start] in [cursor], so that sorting
+     * them doesn't run the classifier again. Leaves the cursor's position undefined.
+     */
+    private suspend fun preloadVerdicts(
+        engine: PayamakUsabilityProcessorContract,
+        cursor: android.database.Cursor,
+        columns: PayamakColumns,
+        start: Int,
+        count: Int,
+    ) {
+        val store = engine as? PayamakStoreService ?: return
+        val ids = ArrayList<Long>(count)
+        if (cursor.moveToPosition(start)) {
+            do ids += cursor.getLong(columns.idIndex) while (ids.size < count && cursor.moveToNext())
+        }
+        store.preload(ids)
     }
 
     fun loadNextPage(
@@ -198,6 +221,7 @@ class ThreadConversationViewModel : ViewModel() {
                     "date desc"
                 )?.use { cursor ->
                     val payamakColumns = PayamakColumns(cursor)
+                    preloadVerdicts(engine, cursor, payamakColumns, offset, pageSize)
                     if (cursor.moveToPosition(offset)) {
                         var count = 0
                         do {
@@ -368,7 +392,7 @@ class ThreadConversationViewModel : ViewModel() {
                 cursor.use {
                     val columns = PayamakColumns(cursor)
                     while (cursor.moveToNext()) {
-                        val isEnough = if (oldestLoaded == null) rows.size >= pageSize
+                        val isEnough = if (oldestLoaded == null) rows.size >= firstPageSize
                         else cursor.getLong(columns.dateIndex) < oldestLoaded
                         if (isEnough) {
                             reachedEnd = false
