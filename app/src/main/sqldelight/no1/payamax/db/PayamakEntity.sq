@@ -5,7 +5,8 @@ CREATE TABLE PayamakEntity(
     origin TEXT NOT NULL,
     body TEXT NOT NULL,
     received INTEGER NOT NULL,
-    type INTEGER NOT NULL,
+    -- Inbox, Sent, Draft, Outbox, Failed, Queued or Other.
+    type TEXT AS no1.payamax.contracts.PayamakType NOT NULL,
     read INTEGER NOT NULL,
     usability_class TEXT AS no1.payamax.contracts.PayamakUsabilityClass NOT NULL,
     rate REAL NOT NULL,
@@ -21,6 +22,7 @@ CREATE TABLE PayamakEntity(
 );
 
 CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
+CREATE INDEX IF NOT EXISTS PayamakEntity_origin ON PayamakEntity(origin, type, received);
 
 listAll:
 SELECT * FROM PayamakEntity;
@@ -43,6 +45,18 @@ DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
 
 count:
 SELECT count(*) FROM PayamakEntity;
+
+-- For each sender, its newest received message and its newest outgoing one, of the conversation
+-- types. The home list builds its conversations from these.
+latestPerOrigin:
+SELECT p.* FROM PayamakEntity p
+JOIN (
+    SELECT origin, type = 'Inbox' AS is_received, max(received) AS newest
+    FROM PayamakEntity
+    WHERE type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
+    GROUP BY origin, type = 'Inbox'
+) m ON p.origin = m.origin AND (p.type = 'Inbox') = m.is_received AND p.received = m.newest
+WHERE p.type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued');
 
 -- Messages classified under the current rules.
 countWithFingerprint:

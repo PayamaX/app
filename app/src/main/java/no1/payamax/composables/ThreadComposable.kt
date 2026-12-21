@@ -156,11 +156,11 @@ fun ThreadComposable(
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = thread.origin.avatarInitial(),
-                                    style = MaterialTheme.typography.titleMedium,
+                                SenderAvatarContent(
+                                    origin = thread.origin,
                                     color = strokeColor,
-                                    fontWeight = FontWeight.Bold
+                                    letterStyle = MaterialTheme.typography.titleMedium,
+                                    iconSize = 26.dp
                                 )
                             }
                         }

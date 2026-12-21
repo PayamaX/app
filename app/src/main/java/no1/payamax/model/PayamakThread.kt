@@ -1,7 +1,5 @@
 package no1.payamax.model
 
-import no1.payamax.utils.toEnglishDigits
-import no1.payamax.utils.toQueryable
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 
@@ -26,34 +24,9 @@ data class PayamakThread(
     /** Whether the sender, the number or one of the last messages contains [query]; [bodies] checks the messages. */
     fun matchesSearch(query: String, bodies: BodyMatcher = BodyMatcher.inMemory(query)): Boolean {
         if (query.isEmpty()) return true
-        // Numbers are stored in English digits, whatever digits they were typed in.
-        val number = query.toEnglishDigits()
-        // Names match whatever ي/ی and ك/ک each side was typed with, and with ZWNJ or a space.
-        val name = origin.displayable()
-        return name.toQueryable().contains(query.toQueryable(), ignoreCase = true) ||
-            name.contains(number, ignoreCase = true) ||
-            address.contains(number, ignoreCase = true) ||
+        return originatorMatches(query) ||
             bodies.matches(latestMessage.pp.payamak) ||
             lastSent?.let { bodies.matches(it) } == true
-    }
-}
-
-/** [PayamakThread.latestMessage] and [PayamakThread.lastSent] before there is a verdict. */
-data class Conversation(val message: Payamak, val lastSent: Payamak?) {
-    val newest: Payamak get() = lastSent ?: message
-
-    /** What is left when the messages with [isDeleted] ids are gone; null if [message] is. */
-    fun without(isDeleted: (Long) -> Boolean): Conversation? = when {
-        isDeleted(message.id) -> null
-        lastSent != null && isDeleted(lastSent.id) -> copy(lastSent = null)
-        else -> this
-    }
-
-    /** The conversation with a new message that is dated before [newest]; null if it changes nothing. */
-    fun withEarlier(payamak: Payamak): Conversation? {
-        val isLatestReceived = !payamak.isOutgoing && newest.isOutgoing &&
-            (message.isOutgoing || payamak.received > message.received)
-        return if (isLatestReceived) Conversation(payamak, lastSent = newest) else null
     }
 }
 

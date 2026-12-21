@@ -76,7 +76,7 @@ val appModule = module {
                             origin TEXT NOT NULL,
                             body TEXT NOT NULL,
                             received INTEGER NOT NULL,
-                            type INTEGER NOT NULL,
+                            type TEXT NOT NULL,
                             read INTEGER NOT NULL,
                             usability_class TEXT NOT NULL,
                             rate REAL NOT NULL,
@@ -87,6 +87,7 @@ val appModule = module {
                         """.trimIndent()
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS PayamakEntity_origin ON PayamakEntity(origin, type, received)")
                     // Same safety net for the SIM columns of migration 3.
                     val entityColumns = db.query("PRAGMA table_info(PayamakEntity)")
                     val existing = try {
@@ -97,6 +98,13 @@ val appModule = module {
                     for ((column, type) in listOf("sim_id" to "INTEGER", "sim_name" to "TEXT", "sim_number" to "TEXT")) {
                         if (column !in existing) db.execSQL("ALTER TABLE PayamakEntity ADD COLUMN $column $type")
                     }
+                    // And for the type names of migration 6: numbers left in the type column become names.
+                    db.execSQL(
+                        "UPDATE PayamakEntity SET type = CASE type " +
+                            "WHEN 1 THEN 'Inbox' WHEN 2 THEN 'Sent' WHEN 3 THEN 'Draft' " +
+                            "WHEN 4 THEN 'Outbox' WHEN 5 THEN 'Failed' WHEN 6 THEN 'Queued' ELSE 'Other' END " +
+                            "WHERE typeof(type) = 'integer'"
+                    )
                     // And for the searchable text of migration 4.
                     if ("queryable" !in existing) {
                         db.execSQL("ALTER TABLE PayamakEntity ADD COLUMN queryable TEXT NOT NULL DEFAULT ''")
@@ -112,7 +120,7 @@ val appModule = module {
     single {
         PayamaxDatabase(
             driver = get(),
-            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter(), EnumColumnAdapter()),
             RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
         )
     }

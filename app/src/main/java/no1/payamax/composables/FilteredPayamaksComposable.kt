@@ -60,7 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
-import no1.payamax.model.BodyMatcher
+import no1.payamax.model.PayamaksFilter
 import androidx.lifecycle.repeatOnLifecycle
 import no1.payamax.utils.smsChanges
 import androidx.compose.ui.Alignment
@@ -91,7 +91,7 @@ fun FilteredPayamaksComposable(
     reportController: ThreadReportController,
     contentResolver: ContentResolver,
     navController: NavHostController,
-    types: List<PayamakUsabilityClass>,
+    filter: PayamaksFilter,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
     onOpenRankedOrigins: () -> Unit = {},
@@ -99,9 +99,8 @@ fun FilteredPayamaksComposable(
     val context = LocalContext.current
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
 
-    // List state lives in a ViewModel so returning from a conversation keeps the loaded threads
+    // List state lives in a ViewModel so returning from a conversation keeps the conversations
     // and the scroll position instead of rebuilding the list from the top.
-    val threads = homeList.threads
 
     val userPreferences by inject<no1.payamax.utils.UserPreferences>(no1.payamax.utils.UserPreferences::class.java)
 
@@ -146,12 +145,12 @@ fun FilteredPayamaksComposable(
     }
     val storeState by payamakStore.syncState.collectAsState()
     LaunchedEffect(resumeCount) {
-        if (resumeCount > 1) homeList.onReturned(contentResolver)
+        if (resumeCount > 1) homeList.onReturned()
     }
     // Show messages that arrive, are sent or are deleted while the list is open.
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            contentResolver.smsChanges().collect { homeList.onMessagesChanged(contentResolver) }
+            contentResolver.smsChanges().collect { homeList.onMessagesChanged() }
         }
     }
 
@@ -163,7 +162,7 @@ fun FilteredPayamaksComposable(
 
     // The first page shows only important & usable messages; everything else (spam & unknown)
     // lives behind the "other messages" icon next to search.
-    var showOthers by rememberSaveable { mutableStateOf(types.contains(PayamakUsabilityClass.Spam)) }
+    var showOthers by rememberSaveable { mutableStateOf(filter.types.contains(PayamakUsabilityClass.Spam)) }
 
     BackHandler(enabled = showOthers && !reportController.isActive && !deleteController.isActive) {
         showOthers = false
@@ -175,29 +174,22 @@ fun FilteredPayamaksComposable(
         listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable)
     }
 
-    // Message bodies are searched in the stored, normalized queryable text; until that answer
-    // arrives for the current query, they are compared in memory the same way.
-    val verdictRevision by payamakStore.verdictRevision.collectAsState()
-    var storedSearch by remember { mutableStateOf<Pair<String, BodyMatcher>?>(null) }
-    LaunchedEffect(searchQuery, verdictRevision) {
-        storedSearch = if (searchQuery.isEmpty()) null else searchQuery to payamakStore.searchBodies(searchQuery)
-    }
-    val bodies = storedSearch?.takeIf { it.first == searchQuery }?.second ?: BodyMatcher.inMemory(searchQuery)
-
-    val filteredThreads by remember(threads.size, showOthers, searchQuery, bodies) {
-        derivedStateOf {
-            threads.filter { thread ->
-                activeTypes.contains(thread.latestMessage.pp.activeUsabilityClass) &&
-                        thread.matchesSearch(searchQuery, bodies)
-            }
-        }
-    }
+    // The conversations come from the stored messages, filtered there and kept up to date.
+    val shownFilter = filter.copy(types = activeTypes)
+    LaunchedEffect(shownFilter) { homeList.setFilter(shownFilter) }
+    LaunchedEffect(searchQuery) { homeList.setSearch(searchQuery) }
+    val loadedThreads by homeList.threads.collectAsState()
+    val filteredThreads = loadedThreads.orEmpty()
+    val threads = filteredThreads
 
     val spacing = MaterialTheme.spacing
 
-    // Fill the page: most loaded conversations may belong to the other category.
-    LaunchedEffect(showOthers, threads.size, homeList.cursorOffset, homeList.pendingCount, homeList.isLoadingMore) {
-        if (filteredThreads.size < 10) homeList.loadNextBatch(contentResolver, activeTypes)
+    // A conversation that becomes the newest is shown when the list was at its top. The list keeps
+    // its first visible row in place, so that row is now the second one.
+    val newestKey = filteredThreads.firstOrNull()?.key
+    LaunchedEffect(newestKey) {
+        val state = homeList.listState
+        if (state.firstVisibleItemIndex <= 1 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(0)
     }
 
     val reportMessageIds = threads.map { it.latestMessage.pp.id }
@@ -306,8 +298,7 @@ fun FilteredPayamaksComposable(
         controller = deleteController,
         threads = threads,
         searchQuery = searchQuery,
-        bodies = bodies,
-        onDeleted = { homeList.removeDeleted(it.deletedThreadKeys, it.deletedRawAddresses) }
+        onDeleted = { homeList.removeDeleted(it.deletedThreadKeys) }
     )
 
     PayamaxScaffold(
@@ -488,7 +479,7 @@ fun FilteredPayamaksComposable(
                                             },
                                             onClick = {
                                                 showSpamMenu = false
-                                                if (filteredThreads.isEmpty() && !homeList.hasMoreToLoad) {
+                                                if (filteredThreads.isEmpty()) {
                                                     Toast.makeText(context, emptyMessagesMessage, Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     deleteController.confirm(deleteAll = true)
@@ -533,8 +524,8 @@ fun FilteredPayamaksComposable(
                                 .fillMaxWidth()
                                 .padding(horizontal = spacing.medium)
                         )
-                        // Loaded conversations are waiting for this run to classify them.
-                        if (homeList.pendingCount > 0) {
+                        // Nothing to show yet: the messages are waiting for this run to classify them.
+                        if (filteredThreads.isEmpty()) {
                             Text(
                                 text = stringResource(
                                     R.string.processing_messages, running.processed, running.total
@@ -573,7 +564,7 @@ fun FilteredPayamaksComposable(
                     .padding(padding),
                 contentAlignment = Alignment.Center
             ) {
-                if (homeList.isLoadingMore || homeList.pendingCount > 0) {
+                if (loadedThreads == null || storeState is SyncState.Running) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(40.dp),
                         strokeWidth = 3.dp,
@@ -608,9 +599,10 @@ fun FilteredPayamaksComposable(
         } else {
             ThreadInfiniteList(
                 threads = filteredThreads,
-                onLoadMore = { homeList.loadNextBatch(contentResolver, activeTypes) },
+                // Every stored conversation is already in the list.
+                onLoadMore = {},
                 onThreadClicked = { thread ->
-                    homeList.markRead(thread.key)
+                    homeList.markRead(thread)
                     navController.navigate(
                         ThreadConversationRoute(
                             address = thread.address,
@@ -622,7 +614,7 @@ fun FilteredPayamaksComposable(
                 listState = homeList.listState,
                 // Leave room at the end so the compose button doesn't cover the last message.
                 bottomContentPadding = 88.dp,
-                isLoading = homeList.isLoadingMore || homeList.pendingCount > 0,
+                isLoading = false,
                 isReportMode = reportController.isActive,
                 isSelectionMode = deleteController.isActive,
                 selectedKeys = if (deleteController.isActive) {

@@ -1,0 +1,2 @@
+-- The home list reads each sender's newest messages.
+CREATE INDEX IF NOT EXISTS PayamakEntity_origin ON PayamakEntity(origin, type, received);

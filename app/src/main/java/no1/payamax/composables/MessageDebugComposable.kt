@@ -101,11 +101,11 @@ fun MessageDebugComposable(
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = msgValue.pp.payamak.origin.avatarInitial(),
-                                    style = MaterialTheme.typography.titleLarge,
+                                SenderAvatarContent(
+                                    origin = msgValue.pp.payamak.origin,
                                     color = strokeColor,
-                                    fontWeight = FontWeight.Bold
+                                    letterStyle = MaterialTheme.typography.titleLarge,
+                                    iconSize = 28.dp
                                 )
                             }
                         }

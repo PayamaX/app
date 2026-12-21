@@ -1,5 +1,10 @@
 package no1.payamax.composables
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Person
 import no1.payamax.utils.isolatedByFirstLetter
 import no1.payamax.modules.payamak.StoredSim
 import androidx.compose.runtime.collectAsState
@@ -217,16 +222,35 @@ fun OriginText(
 /** Marks everything about reporting messages to the server: an arrow pointing up to a line. */
 val ReportIcon = Icons.Outlined.Publish
 
-/** Shown in the avatar of senders that are only a number, as they have no name to take a letter from. */
-const val UNKNOWN_SENDER_INITIAL = "?"
-
-/** The letter for the avatar of a sender without a photo. */
-fun Origin.avatarInitial(): String {
-    val name = contact?.name ?: title
-    val initial = name?.trim()?.take(1).orEmpty()
+/**
+ * The letter for the avatar of a titled sender, such as "S" for Snapp; null for contacts and
+ * numbers, which get [DefaultAvatar] when they have no photo.
+ */
+fun Origin.avatarInitial(): String? {
+    if (contact != null) return null
+    val initial = title?.trim()?.take(1).orEmpty()
     // Titles of unknown senders can be numbers too, e.g. ones the number parser does not know.
-    val isNamed = initial.isNotEmpty() && (contact != null || initial[0].isLetter())
-    return if (isNamed) initial else UNKNOWN_SENDER_INITIAL
+    return initial.takeIf { it.isNotEmpty() && it[0].isLetter() }
+}
+
+/**
+ * The inside of a sender's round avatar when there is no photo: a titled sender's first letter, or
+ * the default person icon for contacts and numbers.
+ */
+@Composable
+fun SenderAvatarContent(origin: Origin, color: Color, letterStyle: TextStyle, iconSize: Dp) {
+    val initial = origin.avatarInitial()
+    if (initial == null) {
+        DefaultAvatar(color, iconSize)
+    } else {
+        Text(text = initial, style = letterStyle, color = color, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The person icon of contacts and numbers without a photo. */
+@Composable
+fun DefaultAvatar(color: Color, size: Dp) {
+    Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = color, modifier = Modifier.size(size))
 }
 
 /** Displayable phone number of [origin] if it differs from its displayable name. */

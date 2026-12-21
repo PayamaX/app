@@ -9,12 +9,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import no1.payamax.contracts.Contact
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
+import no1.payamax.contracts.PayamakType
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
@@ -22,6 +24,7 @@ import no1.payamax.contracts.UsabilityRate
 import no1.payamax.db.PayamakEntity
 import no1.payamax.db.PayamaxDatabase
 import no1.payamax.db.RankedOriginEntity
+import no1.payamax.model.PayamaksFilter
 import no1.payamax.model.ProcessResult
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -78,7 +81,7 @@ class PayamakStoreServiceTest {
         PayamaxDatabase.Schema.synchronous().create(driver)
         database = PayamaxDatabase(
             driver = driver,
-            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter(), EnumColumnAdapter()),
             RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
         )
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -134,13 +137,14 @@ class PayamakStoreServiceTest {
     }
 
     @Test
-    fun `messages stored without their SIM get it on the next sync`() = runBlocking {
+    fun `messages stored without their SIM get it on the next forced sync`() = runBlocking {
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
         val store = newStore()
         store.sync()
         inbox[0] = inbox[0].copy(subId = 2)
 
-        store.sync()
+        // The counts don't change, so only a forced sync (as after the phone permission) reads them.
+        store.sync(force = true)
 
         assertEquals(1, engine.calls)
         assertEquals(2L, rows(store).single().sim_id)
@@ -161,6 +165,11 @@ class PayamakStoreServiceTest {
         assertEquals("علی کریمی می خواهد", stored.queryable)
     }
 
+    private val usableFilter = PayamaksFilter(listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable))
+
+    private suspend fun PayamakStoreService.bodiesMatching(query: String): List<String> =
+        withTimeout(5_000) { conversations(usableFilter.copy(bodyQuery = query)).first() }.map { it.origin.displayable() }
+
     @Test
     fun `when searching stored messages, then Arabic or Persian letters and ZWNJ or space find the same message`() = runBlocking {
         // Arrange
@@ -169,20 +178,12 @@ class PayamakStoreServiceTest {
         val store = newStore()
         store.sync()
         rows(store)
-        val first = Payamak(1, 1000, Origin(null, "BANK", null), "علي كريمي می\u200Cخواهد")
-        val second = Payamak(2, 2000, Origin(null, "SHOP", null), "تخفیف ویژه")
 
         // Act
-        val byPersian = store.searchBodies("علی کریمی")
-        val byArabic = store.searchBodies("كريمي")
-        val bySpace = store.searchBodies("می خواهد")
-        val byZwnj = store.searchBodies("می\u200Cخواهد")
+        val found = listOf("علی کریمی", "كريمي", "می خواهد", "می\u200Cخواهد").map { store.bodiesMatching(it) }
 
         // Assert
-        for (bodies in listOf(byPersian, byArabic, bySpace, byZwnj)) {
-            assertTrue(bodies.matches(first))
-            assertFalse(bodies.matches(second))
-        }
+        found.forEach { assertEquals(listOf("BANK"), it) }
     }
 
     @Test
@@ -195,30 +196,14 @@ class PayamakStoreServiceTest {
         val store = newStore()
         store.sync()
         rows(store)
-        fun message(id: Long, body: String) = Payamak(id, id * 1000, Origin(null, "X", null), body)
 
         // Act
-        val percent = store.searchBodies("0%")
-        val underscore = store.searchBodies("a_b")
+        val percent = store.bodiesMatching("0%")
+        val underscore = store.bodiesMatching("a_b")
 
         // Assert
-        assertTrue(percent.matches(message(1, "50% off")))
-        assertFalse(percent.matches(message(2, "500 off")))
-        assertTrue(underscore.matches(message(3, "a_b")))
-        assertFalse(underscore.matches(message(4, "axb")))
-    }
-
-    @Test
-    fun `when a message is not stored yet, then its body is searched in memory the same way`() = runBlocking {
-        // Arrange
-        val store = newStore()
-        val unstored = Payamak(9, 9000, Origin(null, "NEW", null), "پيام جديد")
-
-        // Act
-        val bodies = store.searchBodies("پیام جدید")
-
-        // Assert
-        assertTrue(bodies.matches(unstored))
+        assertEquals(listOf("BANK"), percent)
+        assertEquals(listOf("SITE"), underscore)
     }
 
     @Test
@@ -324,6 +309,109 @@ class PayamakStoreServiceTest {
 
         // Assert
         assertTrue(states.any { it is SyncState.Running && it.total == 150 })
+    }
+
+    @Test
+    fun `when conversations are read with a filter, then only the stored ones of its types are listed`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        inbox += Row(2, 2000, "SPAM", "buy now", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+
+        // Act
+        val usable = withTimeout(5_000) { store.conversations(usableFilter).first() }
+        val spam = withTimeout(5_000) { store.conversations(PayamaksFilter(listOf(PayamakUsabilityClass.Spam))).first() }
+
+        // Assert
+        assertEquals(listOf("BANK"), usable.map { it.origin.displayable() })
+        assertEquals(listOf("SPAM"), spam.map { it.origin.displayable() })
+    }
+
+    @Test
+    fun `when a message is stored, then the conversations flow shows it without reading again`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        val flow = store.conversations(usableFilter)
+        assertEquals(1, withTimeout(5_000) { flow.first() }.size)
+
+        // Act
+        inbox += Row(2, 2000, "SHOP", "sale", read = true)
+        store.sync()
+        val updated = withTimeout(5_000) { flow.first { it.size == 2 } }
+
+        // Assert
+        assertEquals(listOf("SHOP", "BANK"), updated.map { it.origin.displayable() })
+    }
+
+    @Test
+    fun `when a message is marked read, then the conversations flow shows it read`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = false)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        val flow = store.conversations(usableFilter)
+        assertFalse(withTimeout(5_000) { flow.first() }.single().latestMessage.pp.payamak.read)
+
+        // Act
+        store.markRead(listOf(1L))
+        val updated = withTimeout(5_000) { flow.first { it.single().latestMessage.pp.payamak.read } }
+
+        // Assert
+        assertTrue(updated.single().latestMessage.pp.payamak.read)
+    }
+
+    @Test
+    fun `when the body query is set, then it is searched in the queryable text`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "علي می\u200Cخواهد", read = true)
+        inbox += Row(2, 2000, "SHOP", "تخفیف", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+
+        // Act
+        val found = withTimeout(5_000) { store.conversations(usableFilter.copy(bodyQuery = "علی می خواهد")).first() }
+
+        // Assert
+        assertEquals(listOf("BANK"), found.map { it.origin.displayable() })
+    }
+
+    @Test
+    fun `when searching, then a conversation matches by its sender or by its last messages`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        inbox += Row(2, 2000, "SHOP", "the bank is closed", read = true)
+        inbox += Row(3, 3000, "NEWS", "weather", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+
+        // Act
+        val found = withTimeout(5_000) { store.conversations(usableFilter, search = "bank").first() }
+
+        // Assert
+        assertEquals(listOf("SHOP", "BANK"), found.map { it.origin.displayable() })
+    }
+
+    @Test
+    fun `when messages are stored, then their type is stored by name`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        inbox += Row(2, 2000, "BANK", "thanks", read = true, type = Payamak.MESSAGE_TYPE_SENT)
+        val store = newStore()
+
+        // Act
+        store.sync()
+        val types = rows(store).sortedBy { it.payamak_id }.map { it.type }
+
+        // Assert
+        assertEquals(listOf(PayamakType.Inbox, PayamakType.Sent), types)
     }
 
     @Test

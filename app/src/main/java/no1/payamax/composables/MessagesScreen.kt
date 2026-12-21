@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
 import no1.payamax.contracts.PayamakUsabilityClass
+import no1.payamax.model.PayamaksFilter
 
 @Composable
 fun MessagesScreen(
@@ -34,10 +35,9 @@ fun MessagesScreen(
         LaunchedEffect(Unit) { payamakStore.startSync() }
         // With the permission, the messages' SIMs are looked up again, now with numbers.
         AskForSimNumbersOnce(onGranted = { payamakStore.refreshSims() })
-        // The cursor belongs to the home list's ViewModel, so it survives opening a message.
+        // The list belongs to its ViewModel, so it survives opening a message.
         val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }
-        val cursor = remember(homeList, contentResolver) { homeList.smsCursor(contentResolver) }
-        if (cursor != null) {
+        run {
             ExitOnDoubleBack()
             FilteredPayamaksComposable(
                 homeList = homeList,
@@ -46,7 +46,7 @@ fun MessagesScreen(
                 reportController = remember { KoinJavaComponent.get(ThreadReportController::class.java) },
                 contentResolver = contentResolver,
                 navController = navController,
-                types = types,
+                filter = PayamaksFilter(types = types),
                 onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
                 onOpenRankedOrigins = { navController.navigate(AppRoute.RankedOriginsRoute) },
             )

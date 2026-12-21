@@ -86,16 +86,6 @@ class PayamakThreadTest {
     }
 
     @Test
-    fun `deleting from a conversation`() {
-        val received = fromNumber("09123456789", "hi", id = 1)
-        val sent = fromNumber("09123456789", "yo", id = 2, type = Payamak.MESSAGE_TYPE_SENT)
-        val conversation = Conversation(received, sent)
-        assertNull(conversation.without { it == 1L })
-        assertEquals(Conversation(received, null), conversation.without { it == 2L })
-        assertEquals(conversation, conversation.without { false })
-    }
-
-    @Test
     fun `the category of a conversation follows its latest received message`() {
         val t = threadOf(reviewable(fromTitle("SHOP", "sale"), PayamakUsabilityClass.Spam))
         assertEquals(PayamakUsabilityClass.Spam, t.latestMessage.pp.activeUsabilityClass)

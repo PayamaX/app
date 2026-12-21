@@ -32,7 +32,7 @@ class RankedOriginServiceTest {
         PayamaxDatabase.Schema.synchronous().create(driver)
         database = PayamaxDatabase(
             driver = driver,
-            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter(), EnumColumnAdapter()),
             RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
         )
         service = RankedOriginService(database.rankedOriginQueries, preferences)

@@ -1,5 +1,6 @@
 package no1.payamax.vm
 
+import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.contracts.cellNumberOrNull
 import android.content.ContentResolver
 import android.content.Context
@@ -82,19 +83,25 @@ class ThreadConversationViewModel : ViewModel() {
         selection: String,
         selectionArgs: Array<String>
     ) {
+        val unreadSelection = "read = 0 AND type = ${Payamak.MESSAGE_TYPE_INBOX} AND ($selection)"
+        // The home list shows the stored copies, so they are marked read too.
+        val unread = try {
+            contentResolver.query(Uri.parse("content://sms"), arrayOf("_id"), unreadSelection, selectionArgs, null)
+                ?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
+        } catch (e: Exception) {
+            emptyList()
+        }
         try {
             val values = android.content.ContentValues().apply {
                 put(android.provider.Telephony.Sms.READ, 1)
                 put(android.provider.Telephony.Sms.SEEN, 1)
             }
-            contentResolver.update(
-                Uri.parse("content://sms"),
-                values,
-                "read = 0 AND type = ${Payamak.MESSAGE_TYPE_INBOX} AND ($selection)",
-                selectionArgs
-            )
+            contentResolver.update(Uri.parse("content://sms"), values, unreadSelection, selectionArgs)
         } catch (e: Exception) {
             Log.d("ThreadConv", "Could not mark thread as read: ${e.message}")
+        }
+        if (unread.isNotEmpty()) {
+            org.koin.java.KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).markRead(unread)
         }
     }
 

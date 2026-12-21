@@ -3,6 +3,21 @@ package no1.payamax.modules.payamak
 import android.util.Log
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.coroutines.asFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import no1.payamax.contracts.Origin
+import no1.payamax.contracts.PayamakType
+import no1.payamax.contracts.cellNumberOrNull
+import no1.payamax.model.PayamakThread
+import no1.payamax.model.PayamaksFilter
+import no1.payamax.model.ProcessedPayamakModel
+import no1.payamax.model.conversationsOf
+import no1.payamax.model.lastMessagesIn
+import no1.payamax.model.originatorMatches
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +40,6 @@ import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
 import no1.payamax.db.PayamakEntity
-import no1.payamax.model.BodyMatcher
 import no1.payamax.utils.toQueryable
 import no1.payamax.db.PayamakEntityQueries
 import no1.payamax.model.ProcessResult
@@ -280,20 +294,48 @@ class PayamakStoreService(
 	}
 
 	/**
-	 * Finds the messages whose body contains [query]. The query is normalized like the stored
-	 * `queryable` text and searched there; messages not stored yet are compared in memory.
+	 * The conversations passing [filter] and, when [search] is set, whose other party or last
+	 * messages contain it; newest first. Read from the table and read again whenever it changes.
 	 */
-	suspend fun searchBodies(query: String): BodyMatcher = withContext(Dispatchers.IO) {
-		val inMemory = BodyMatcher.inMemory(query)
-		val normalized = query.toQueryable()
-		if (normalized.isEmpty()) return@withContext inMemory
-		val found = try {
-			queries.searchQueryable(normalized.escapeLike()).awaitAsList().toHashSet()
-		} catch (e: Exception) {
-			Log.w(TAG, "Searching stored messages failed", e)
-			return@withContext inMemory
+	fun conversations(filter: PayamaksFilter, search: String = ""): Flow<List<PayamakThread>> {
+		val newest = queries.latestPerOrigin().asFlow().map { query ->
+			conversationsOf(query.awaitAsList().mapNotNull { it.toProcessed() })
 		}
-		BodyMatcher { it.id in found || (!cache.containsKey(it.id) && inMemory.matches(it)) }
+		return combine(newest, idsContaining(filter.bodyQuery), idsContaining(search)) { threads, bodyIds, searchIds ->
+			threads.filter { thread ->
+				filter.accepts(thread, bodyIds) &&
+					(search.isBlank() || thread.originatorMatches(search) || thread.lastMessagesIn(searchIds))
+			}
+		}.flowOn(Dispatchers.IO)
+	}
+
+	/** Ids of the messages whose queryable text contains [query]; empty when it is blank. */
+	private fun idsContaining(query: String): Flow<Set<Long>> {
+		val normalized = query.trim().toQueryable()
+		if (normalized.isEmpty()) return flowOf(emptySet())
+		return queries.searchQueryable(normalized.escapeLike()).asFlow().map { it.awaitAsList().toHashSet() }
+	}
+
+	/** The stored message with its verdict; null if the row can't be read. */
+	private fun PayamakEntity.toProcessed(): ProcessedPayamakModel? = try {
+		val number = origin.cellNumberOrNull()
+		val contact = if (number != null) smsSource.contactFor(origin) else null
+		val payamak = Payamak(
+			payamak_id, received, Origin(number, if (number == null) origin else null, contact), body,
+			type.code, read != 0L, sim_id?.toInt() ?: Payamak.NO_SIM,
+		)
+		ProcessedPayamakModel(payamak_id, payamak, toCachedVerdict().usability)
+	} catch (e: Exception) {
+		Log.w(TAG, "Skipping unreadable message $payamak_id", e)
+		null
+	}
+
+	/** Stores [ids] as read, as when their conversation was opened. */
+	fun markRead(ids: Collection<Long>) {
+		for (id in ids) {
+			cache.computeIfPresent(id) { _, cached -> cached.copy(read = true) }
+			enqueue(Write.UpdateRead(id, true))
+		}
 	}
 
 	/** The SIM [payamakId] went through, as stored; null if unknown. */
@@ -321,7 +363,7 @@ class PayamakStoreService(
 					origin = payamak.originKey(),
 					body = payamak.body,
 					received = payamak.received,
-					type = payamak.type.toLong(),
+					type = PayamakType.of(payamak.type),
 					read = if (payamak.read) 1L else 0L,
 					usability_class = usability.clazz,
 					rate = usability.rate.probability,
@@ -347,7 +389,7 @@ class PayamakStoreService(
 		return CachedVerdict(
 			originKey = origin,
 			received = received,
-			type = type.toInt(),
+			type = type.code,
 			bodyHash = body.hashCode(),
 			read = read != 0L,
 			usability = Usability(usability_class, UsabilityRate(rate.coerceIn(0.0, 1.0)), results),

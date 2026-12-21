@@ -49,7 +49,7 @@ class PayamakReportServiceTest {
         PayamaxDatabase.Schema.synchronous().create(driver)
         database = PayamaxDatabase(
             driver = driver,
-            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter()),
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter(), EnumColumnAdapter()),
             RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
         )
     }

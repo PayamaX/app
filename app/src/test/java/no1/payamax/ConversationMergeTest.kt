@@ -5,7 +5,6 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
-import no1.payamax.model.Conversation
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
@@ -70,13 +69,4 @@ class ConversationMergeTest {
         assertEquals(SmsSendStatus.SENDING, merged.single().sendStatus)
     }
 
-    @Test
-    fun `a received message dated before the last sent one becomes the latest received`() {
-        val known = Conversation(payamak(1, 100), lastSent = payamak(2, 300, sent))
-        val updated = known.withEarlier(payamak(3, 290))!!
-        assertEquals(3L, updated.message.id)
-        assertEquals(2L, updated.newest.id)
-        assertNull(known.withEarlier(payamak(4, 50)))
-        assertNull(known.withEarlier(payamak(5, 290, sent)))
-    }
 }
