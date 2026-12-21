@@ -6,6 +6,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import no1.payamax.utils.toEnglishDigits
+import no1.payamax.utils.toPersianLetters
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.ContactsContract
@@ -72,6 +73,14 @@ import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.Contact
 import no1.payamax.utils.ContactNameOrder
 import no1.payamax.utils.SmsAddressUtils
+
+/**
+ * Whether a contact matches the search. Names match whatever ي/ی and ك/ک each side was typed
+ * with; numbers are stored in English digits, whatever digits they were typed in.
+ */
+internal fun contactMatches(name: String, phoneNumber: String, query: String): Boolean =
+    name.toPersianLetters().contains(query.toPersianLetters(), ignoreCase = true) ||
+        phoneNumber.contains(query.toEnglishDigits())
 
 data class ContactEntry(
     val contact: Contact,
@@ -163,11 +172,8 @@ fun ComposeMessageScreen(
             contactsList
         } else {
             val q = searchQuery.trim()
-            // Numbers are stored in English digits, whatever digits they were typed in.
-            val number = q.toEnglishDigits()
             contactsList.filter { entry ->
-                entry.contact.name.contains(q, ignoreCase = true) ||
-                        entry.phoneNumber.contains(number)
+                contactMatches(entry.contact.name, entry.phoneNumber, q)
             }
         }
     }

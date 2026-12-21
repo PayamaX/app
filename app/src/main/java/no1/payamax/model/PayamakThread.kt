@@ -1,6 +1,7 @@
 package no1.payamax.model
 
 import no1.payamax.utils.toEnglishDigits
+import no1.payamax.utils.toPersianLetters
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 
@@ -26,11 +27,14 @@ data class PayamakThread(
         if (query.isEmpty()) return true
         // Numbers are stored in English digits, whatever digits they were typed in.
         val number = query.toEnglishDigits()
-        return origin.displayable().contains(query, ignoreCase = true) ||
+        // Text matches whatever ي/ی and ك/ک each side was typed with.
+        val text = query.toPersianLetters()
+        fun String.hasText() = toPersianLetters().contains(text, ignoreCase = true)
+        return origin.displayable().hasText() ||
             origin.displayable().contains(number, ignoreCase = true) ||
             address.contains(number, ignoreCase = true) ||
-            latestMessage.pp.payamak.body.contains(query, ignoreCase = true) ||
-            lastSent?.body?.contains(query, ignoreCase = true) == true
+            latestMessage.pp.payamak.body.hasText() ||
+            lastSent?.body?.hasText() == true
     }
 }
 

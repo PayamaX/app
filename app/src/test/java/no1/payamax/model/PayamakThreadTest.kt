@@ -55,6 +55,23 @@ class PayamakThreadTest {
     }
 
     @Test
+    fun `when names or messages use Arabic or Persian ی and ک, then either spelling finds them`() {
+        // Arrange
+        val arabicName = thread(fromContact("علي كريمي", "09123456789", "سلام"))
+        val persianText = thread(fromTitle("BANK", "کد یکبار مصرف"))
+
+        // Act
+        val nameByPersian = arabicName.matchesSearch("علی کریمی")
+        val nameByArabic = arabicName.matchesSearch("علي كريمي")
+        val textByArabic = persianText.matchesSearch("يكبار")
+
+        // Assert
+        assertTrue(nameByPersian)
+        assertTrue(nameByArabic)
+        assertTrue(textByArabic)
+    }
+
+    @Test
     fun `text in Persian digits is found as typed`() {
         val t = thread(fromTitle("BANK", "کد ۱۲۳۴"))
         assertTrue(t.matchesSearch("۱۲۳۴"))

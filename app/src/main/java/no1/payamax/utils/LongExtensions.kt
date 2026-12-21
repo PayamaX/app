@@ -101,6 +101,9 @@ fun String.toEnglishDigits(): String = buildString(length) {
     }
 }
 
+/** The Arabic ي and ك turned into the Persian ی and ک, so both spellings match in searches. */
+fun String.toPersianLetters(): String = replace('ي', 'ی').replace('ك', 'ک')
+
 fun String.toPersianDigits(): String {
     val englishDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
     val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
