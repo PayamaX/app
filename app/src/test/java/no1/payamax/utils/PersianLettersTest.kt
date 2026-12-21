@@ -28,4 +28,16 @@ class PersianLettersTest {
         // Assert
         assertEquals(text, result)
     }
+
+    @Test
+    fun `when text is made queryable, then ي and ك become Persian and ZWNJ becomes a space`() {
+        // Arrange
+        val text = "علي كريمي می\u200Cخواهد"
+
+        // Act
+        val result = text.toQueryable()
+
+        // Assert
+        assertEquals("علی کریمی می خواهد", result)
+    }
 }

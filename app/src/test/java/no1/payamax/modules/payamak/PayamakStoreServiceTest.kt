@@ -24,6 +24,7 @@ import no1.payamax.db.RankedOriginEntity
 import no1.payamax.model.ProcessResult
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -135,6 +136,81 @@ class PayamakStoreServiceTest {
 
         assertEquals(1, engine.calls)
         assertEquals(2L, rows(store).single().sim_id)
+    }
+
+    @Test
+    fun `when a message is stored, then its queryable text has Persian letters and spaces for ZWNJ`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "علي كريمي می\u200Cخواهد", read = true)
+        val store = newStore()
+
+        // Act
+        store.sync()
+        val stored = rows(store).single()
+
+        // Assert
+        assertEquals("علي كريمي می\u200Cخواهد", stored.body)
+        assertEquals("علی کریمی می خواهد", stored.queryable)
+    }
+
+    @Test
+    fun `when searching stored messages, then Arabic or Persian letters and ZWNJ or space find the same message`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "علي كريمي می\u200Cخواهد", read = true)
+        inbox += Row(2, 2000, "SHOP", "تخفیف ویژه", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        val first = Payamak(1, 1000, Origin(null, "BANK", null), "علي كريمي می\u200Cخواهد")
+        val second = Payamak(2, 2000, Origin(null, "SHOP", null), "تخفیف ویژه")
+
+        // Act
+        val byPersian = store.searchBodies("علی کریمی")
+        val byArabic = store.searchBodies("كريمي")
+        val bySpace = store.searchBodies("می خواهد")
+        val byZwnj = store.searchBodies("می\u200Cخواهد")
+
+        // Assert
+        for (bodies in listOf(byPersian, byArabic, bySpace, byZwnj)) {
+            assertTrue(bodies.matches(first))
+            assertFalse(bodies.matches(second))
+        }
+    }
+
+    @Test
+    fun `when the query has LIKE wildcards, then they are searched as plain text`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "50% off", read = true)
+        inbox += Row(2, 2000, "SHOP", "500 off", read = true)
+        inbox += Row(3, 3000, "SITE", "a_b", read = true)
+        inbox += Row(4, 4000, "MAIL", "axb", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        fun message(id: Long, body: String) = Payamak(id, id * 1000, Origin(null, "X", null), body)
+
+        // Act
+        val percent = store.searchBodies("0%")
+        val underscore = store.searchBodies("a_b")
+
+        // Assert
+        assertTrue(percent.matches(message(1, "50% off")))
+        assertFalse(percent.matches(message(2, "500 off")))
+        assertTrue(underscore.matches(message(3, "a_b")))
+        assertFalse(underscore.matches(message(4, "axb")))
+    }
+
+    @Test
+    fun `when a message is not stored yet, then its body is searched in memory the same way`() = runBlocking {
+        // Arrange
+        val store = newStore()
+        val unstored = Payamak(9, 9000, Origin(null, "NEW", null), "پيام جديد")
+
+        // Act
+        val bodies = store.searchBodies("پیام جدید")
+
+        // Assert
+        assertTrue(bodies.matches(unstored))
     }
 
     @Test

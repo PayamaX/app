@@ -1,7 +1,7 @@
 package no1.payamax.model
 
 import no1.payamax.utils.toEnglishDigits
-import no1.payamax.utils.toPersianLetters
+import no1.payamax.utils.toQueryable
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 
@@ -23,18 +23,18 @@ data class PayamakThread(
     val newest: Payamak
         get() = lastSent ?: latestMessage.pp.payamak
 
-    fun matchesSearch(query: String): Boolean {
+    /** Whether the sender, the number or one of the last messages contains [query]; [bodies] checks the messages. */
+    fun matchesSearch(query: String, bodies: BodyMatcher = BodyMatcher.inMemory(query)): Boolean {
         if (query.isEmpty()) return true
         // Numbers are stored in English digits, whatever digits they were typed in.
         val number = query.toEnglishDigits()
-        // Text matches whatever ي/ی and ك/ک each side was typed with.
-        val text = query.toPersianLetters()
-        fun String.hasText() = toPersianLetters().contains(text, ignoreCase = true)
-        return origin.displayable().hasText() ||
-            origin.displayable().contains(number, ignoreCase = true) ||
+        // Names match whatever ي/ی and ك/ک each side was typed with, and with ZWNJ or a space.
+        val name = origin.displayable()
+        return name.toQueryable().contains(query.toQueryable(), ignoreCase = true) ||
+            name.contains(number, ignoreCase = true) ||
             address.contains(number, ignoreCase = true) ||
-            latestMessage.pp.payamak.body.hasText() ||
-            lastSent?.body?.hasText() == true
+            bodies.matches(latestMessage.pp.payamak) ||
+            lastSent?.let { bodies.matches(it) } == true
     }
 }
 

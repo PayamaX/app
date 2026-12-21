@@ -104,6 +104,12 @@ fun String.toEnglishDigits(): String = buildString(length) {
 /** The Arabic ي and ك turned into the Persian ی and ک, so both spellings match in searches. */
 fun String.toPersianLetters(): String = replace('ي', 'ی').replace('ك', 'ک')
 
+/**
+ * Text as it is stored and searched in `PayamakEntity.queryable`: Persian letters for ي and ك,
+ * and spaces for zero-width non-joiners. Migration 4 does the same in SQL.
+ */
+fun String.toQueryable(): String = toPersianLetters().replace('\u200C', ' ')
+
 fun String.toPersianDigits(): String {
     val englishDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
     val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')

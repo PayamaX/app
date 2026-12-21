@@ -15,7 +15,9 @@ CREATE TABLE PayamakEntity(
     -- The SIM the message went through: subscription id, name and number; null if unknown.
     sim_id INTEGER,
     sim_name TEXT,
-    sim_number TEXT
+    sim_number TEXT,
+    -- The body as searched: Arabic ي/ك as Persian ی/ک and zero-width non-joiners as spaces.
+    queryable TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
@@ -27,7 +29,7 @@ listByIds:
 SELECT * FROM PayamakEntity WHERE payamak_id IN ?;
 
 upsert:
-INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number)
+INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number, queryable)
 VALUES ?;
 
 updateRead:
@@ -41,3 +43,7 @@ DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
 
 count:
 SELECT count(*) FROM PayamakEntity;
+
+-- Ids of the messages whose queryable text contains :query, already normalized and LIKE-escaped with \.
+searchQueryable:
+SELECT payamak_id FROM PayamakEntity WHERE queryable LIKE '%' || :query || '%' ESCAPE '\';

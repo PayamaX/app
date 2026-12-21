@@ -1,5 +1,6 @@
 package no1.payamax.utils
 
+import no1.payamax.model.BodyMatcher
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
@@ -157,6 +158,7 @@ object SmsDeleteHelper {
         loadedThreads: List<PayamakThread>,
         targetTypes: List<PayamakUsabilityClass>,
         searchQuery: String,
+        bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
         engine: PayamakUsabilityProcessorContract
     ): SmsDeleteResult = withContext(Dispatchers.IO) {
         val knownThreadKeys = HashSet<String>()
@@ -165,7 +167,7 @@ object SmsDeleteHelper {
 
         for (thread in loadedThreads) {
             knownThreadKeys.add(thread.key)
-            if (targetTypes.contains(thread.latestMessage.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery)) {
+            if (targetTypes.contains(thread.latestMessage.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery, bodies)) {
                 threadsToDelete.add(thread)
             }
         }
@@ -184,7 +186,7 @@ object SmsDeleteHelper {
                             val key = threadKeyOf(message.pp.payamak)
                             if (knownThreadKeys.add(key)) {
                                 val thread = threadOf(message, key)
-                                if (targetTypes.contains(message.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery)) {
+                                if (targetTypes.contains(message.pp.activeUsabilityClass) && thread.matchesSearch(searchQuery, bodies)) {
                                     threadsToDelete.add(thread)
                                 }
                             }

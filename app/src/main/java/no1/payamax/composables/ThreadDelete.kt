@@ -1,5 +1,6 @@
 package no1.payamax.composables
 
+import no1.payamax.model.BodyMatcher
 import android.content.ContentResolver
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -119,13 +120,18 @@ class ThreadDeleteController(
 ) : DeleteController<String>() {
 
     /** Deletes what was confirmed; the result has no messages if it failed. */
-    suspend fun delete(loadedThreads: List<PayamakThread>, searchQuery: String): SmsDeleteResult =
+    suspend fun delete(
+        loadedThreads: List<PayamakThread>,
+        searchQuery: String,
+        bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
+    ): SmsDeleteResult =
         if (deletesAll) {
             SmsDeleteHelper.deleteAllThreadsInCategory(
                 contentResolver = contentResolver,
                 loadedThreads = loadedThreads,
                 targetTypes = listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown),
                 searchQuery = searchQuery,
+                bodies = bodies,
                 engine = detector
             )
         } else {
@@ -204,10 +210,11 @@ fun ThreadDeleteDialog(
     controller: ThreadDeleteController,
     threads: List<PayamakThread>,
     searchQuery: String,
+    bodies: BodyMatcher = BodyMatcher.inMemory(searchQuery),
     onDeleted: (SmsDeleteResult) -> Unit,
 ) {
     DeleteDialog(controller) {
-        val result = controller.delete(threads.toList(), searchQuery)
+        val result = controller.delete(threads.toList(), searchQuery, bodies)
         val deleted = result.deletedSmsCount > 0
         if (deleted) onDeleted(result)
         deleted

@@ -24,6 +24,8 @@ import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
 import no1.payamax.db.PayamakEntity
+import no1.payamax.model.BodyMatcher
+import no1.payamax.utils.toQueryable
 import no1.payamax.db.PayamakEntityQueries
 import no1.payamax.model.ProcessResult
 import no1.payamax.services.PayamakColumns
@@ -258,6 +260,23 @@ class PayamakStoreService(
 		}
 	}
 
+	/**
+	 * Finds the messages whose body contains [query]. The query is normalized like the stored
+	 * `queryable` text and searched there; messages not stored yet are compared in memory.
+	 */
+	suspend fun searchBodies(query: String): BodyMatcher = withContext(Dispatchers.IO) {
+		val inMemory = BodyMatcher.inMemory(query)
+		val normalized = query.toQueryable()
+		if (normalized.isEmpty()) return@withContext inMemory
+		val found = try {
+			queries.searchQueryable(normalized.escapeLike()).awaitAsList().toHashSet()
+		} catch (e: Exception) {
+			Log.w(TAG, "Searching stored messages failed", e)
+			return@withContext inMemory
+		}
+		BodyMatcher { it.id in found || (!cache.containsKey(it.id) && inMemory.matches(it)) }
+	}
+
 	/** The SIM [payamakId] went through, as stored; null if unknown. */
 	fun simOf(payamakId: Long): StoredSim? = cache[payamakId]?.sim
 
@@ -293,6 +312,7 @@ class PayamakStoreService(
 					sim_id = sim?.id?.toLong(),
 					sim_name = sim?.name,
 					sim_number = sim?.number,
+					queryable = payamak.body.toQueryable(),
 				)
 			)
 		)
@@ -356,3 +376,6 @@ class PayamakStoreService(
 /** Sender key of the message: its title, or its normalized number. */
 fun Payamak.originKey(): String = origin.origin()
 
+/** [this] for a SQL LIKE pattern with `\` as the escape character. */
+internal fun String.escapeLike(): String =
+	replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

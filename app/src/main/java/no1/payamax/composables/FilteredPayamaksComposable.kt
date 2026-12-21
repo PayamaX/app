@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
+import no1.payamax.model.BodyMatcher
 import androidx.lifecycle.repeatOnLifecycle
 import no1.payamax.utils.smsChanges
 import androidx.compose.ui.Alignment
@@ -172,11 +173,20 @@ fun FilteredPayamaksComposable(
         listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable)
     }
 
-    val filteredThreads by remember(threads.size, showOthers, searchQuery) {
+    // Message bodies are searched in the stored, normalized queryable text; until that answer
+    // arrives for the current query, they are compared in memory the same way.
+    val verdictRevision by payamakStore.verdictRevision.collectAsState()
+    var storedSearch by remember { mutableStateOf<Pair<String, BodyMatcher>?>(null) }
+    LaunchedEffect(searchQuery, verdictRevision) {
+        storedSearch = if (searchQuery.isEmpty()) null else searchQuery to payamakStore.searchBodies(searchQuery)
+    }
+    val bodies = storedSearch?.takeIf { it.first == searchQuery }?.second ?: BodyMatcher.inMemory(searchQuery)
+
+    val filteredThreads by remember(threads.size, showOthers, searchQuery, bodies) {
         derivedStateOf {
             threads.filter { thread ->
                 activeTypes.contains(thread.latestMessage.pp.activeUsabilityClass) &&
-                        thread.matchesSearch(searchQuery)
+                        thread.matchesSearch(searchQuery, bodies)
             }
         }
     }
@@ -294,6 +304,7 @@ fun FilteredPayamaksComposable(
         controller = deleteController,
         threads = threads,
         searchQuery = searchQuery,
+        bodies = bodies,
         onDeleted = { homeList.removeDeleted(it.deletedThreadKeys, it.deletedRawAddresses) }
     )
 

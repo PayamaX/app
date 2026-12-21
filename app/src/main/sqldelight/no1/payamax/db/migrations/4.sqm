@@ -1,0 +1,3 @@
+-- The body as searched: Arabic ي/ك as Persian ی/ک and zero-width non-joiners (U+200C) as spaces.
+ALTER TABLE PayamakEntity ADD COLUMN queryable TEXT NOT NULL DEFAULT '';
+UPDATE PayamakEntity SET queryable = replace(replace(replace(body, 'ي', 'ی'), 'ك', 'ک'), char(8204), ' ');

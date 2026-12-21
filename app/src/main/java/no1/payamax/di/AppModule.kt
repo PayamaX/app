@@ -97,6 +97,14 @@ val appModule = module {
                     for ((column, type) in listOf("sim_id" to "INTEGER", "sim_name" to "TEXT", "sim_number" to "TEXT")) {
                         if (column !in existing) db.execSQL("ALTER TABLE PayamakEntity ADD COLUMN $column $type")
                     }
+                    // And for the searchable text of migration 4.
+                    if ("queryable" !in existing) {
+                        db.execSQL("ALTER TABLE PayamakEntity ADD COLUMN queryable TEXT NOT NULL DEFAULT ''")
+                        db.execSQL(
+                            "UPDATE PayamakEntity SET queryable = " +
+                                "replace(replace(replace(body, 'ي', 'ی'), 'ك', 'ک'), char(8204), ' ')"
+                        )
+                    }
                 }
             }
         )
