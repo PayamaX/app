@@ -110,6 +110,18 @@ fun String.toPersianLetters(): String = replace('ي', 'ی').replace('ك', 'ک')
  */
 fun String.toQueryable(): String = toPersianLetters().replace('\u200C', ' ')
 
+/**
+ * [this] wrapped in a Unicode isolate whose direction follows its first letter: right to left for
+ * Persian, Arabic or Hebrew, left to right otherwise. So "yeah!" stays "yeah!" in a Persian layout.
+ */
+fun String.isolatedByFirstLetter(): String {
+    val first = firstOrNull { it.isLetter() }
+    val rtl = first != null && Character.getDirectionality(first).let {
+        it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+    }
+    return (if (rtl) "\u2067" else "\u2066") + this + "\u2069"
+}
+
 fun String.toPersianDigits(): String {
     val englishDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
     val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')

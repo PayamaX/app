@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
@@ -93,6 +94,7 @@ fun FilteredPayamaksComposable(
     types: List<PayamakUsabilityClass>,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
+    onOpenRankedOrigins: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
@@ -387,6 +389,25 @@ fun FilteredPayamaksComposable(
                                             onClick = {
                                                 showHomeMenu = false
                                                 onOpenSettings()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = stringResource(R.string.ranked_origins_title),
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.ManageAccounts,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                showHomeMenu = false
+                                                onOpenRankedOrigins()
                                             }
                                         )
                                     }

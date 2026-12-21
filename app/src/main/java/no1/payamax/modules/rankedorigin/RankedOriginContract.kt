@@ -15,4 +15,10 @@ interface RankedOriginContract {
     suspend fun cachedEntries(): List<RankedOriginEntity>
     suspend fun sync()
     suspend fun upsert(origin: Origin, rank: Double, source: OriginRankSource)
+
+    /** The senders the user ranked themselves, newest first. */
+    fun userItemsFlow(): Flow<List<RankedOriginEntity>>
+
+    /** Removes the ranked sender with [id]. */
+    suspend fun remove(id: Long)
 }

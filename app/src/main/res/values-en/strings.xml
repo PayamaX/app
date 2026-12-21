@@ -276,4 +276,13 @@
     <string name="time_days_ago">%1$s days ago</string>
     <string name="detection_report_open">View detection report</string>
     <string name="unread_indicator">Unread</string>
+<string name="ranked_origins_title">My ranked senders</string>
+    <string name="ranked_origins_empty">You haven\'t ranked any sender yet. To rank one, choose its sender\'s category in a conversation.</string>
+    <string name="ranked_origins_remove">Remove ranking</string>
+    <string name="ranked_origins_remove_title">Remove this sender\'s ranking?</string>
+    <string name="ranked_origins_remove_text">Messages from %1$s will be classified automatically again.</string>
+    <string name="section_messages">Messages</string>
+    <string name="resync_messages_title">Resync messages</string>
+    <string name="resync_messages_started">Resyncing messages</string>
+    <string name="resync_messages_progress">%1$d of %2$d</string>
 </resources>

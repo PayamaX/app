@@ -29,6 +29,8 @@ class RankedOriginProcessorTest {
         override suspend fun cachedEntries() = entries
         override suspend fun sync() {}
         override suspend fun upsert(origin: Origin, rank: Double, source: OriginRankSource) {}
+        override fun userItemsFlow() = flow { emit(entries.filter { it.source == OriginRankSource.User }) }
+        override suspend fun remove(id: Long) {}
     }
 
     private fun entry(origin: String, rank: Double, source: OriginRankSource, synced: Long = 0) =

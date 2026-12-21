@@ -1,5 +1,6 @@
 package no1.payamax.composables
 
+import no1.payamax.utils.isolatedByFirstLetter
 import no1.payamax.modules.payamak.StoredSim
 import androidx.compose.runtime.collectAsState
 import no1.payamax.utils.PhoneDigits
@@ -344,17 +345,14 @@ fun rememberSimCards(): SimCards {
     return remember(context) { SimCards(context.applicationContext) }
 }
 
-/** "SIM 1 · Irancell": the slot, and the carrier if known. */
+/** "Irancell": the SIM's carrier, in the direction of its first letter; "SIM 1" only when the carrier isn't known. */
 @Composable
-fun simLabel(sim: SimCard): String {
-    val slot = stringResource(R.string.sim_label, sim.slotIndex + 1).localizedDigits(currentAppLanguage())
-    return listOfNotNull(slot, sim.carrier).joinToString(" · ")
-}
+fun simLabel(sim: SimCard): String =
+    sim.carrier?.takeIf { it.isNotBlank() }?.isolatedByFirstLetter()
+        ?: stringResource(R.string.sim_label, sim.slotIndex + 1).localizedDigits(currentAppLanguage())
 
-/** "SIM 2 · Telekom · +49 151…": the SIM's slot now, then its stored name and number, if known. */
+/** "Irancell": the SIM's stored name, in the direction of its first letter; its slot ("SIM 2") only when it has no name, else null. */
 @Composable
-fun storedSimLabel(sim: StoredSim, slot: SimCard?): String {
-    val slotText = slot?.let { stringResource(R.string.sim_label, it.slotIndex + 1).localizedDigits(currentAppLanguage()) }
-    val number = sim.number?.let { displayPhoneNumber(it) }
-    return listOfNotNull(slotText, sim.name, number).joinToString(" · ")
-}
+fun storedSimLabel(sim: StoredSim, slot: SimCard?): String? =
+    sim.name?.takeIf { it.isNotBlank() }?.isolatedByFirstLetter()
+        ?: slot?.let { stringResource(R.string.sim_label, it.slotIndex + 1).localizedDigits(currentAppLanguage()) }

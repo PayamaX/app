@@ -17,6 +17,9 @@ interface SmsSource {
     /** All messages, newest first, with at least _id, date, address, body, type and read. */
     fun queryAll(): Cursor?
 
+    /** How many messages [queryAll] would return; null if they can't be read. */
+    fun countAll(): Int? = queryAll()?.use { it.count }
+
     fun contactFor(address: String): Contact?
 
     /** The SIM with [subId] as it is now; null if [subId] is not a SIM. */
@@ -37,6 +40,10 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
         null,
         "date desc"
     )
+
+    override fun countAll(): Int? = context.contentResolver.query(
+        "content://sms".toUri(), arrayOf("_id"), null, null, null
+    )?.use { it.count }
 
     override fun contactFor(address: String): Contact? =
         if (address.isBlank()) null else ContactCache.getContact(address, context.contentResolver)

@@ -1,284 +1,293 @@
 <resources>
-    <string name="app_name">PayamaX</string>
-    <string name="app_title">پیامکص</string>
-    <string name="app_title_full">پیامکص</string>
-    <string name="app_subtitle">فیلتر و مدیریت هوشمند پیامک‌ها</string>
-    <string name="app_logo_desc">لوگوی پیامکص</string>
+	<string name="app_name">PayamaX</string>
+	<string name="app_title">پیامکص</string>
+	<string name="app_title_full">پیامکص</string>
+	<string name="app_subtitle">فیلتر و مدیریت هوشمند پیامک‌ها</string>
+	<string name="app_logo_desc">لوگوی پیامکص</string>
 
-    <!-- Navigation Strings -->
-    <string name="nav_back">بازگشت</string>
-    <string name="nav_search">جستجو</string>
-    <string name="nav_clear">پاک کردن</string>
-    <string name="press_back_again_to_exit">برای خروج یک بار دیگر بزنید</string>
-    <string name="message_count_format">%1$d پیام</string>
-    <string name="profile_settings_title">پروفایل و تنظیمات</string>
-    <string name="message_details_title">جزئیات پیامک</string>
+	<!-- Navigation Strings -->
+	<string name="nav_back">بازگشت</string>
+	<string name="nav_search">جستجو</string>
+	<string name="nav_clear">پاک کردن</string>
+	<string name="press_back_again_to_exit">برای خروج یک بار دیگر بزنید</string>
+	<string name="message_count_format">%1$d پیام</string>
+	<string name="profile_settings_title">پروفایل و تنظیمات</string>
+	<string name="message_details_title">جزئیات پیامک</string>
 
-    <!-- Permissions Strings -->
-    <string name="sms_permission_denied">مجوز دریافت پیامک‌ها لازم است</string>
-    <string name="sms_permission_comment">برای بررسی و تشخیص هرزپیامک‌ها، دسترسی به پیامک‌ها لازم است.</string>
-    <string name="sms_permission_command">درخواست مجوز دریافت پیامک‌ها</string>
-    <string name="contact_permission_denied">مجوز دسترسی به دفترتلفن لازم است</string>
-    <string name="contact_permission_comment">برای تشخیص هرز بودن یا نبودن پیامک‌ها، نیاز به دسترسی به دفترتلفن هست</string>
-    <string name="contact_permission_command">دسترسی به دفترتلفن</string>
-    <string name="spams">هرزپیامک‌ها</string>
+	<!-- Permissions Strings -->
+	<string name="sms_permission_denied">مجوز دریافت پیامک‌ها لازم است</string>
+	<string name="sms_permission_comment">برای بررسی و تشخیص هرزپیامک‌ها، دسترسی به پیامک‌ها لازم است.</string>
+	<string name="sms_permission_command">درخواست مجوز دریافت پیامک‌ها</string>
+	<string name="contact_permission_denied">مجوز دسترسی به دفترتلفن لازم است</string>
+	<string name="contact_permission_comment">برای تشخیص هرز بودن یا نبودن پیامک‌ها، نیاز به دسترسی به دفترتلفن هست</string>
+	<string name="contact_permission_command">دسترسی به دفترتلفن</string>
+	<string name="spams">هرزپیامک‌ها</string>
 
-    <!-- Profile & Settings Strings -->
-    <string name="section_personalization">شخصی‌سازی</string>
-    <string name="section_about">درباره برنامه</string>
-    <string name="user_profile_title">کاربر پیامکص</string>
-    <string name="user_profile_subtitle">تنظیمات پوسته، تقویم و مدیریت برنامه</string>
-    <string name="theme_settings_title">پوسته برنامه (تم شب و روز)</string>
-    <string name="theme_settings_subtitle">حالت نمایش رنگ‌های برنامه را انتخاب کنید</string>
-    <string name="theme_system">پیروی از سیستم 📱</string>
-    <string name="theme_light">حالت روشن ☀️</string>
-    <string name="theme_dark">حالت تاریک 🌙</string>
-    <string name="calendar_settings_title">نوع تقویم و نمایش تاریخ</string>
-    <string name="calendar_settings_subtitle">فرمت تاریخ نمایش داده شده در کارت‌های پیامک</string>
-    <string name="calendar_language_default">پیش‌فرض زبان 🌐</string>
-    <string name="calendar_persian">تقویم شمسی (خورشیدی) 📅</string>
-    <string name="phone_digits_settings_title">ارقام شماره تلفن</string>
-    <string name="phone_digits_language_default">پیش‌فرض زبان 🌐</string>
-    <string name="phone_digits_persian">فارسی (۰۹۱۲)</string>
-    <string name="phone_digits_english">انگلیسی (0912)</string>
-    <string name="calendar_gregorian">تقویم میلادی 📆</string>
-    <string name="language_settings_title">زبان برنامه</string>
-    <string name="language_settings_subtitle">زبان نمایش رابط کاربری را انتخاب کنید</string>
-    <string name="language_persian">فارسی 🇮🇷</string>
-    <string name="language_english">English 🇬🇧</string>
-    <string name="about_app_title">درباره پیامکص | PayamaX</string>
-    <string name="about_app_description">پیامکص یک دستیار هوشمند برای فیلتر و گروه‌بندی پیامک‌های ورودی است. با استفاده از موتور پردازش محلی، پیامک‌های کاربردی و مهم را جدا کرده و پیامک‌های اسپم را دسته‌بندی می‌کند.</string>
-    <string name="about_feature_1">• فیلتر هوشمند پیامک‌های تبلیغاتی و اسپم</string>
-    <string name="about_feature_2">• نمایش تاریخ شمسی و میلادی با قابلیت تنظیم</string>
-    <string name="about_feature_3">• پشتیبانی کامل از حالت‌های مختلف تم و پوسته</string>
-    <string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
+	<!-- Profile & Settings Strings -->
+	<string name="section_personalization">شخصی‌سازی</string>
+	<string name="section_about">درباره برنامه</string>
+	<string name="user_profile_title">کاربر پیامکص</string>
+	<string name="user_profile_subtitle">تنظیمات پوسته، تقویم و مدیریت برنامه</string>
+	<string name="theme_settings_title">پوسته برنامه (تم شب و روز)</string>
+	<string name="theme_settings_subtitle">حالت نمایش رنگ‌های برنامه را انتخاب کنید</string>
+	<string name="theme_system">پیروی از سیستم 📱</string>
+	<string name="theme_light">حالت روشن ☀️</string>
+	<string name="theme_dark">حالت تاریک 🌙</string>
+	<string name="calendar_settings_title">نوع تقویم و نمایش تاریخ</string>
+	<string name="calendar_settings_subtitle">فرمت تاریخ نمایش داده شده در کارت‌های پیامک</string>
+	<string name="calendar_language_default">پیش‌فرض زبان 🌐</string>
+	<string name="calendar_persian">تقویم شمسی (خورشیدی) 📅</string>
+	<string name="phone_digits_settings_title">ارقام شماره تلفن</string>
+	<string name="phone_digits_language_default">پیش‌فرض زبان 🌐</string>
+	<string name="phone_digits_persian">فارسی (۰۹۱۲)</string>
+	<string name="phone_digits_english">انگلیسی (0912)</string>
+	<string name="calendar_gregorian">تقویم میلادی 📆</string>
+	<string name="language_settings_title">زبان برنامه</string>
+	<string name="language_settings_subtitle">زبان نمایش رابط کاربری را انتخاب کنید</string>
+	<string name="language_persian">فارسی 🇮🇷</string>
+	<string name="language_english">English 🇬🇧</string>
+	<string name="about_app_title">درباره پیامکص | PayamaX</string>
+	<string name="about_app_description">پیامکص یک دستیار هوشمند برای فیلتر و گروه‌بندی پیامک‌های ورودی است. با استفاده از موتور پردازش محلی، پیامک‌های کاربردی و مهم را جدا کرده و پیامک‌های اسپم را دسته‌بندی می‌کند.</string>
+	<string name="about_feature_1">• فیلتر هوشمند پیامک‌های تبلیغاتی و اسپم</string>
+	<string name="about_feature_2">• نمایش تاریخ شمسی و میلادی با قابلیت تنظیم</string>
+	<string name="about_feature_3">• پشتیبانی کامل از حالت‌های مختلف تم و پوسته</string>
+	<string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
 
-    <!-- Category Filters & Messages -->
-    <string name="search_placeholder">جستجو در فرستنده یا متن پیامک…</string>
-    <string name="empty_messages">پیامکی در این دسته‌بندی یافت نشد</string>
-    <string name="processing_messages">در حال پردازش پیامک‌ها: %1$d از %2$d</string>
+	<!-- Category Filters & Messages -->
+	<string name="search_placeholder">جستجو در فرستنده یا متن پیامک…</string>
+	<string name="empty_messages">پیامکی در این دسته‌بندی یافت نشد</string>
+	<string name="processing_messages">در حال پردازش پیامک‌ها: %1$d از %2$d</string>
 
-    <!-- Usability Titles -->
-    <string name="usability_important">مهم</string>
-    <string name="usability_usable">کاربردی</string>
-    <string name="usability_spam">اسپم</string>
-    <string name="usability_unknown">نامشخص</string>
+	<!-- Usability Titles -->
+	<string name="usability_important">مهم</string>
+	<string name="usability_usable">کاربردی</string>
+	<string name="usability_spam">اسپم</string>
+	<string name="usability_unknown">نامشخص</string>
 
-    <!-- Message Details & Debug Strings -->
-    <string name="unknown_number">شماره نامشخص</string>
-    <string name="contact_label">مخاطب: %1$s</string>
-    <string name="sms_body_title">متن پیامک</string>
-    <string name="copy_text">کپی متن</string>
-    <string name="text_copied_toast">متن پیام کپی شد</string>
-    <string name="share_text">اشتراک‌گذاری</string>
-    <string name="share_dialog_title">اشتراک‌گذاری اطلاعات پیامک</string>
-    <string name="reclassify_title">تغییر دسته‌بندی پیامک</string>
-    <string name="processing_details_title">جزئیات قوانین پردازش (نرخ: %1$s)</string>
-    <string name="no_rate">بدون نرخ</string>
+	<!-- Message Details & Debug Strings -->
+	<string name="unknown_number">شماره نامشخص</string>
+	<string name="contact_label">مخاطب: %1$s</string>
+	<string name="sms_body_title">متن پیامک</string>
+	<string name="copy_text">کپی متن</string>
+	<string name="text_copied_toast">متن پیام کپی شد</string>
+	<string name="share_text">اشتراک‌گذاری</string>
+	<string name="share_dialog_title">اشتراک‌گذاری اطلاعات پیامک</string>
+	<string name="reclassify_title">تغییر دسته‌بندی پیامک</string>
+	<string name="processing_details_title">جزئیات قوانین پردازش (نرخ: %1$s)</string>
+	<string name="no_rate">بدون نرخ</string>
 
-    <!-- Gregorian Month Names -->
-    <string name="month_january">ژانویه</string>
-    <string name="month_february">فوریه</string>
-    <string name="month_march">مارس</string>
-    <string name="month_april">آوریل</string>
-    <string name="month_may">می</string>
-    <string name="month_june">ژوئن</string>
-    <string name="month_july">ژوئیه</string>
-    <string name="month_august">اوت</string>
-    <string name="month_september">سپتامبر</string>
-    <string name="month_october">اکتبر</string>
-    <string name="month_november">نوامبر</string>
-    <string name="month_december">دسامبر</string>
+	<!-- Gregorian Month Names -->
+	<string name="month_january">ژانویه</string>
+	<string name="month_february">فوریه</string>
+	<string name="month_march">مارس</string>
+	<string name="month_april">آوریل</string>
+	<string name="month_may">می</string>
+	<string name="month_june">ژوئن</string>
+	<string name="month_july">ژوئیه</string>
+	<string name="month_august">اوت</string>
+	<string name="month_september">سپتامبر</string>
+	<string name="month_october">اکتبر</string>
+	<string name="month_november">نوامبر</string>
+	<string name="month_december">دسامبر</string>
 
-    <!-- Export Strings -->
-    <string name="export_excel">اکسپورت اکسل</string>
-    <string name="export_permission_dialog_title">دسترسی به حافظه</string>
-    <string name="export_permission_dialog_desc">برای ذخیره‌سازی فایل اکسل در پوشه دانلودها، دسترسی به حافظه دستگاه لازم است.</string>
-    <string name="export_permission_grant">اعطای دسترسی</string>
-    <string name="export_cancel">انصراف</string>
-    <string name="export_success">فایل اکسل با موفقیت در پوشه Downloads ذخیره شد</string>
-    <string name="export_failed">خطا در ذخیره‌سازی فایل اکسل</string>
-    <string name="export_empty">هیچ سرشماره‌ای برای خروجی یافت نشد</string>
+	<!-- Export Strings -->
+	<string name="export_excel">اکسپورت اکسل</string>
+	<string name="export_permission_dialog_title">دسترسی به حافظه</string>
+	<string name="export_permission_dialog_desc">برای ذخیره‌سازی فایل اکسل در پوشه دانلودها، دسترسی به حافظه دستگاه لازم است.</string>
+	<string name="export_permission_grant">اعطای دسترسی</string>
+	<string name="export_cancel">انصراف</string>
+	<string name="export_success">فایل اکسل با موفقیت در پوشه Downloads ذخیره شد</string>
+	<string name="export_failed">خطا در ذخیره‌سازی فایل اکسل</string>
+	<string name="export_empty">هیچ سرشماره‌ای برای خروجی یافت نشد</string>
 
-    <!-- Processor Rule Names -->
-    <string name="cancelable">لغوشدنی</string>
-    <string name="code">کد تایید</string>
-    <string name="emoji">شکلک‌دار</string>
-    <string name="landline">تلفن ثابت</string>
-    <string name="broadcast">یادم رفته!</string>
-    <string name="mobile">شماره‌ی موبایل</string>
-    <string name="phonebook">دفترتلفن</string>
-    <string name="rankedorigin">ازپیش‌تعریف‌شده</string>
-    <string name="advertisement">سرشماره‌ی هزارگان</string>
-    <string name="titled">عنوان‌دار</string>
-    <string name="conversional">گفتگودار</string>
+	<!-- Processor Rule Names -->
+	<string name="cancelable">لغوشدنی</string>
+	<string name="code">کد تایید</string>
+	<string name="emoji">شکلک‌دار</string>
+	<string name="landline">تلفن ثابت</string>
+	<string name="broadcast">یادم رفته!</string>
+	<string name="mobile">شماره‌ی موبایل</string>
+	<string name="phonebook">دفترتلفن</string>
+	<string name="rankedorigin">ازپیش‌تعریف‌شده</string>
+	<string name="advertisement">سرشماره‌ی هزارگان</string>
+	<string name="titled">عنوان‌دار</string>
+	<string name="conversional">گفتگودار</string>
 
-    <!-- Debug / Developer Strings -->
-    <string name="section_developer">توسعه‌دهنده / دیباگ</string>
+	<!-- Debug / Developer Strings -->
+	<string name="section_developer">توسعه‌دهنده / دیباگ</string>
 
-    <!-- Batch Report Strings -->
-    <string name="report_mode_title">گزارش دسته‌ای</string>
-    <string name="report_mode_selected_count">%1$d پیامک انتخاب شد</string>
-    <string name="report_mode_select_all">انتخاب همه</string>
-    <string name="report_mode_deselect_all">لغو انتخاب همه</string>
-    <string name="report_mode_submit">ثبت گزارش</string>
-    <string name="report_mode_cancel">خروج از حالت گزارش</string>
-    <string name="report_system_detection">تشخیص سیستم:</string>
-    <string name="report_user_opinion">نظر شما:</string>
-    <string name="report_comment_label">نظر شما</string>
-    <string name="report_comment_placeholder">نظر یا توضیحات خود را درباره این پیامک بنویسید…</string>
-    <string name="report_dialog_title">تأیید ارسال گزارش پیامک‌ها</string>
-    <string name="report_dialog_desc">آیا از ارسال گزارش %1$d پیامک انتخابی به سرور پیامکص اطمینان دارید؟ لطفاً دسترسی‌های حریم خصوصی را مشخص کنید:</string>
-    <string name="report_dialog_spam_consent">من اجازه می‌دهم تمامی اطلاعات پیام‌های اسپم با پیامکص به اشتراک گذاشته شود</string>
-    <string name="report_dialog_spam_consent_desc">شامل متن کامل و فرستنده پیامک برای ارتقای تشخیص هرزنامه‌ها</string>
-    <string name="report_dialog_usable_consent">من اجازه می‌دهم اطلاعات جزئی/کامل پیام‌های مفید با پیامکص به اشتراک گذاشته شود</string>
-    <string name="report_dialog_usable_partial">جزئی (فقط هش متن - حفظ حریم خصوصی)</string>
-    <string name="report_dialog_usable_full">کامل (شامل متن پیامک)</string>
-    <string name="report_dialog_confirm">ارسال گزارش</string>
-    <string name="report_dialog_submitting">در حال ذخیره‌سازی و ارسال به سرور…</string>
-    <string name="report_success_toast">گزارش پیامک‌ها با موفقیت ذخیره و ارسال شد</string>
-    <string name="report_saved_offline_toast">گزارش در پایگاه داده محلی ذخیره شد، اما ارسال به سرور با خطا مواجه شد</string>
-    <string name="report_no_selection_toast">لطفاً حداقل یک پیامک را برای گزارش انتخاب کنید</string>
-    <string name="report_already_reported">گزارش شده</string>
+	<!-- Batch Report Strings -->
+	<string name="report_mode_title">گزارش دسته‌ای</string>
+	<string name="report_mode_selected_count">%1$d پیامک انتخاب شد</string>
+	<string name="report_mode_select_all">انتخاب همه</string>
+	<string name="report_mode_deselect_all">لغو انتخاب همه</string>
+	<string name="report_mode_submit">ثبت گزارش</string>
+	<string name="report_mode_cancel">خروج از حالت گزارش</string>
+	<string name="report_system_detection">تشخیص سیستم:</string>
+	<string name="report_user_opinion">نظر شما:</string>
+	<string name="report_comment_label">نظر شما</string>
+	<string name="report_comment_placeholder">نظر یا توضیحات خود را درباره این پیامک بنویسید…</string>
+	<string name="report_dialog_title">تأیید ارسال گزارش پیامک‌ها</string>
+	<string name="report_dialog_desc">آیا از ارسال گزارش %1$d پیامک انتخابی به سرور پیامکص اطمینان دارید؟ لطفاً دسترسی‌های حریم خصوصی را مشخص کنید:</string>
+	<string name="report_dialog_spam_consent">من اجازه می‌دهم تمامی اطلاعات پیام‌های اسپم با پیامکص به اشتراک گذاشته شود</string>
+	<string name="report_dialog_spam_consent_desc">شامل متن کامل و فرستنده پیامک برای ارتقای تشخیص هرزنامه‌ها</string>
+	<string name="report_dialog_usable_consent">من اجازه می‌دهم اطلاعات جزئی/کامل پیام‌های مفید با پیامکص به اشتراک گذاشته شود</string>
+	<string name="report_dialog_usable_partial">جزئی (فقط هش متن - حفظ حریم خصوصی)</string>
+	<string name="report_dialog_usable_full">کامل (شامل متن پیامک)</string>
+	<string name="report_dialog_confirm">ارسال گزارش</string>
+	<string name="report_dialog_submitting">در حال ذخیره‌سازی و ارسال به سرور…</string>
+	<string name="report_success_toast">گزارش پیامک‌ها با موفقیت ذخیره و ارسال شد</string>
+	<string name="report_saved_offline_toast">گزارش در پایگاه داده محلی ذخیره شد، اما ارسال به سرور با خطا مواجه شد</string>
+	<string name="report_no_selection_toast">لطفاً حداقل یک پیامک را برای گزارش انتخاب کنید</string>
+	<string name="report_already_reported">گزارش شده</string>
 
-    <!-- Interactive Feedback Banner & Sheet Strings -->
-    <string name="banner_is_spam_question">آیا پیام‌های این فرستنده اسپم هستند؟</string>
-    <string name="banner_action_spam">اسپم است</string>
-    <string name="banner_action_useful">مفید است</string>
-    <string name="banner_dismiss">بستن</string>
-    <string name="report_sender_title">گزارش فرستنده: %1$s</string>
-    <string name="report_sender_action">گزارش و ثبت بازخورد این فرستنده</string>
-    <string name="report_sheet_desc">نظر شما به ارتقای دقت هوش مصنوعی پیامکص کمک می‌کند.</string>
-    <string name="report_target_mode_single">فقط پیامک انتخابی</string>
-    <string name="report_target_mode_all">تمام پیامک‌های این گفتگو (%1$d پیام)</string>
-    <string name="report_message_indicator">پیامک %1$d از %2$d</string>
-    <string name="report_prev_message">پیامک قبلی</string>
-    <string name="report_next_message">پیامک بعدی</string>
+	<!-- Interactive Feedback Banner & Sheet Strings -->
+	<string name="banner_is_spam_question">آیا پیام‌های این فرستنده اسپم هستند؟</string>
+	<string name="banner_action_spam">اسپم است</string>
+	<string name="banner_action_useful">مفید است</string>
+	<string name="banner_dismiss">بستن</string>
+	<string name="report_sender_title">گزارش فرستنده: %1$s</string>
+	<string name="report_sender_action">گزارش و ثبت بازخورد این فرستنده</string>
+	<string name="report_sheet_desc">نظر شما به ارتقای دقت هوش مصنوعی پیامکص کمک می‌کند.</string>
+	<string name="report_target_mode_single">فقط پیامک انتخابی</string>
+	<string name="report_target_mode_all">تمام پیامک‌های این گفتگو (%1$d پیام)</string>
+	<string name="report_message_indicator">پیامک %1$d از %2$d</string>
+	<string name="report_prev_message">پیامک قبلی</string>
+	<string name="report_next_message">پیامک بعدی</string>
 
-    <!-- Conversation & Compose Strings -->
-    <string name="compose_new_message">پیام جدید</string>
-    <string name="compose_message_placeholder">پیامک بنویسید…</string>
-    <string name="compose_send">ارسال</string>
-    <string name="compose_to_label">گیرنده</string>
-    <string name="compose_to_placeholder">نام مخاطب یا شماره تلفن را وارد کنید…</string>
-    <string name="compose_start_chat_with">ارسال پیام به %1$s</string>
-    <string name="compose_contacts_header">مخاطبین</string>
-    <string name="compose_no_contacts">مخاطبی یافت نشد</string>
-    <string name="compose_invalid_number">شماره تلفن معتبر وارد کنید</string>
-    <string name="compose_empty_conversation">هنوز پیامی در این گفتگو وجود ندارد. اولین پیام خود را بنویسید!</string>
-    <string name="sms_sending">در حال ارسال…</string>
-    <string name="thread_sent_by_you">شما:</string>
-    <string name="sms_sent">ارسال شد</string>
-    <string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
-    <string name="sms_send_permission_required">برای ارسال پیامک، مجوز ارسال SMS لازم است</string>
-    <string name="sms_send_failed_toast">خطا در ارسال پیامک</string>
+	<!-- Conversation & Compose Strings -->
+	<string name="compose_new_message">پیام جدید</string>
+	<string name="compose_message_placeholder">پیامک بنویسید…</string>
+	<string name="compose_send">ارسال</string>
+	<string name="compose_to_label">گیرنده</string>
+	<string name="compose_to_placeholder">نام مخاطب یا شماره تلفن را وارد کنید…</string>
+	<string name="compose_start_chat_with">ارسال پیام به %1$s</string>
+	<string name="compose_contacts_header">مخاطبین</string>
+	<string name="compose_no_contacts">مخاطبی یافت نشد</string>
+	<string name="compose_invalid_number">شماره تلفن معتبر وارد کنید</string>
+	<string name="compose_empty_conversation">هنوز پیامی در این گفتگو وجود ندارد. اولین پیام خود را بنویسید!</string>
+	<string name="sms_sending">در حال ارسال…</string>
+	<string name="thread_sent_by_you">شما:</string>
+	<string name="sms_sent">ارسال شد</string>
+	<string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
+	<string name="sms_send_permission_required">برای ارسال پیامک، مجوز ارسال SMS لازم است</string>
+	<string name="sms_send_failed_toast">خطا در ارسال پیامک</string>
 
-    <!-- Default SMS App Suggestion Strings -->
-    <string name="default_sms_dialog_title">انتخاب پیامکص به عنوان برنامه پیامک اصلی</string>
-    <string name="default_sms_dialog_desc">برای تجربه بهتر، ارسال و دریافت روان پیام‌ها و جلوگیری از ارسال اعلان‌های تکراری، پیامکص را به عنوان برنامه پیش‌فرض پیامک دستگاه انتخاب کنید.</string>
-    <string name="default_sms_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
-    <string name="default_sms_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
-    <string name="default_sms_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
-    <string name="default_sms_action_set">تنظیم به عنوان پیش‌فرض</string>
-    <string name="default_sms_action_later">بعداً</string>
-    <string name="default_sms_action_never">دیگر نشان نده</string>
+	<!-- Default SMS App Suggestion Strings -->
+	<string name="default_sms_dialog_title">انتخاب پیامکص به عنوان برنامه پیامک اصلی</string>
+	<string name="default_sms_dialog_desc">برای تجربه بهتر، ارسال و دریافت روان پیام‌ها و جلوگیری از ارسال اعلان‌های تکراری، پیامکص را به عنوان برنامه پیش‌فرض پیامک دستگاه انتخاب کنید.</string>
+	<string name="default_sms_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
+	<string name="default_sms_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
+	<string name="default_sms_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
+	<string name="default_sms_action_set">تنظیم به عنوان پیش‌فرض</string>
+	<string name="default_sms_action_later">بعداً</string>
+	<string name="default_sms_action_never">دیگر نشان نده</string>
 
-    <!-- Notification Strings -->
-    <string name="notification_channel_sms_name">پیامک‌های ورودی</string>
-    <string name="notification_channel_sms_desc">اعلان پیامک‌های مهم، کاربردی و نامشخص (پیامک‌های اسپم بدون اعلان هستند)</string>
-    <string name="notification_new_message_hidden">پیامک جدید</string>
-    <string name="notification_permission_denied">مجوز نمایش اعلان‌ها غیرفعال است. برای دریافت اعلان پیامک‌های جدید آن را فعال کنید.</string>
-    <string name="notification_permission_comment">برای نمایش اعلان پیامک‌های مهم و کاربردی به محض دریافت، مجوز ارسال اعلان (نوتیفیکیشن) لازم است.</string>
-    <string name="notification_permission_command">فعال‌سازی اعلان‌ها</string>
-    <string name="notification_permission_open_settings">باز کردن تنظیمات اعلان</string>
-    <string name="notification_permission_later">فعلاً نه</string>
+	<!-- Notification Strings -->
+	<string name="notification_channel_sms_name">پیامک‌های ورودی</string>
+	<string name="notification_channel_sms_desc">اعلان پیامک‌های مهم، کاربردی و نامشخص (پیامک‌های اسپم بدون اعلان هستند)</string>
+	<string name="notification_new_message_hidden">پیامک جدید</string>
+	<string name="notification_permission_denied">مجوز نمایش اعلان‌ها غیرفعال است. برای دریافت اعلان پیامک‌های جدید آن را فعال کنید.</string>
+	<string name="notification_permission_comment">برای نمایش اعلان پیامک‌های مهم و کاربردی به محض دریافت، مجوز ارسال اعلان (نوتیفیکیشن) لازم است.</string>
+	<string name="notification_permission_command">فعال‌سازی اعلان‌ها</string>
+	<string name="notification_permission_open_settings">باز کردن تنظیمات اعلان</string>
+	<string name="notification_permission_later">فعلاً نه</string>
 
-    <!-- Conversation Overflow Menu Strings -->
-    <string name="conversation_menu_more">گزینه‌های بیشتر</string>
-    <string name="conversation_change_category_title">تغییر دسته‌بندی فرستنده</string>
-    <string name="conversation_category_updated_toast">دسته‌بندی فرستنده به «%1$s» تغییر یافت</string>
+	<!-- Conversation Overflow Menu Strings -->
+	<string name="conversation_menu_more">گزینه‌های بیشتر</string>
+	<string name="conversation_change_category_title">تغییر دسته‌بندی فرستنده</string>
+	<string name="conversation_category_updated_toast">دسته‌بندی فرستنده به «%1$s» تغییر یافت</string>
 
-    <!-- Spam Category Delete Menu & Dialog Strings -->
-    <string name="spam_menu_select_messages">انتخاب پیامک‌ها</string>
-    <string name="spam_menu_report_to_server">گزارش اسپم‌ها به سرور</string>
-    <string name="spam_menu_delete_all">حذف همه</string>
-    <string name="delete_mode_title">حذف پیامک‌ها</string>
-    <string name="delete_mode_selected_count">%1$d مورد انتخاب شد</string>
-    <string name="delete_mode_action">حذف</string>
-    <string name="delete_no_selection_toast">لطفاً حداقل یک مورد را برای حذف انتخاب کنید</string>
-    <string name="delete_confirm_dialog_title">تأیید حذف پیامک‌ها</string>
-    <string name="delete_selected_confirm_desc">آیا از حذف %1$d مورد انتخاب‌شده مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
-    <string name="delete_all_confirm_desc">آیا از حذف تمام پیامک‌های اسپم مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
-    <string name="action_yes">بله</string>
-    <string name="action_no">خیر</string>
-    <string name="delete_success_toast">پیامک‌ها با موفقیت حذف شدند</string>
-    <string name="delete_failed_toast">خطا در حذف پیامک‌ها</string>
-    <string name="delete_requires_default_sms_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
+	<!-- Spam Category Delete Menu & Dialog Strings -->
+	<string name="spam_menu_select_messages">انتخاب پیامک‌ها</string>
+	<string name="spam_menu_report_to_server">گزارش اسپم‌ها به سرور</string>
+	<string name="spam_menu_delete_all">حذف همه</string>
+	<string name="delete_mode_title">حذف پیامک‌ها</string>
+	<string name="delete_mode_selected_count">%1$d مورد انتخاب شد</string>
+	<string name="delete_mode_action">حذف</string>
+	<string name="delete_no_selection_toast">لطفاً حداقل یک مورد را برای حذف انتخاب کنید</string>
+	<string name="delete_confirm_dialog_title">تأیید حذف پیامک‌ها</string>
+	<string name="delete_selected_confirm_desc">آیا از حذف %1$d مورد انتخاب‌شده مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
+	<string name="delete_all_confirm_desc">آیا از حذف تمام پیامک‌های اسپم مطمئن هستید؟ این عمل قابل بازگشت نیست.</string>
+	<string name="action_yes">بله</string>
+	<string name="action_no">خیر</string>
+	<string name="delete_success_toast">پیامک‌ها با موفقیت حذف شدند</string>
+	<string name="delete_failed_toast">خطا در حذف پیامک‌ها</string>
+	<string name="delete_requires_default_sms_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
 
-    <!-- Onboarding Pager Strings -->
-    <string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
-    <string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند.</string>
-    <string name="sim_permission_allow">ادامه</string>
-    <string name="sim_permission_not_now">فعلاً نه</string>
-    <string name="sim_label">سیم‌کارت %1$d</string>
-    <string name="sim_send_from">ارسال از %1$s</string>
-    <string name="sim_choose">انتخاب سیم‌کارت</string>
-    <string name="onboarding_step_indicator">گام %1$d از %2$d</string>
-    <string name="onboarding_skip">رد شدن</string>
-    <string name="onboarding_next">مرحله بعد</string>
-    <string name="onboarding_get_started">شروع کنیم</string>
-    <string name="onboarding_enter_app">ورود به پیامکص</string>
-    <string name="onboarding_open_app_settings">باز کردن تنظیمات مجوزها</string>
-    <string name="onboarding_skip_step">فعلاً رد شدن</string>
+	<!-- Onboarding Pager Strings -->
+	<string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
+	<string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند.</string>
+	<string name="sim_permission_allow">ادامه</string>
+	<string name="sim_permission_not_now">فعلاً نه</string>
+	<string name="sim_label">سیم‌کارت %1$d</string>
+	<string name="sim_send_from">ارسال از %1$s</string>
+	<string name="sim_choose">انتخاب سیم‌کارت</string>
+	<string name="onboarding_step_indicator">گام %1$d از %2$d</string>
+	<string name="onboarding_skip">رد شدن</string>
+	<string name="onboarding_next">مرحله بعد</string>
+	<string name="onboarding_get_started">شروع کنیم</string>
+	<string name="onboarding_enter_app">ورود به پیامکص</string>
+	<string name="onboarding_open_app_settings">باز کردن تنظیمات مجوزها</string>
+	<string name="onboarding_skip_step">فعلاً رد شدن</string>
 
-    <string name="onboarding_language_later">می‌توانید بعداً آن را در تنظیمات تغییر دهید.</string>
-    <!-- Shown in their own language, whatever the app language is. -->
-    <string name="onboarding_language_title_fa" translatable="false">زبان برنامه را انتخاب کنید</string>
-    <string name="onboarding_language_title_en" translatable="false">Choose the app language</string>
-    <string name="onboarding_language_persian_desc" translatable="false">رابط فارسی، راست‌به‌چپ، تقویم شمسی</string>
-    <string name="onboarding_language_english_desc" translatable="false">English interface, left to right, Gregorian calendar</string>
-    <string name="onboarding_welcome_badge">نسل جدید مدیریت پیامک</string>
-    <string name="onboarding_welcome_title">به پیامکص خوش آمدید</string>
-    <string name="onboarding_welcome_desc">پیامکص یک دستیار هوشمند است که پیامک‌های مهم بانکی، کدهای تأیید و گفت‌وگوهای شخصی شما را از انبوه پیام‌های تبلیغاتی جدا می‌کند.</string>
-    <string name="onboarding_feature_smart_title">تفکیک هوشمند پیامک‌ها</string>
-    <string name="onboarding_feature_smart_desc">جداسازی خودکار پیام‌های مهم و کاربردی از هرزنامه‌ها</string>
-    <string name="onboarding_feature_silent_title">سکوت در برابر اسپم</string>
-    <string name="onboarding_feature_silent_desc">اعلان و ویبره فقط برای پیام‌های مهم؛ بدون مزاحمت تبلیغات</string>
-    <string name="onboarding_feature_privacy_title">پردازش کاملاً محلی و امن</string>
-    <string name="onboarding_feature_privacy_desc">تحلیل پیام‌ها روی دستگاه شما با حفظ کامل حریم خصوصی</string>
+	<string name="onboarding_language_later">می‌توانید بعداً آن را در تنظیمات تغییر دهید.</string>
+	<!-- Shown in their own language, whatever the app language is. -->
+	<string name="onboarding_language_title_fa" translatable="false">زبان برنامه را انتخاب کنید</string>
+	<string name="onboarding_language_title_en" translatable="false">Choose the app language</string>
+	<string name="onboarding_language_persian_desc" translatable="false">رابط فارسی، راست‌به‌چپ، تقویم شمسی</string>
+	<string name="onboarding_language_english_desc" translatable="false">English interface, left to right, Gregorian calendar</string>
+	<string name="onboarding_welcome_badge">نسل جدید مدیریت پیامک</string>
+	<string name="onboarding_welcome_title">به پیامکص خوش آمدید</string>
+	<string name="onboarding_welcome_desc">پیامکص یک دستیار هوشمند است که پیامک‌های مهم بانکی، کدهای تأیید و گفت‌وگوهای شخصی شما را از انبوه پیام‌های تبلیغاتی جدا می‌کند.</string>
+	<string name="onboarding_feature_smart_title">تفکیک هوشمند پیامک‌ها</string>
+	<string name="onboarding_feature_smart_desc">جداسازی خودکار پیام‌های مهم و کاربردی از هرزنامه‌ها</string>
+	<string name="onboarding_feature_silent_title">سکوت در برابر اسپم</string>
+	<string name="onboarding_feature_silent_desc">اعلان و ویبره فقط برای پیام‌های مهم؛ بدون مزاحمت تبلیغات</string>
+	<string name="onboarding_feature_privacy_title">پردازش کاملاً محلی و امن</string>
+	<string name="onboarding_feature_privacy_desc">تحلیل پیام‌ها روی دستگاه شما با حفظ کامل حریم خصوصی</string>
 
-    <string name="onboarding_contacts_title">شناسایی مخاطبین شما</string>
-    <string name="onboarding_contacts_desc">با دسترسی به دفترچه تلفن، پیامک‌های دوستان، خانواده و مخاطبین ذخیره‌شده همیشه با نام و عکس خودشان در بخش پیام‌های مهم قرار می‌گیرند و هرگز اسپم تشخیص داده نمی‌شوند.</string>
-    <string name="onboarding_contacts_privacy_note">فهرست مخاطبین شما فقط روی گوشی پردازش می‌شود</string>
-    <string name="onboarding_contacts_granted">دسترسی به مخاطبین فعال شد</string>
-    <string name="onboarding_contacts_action">اعطای دسترسی مخاطبین</string>
+	<string name="onboarding_contacts_title">شناسایی مخاطبین شما</string>
+	<string name="onboarding_contacts_desc">با دسترسی به دفترچه تلفن، پیامک‌های دوستان، خانواده و مخاطبین ذخیره‌شده همیشه با نام و عکس خودشان در بخش پیام‌های مهم قرار می‌گیرند و هرگز اسپم تشخیص داده نمی‌شوند.</string>
+	<string name="onboarding_contacts_privacy_note">فهرست مخاطبین شما فقط روی گوشی پردازش می‌شود</string>
+	<string name="onboarding_contacts_granted">دسترسی به مخاطبین فعال شد</string>
+	<string name="onboarding_contacts_action">اعطای دسترسی مخاطبین</string>
 
-    <string name="onboarding_sms_notif_title">دسترسی پیامک‌ها و اعلان هوشمند</string>
-    <string name="onboarding_sms_notif_desc">برای نمایش و دسته‌بندی صندوق پیامک‌ها، ارسال پاسخ در محیط چت و اطلاع‌رسانی به‌موقع پیام‌های مهم، مجوزهای زیر مورد نیاز است:</string>
-    <string name="onboarding_perm_sms_title">خواندن، دریافت و ارسال پیامک</string>
-    <string name="onboarding_perm_sms_desc">دسته‌بندی صندوق ورودی و امکان پاسخ‌دهی مستقیم</string>
-    <string name="onboarding_perm_notif_title">نمایش اعلان پیام‌های مهم</string>
-    <string name="onboarding_perm_notif_desc">اطلاع‌رسانی آنی کدهای تأیید و پیامک‌های کاربردی</string>
-    <string name="onboarding_perm_status_granted">فعال</string>
-    <string name="onboarding_perm_status_required">نیازمند تأیید</string>
-    <string name="onboarding_sms_notif_action">اعطای مجوزهای پیامک و اعلان</string>
-    <string name="onboarding_sms_only_action">اعطای دسترسی پیامک</string>
-    <string name="onboarding_notif_only_action">فعال‌سازی اعلان‌ها</string>
+	<string name="onboarding_sms_notif_title">دسترسی پیامک‌ها و اعلان هوشمند</string>
+	<string name="onboarding_sms_notif_desc">برای نمایش و دسته‌بندی صندوق پیامک‌ها، ارسال پاسخ در محیط چت و اطلاع‌رسانی به‌موقع پیام‌های مهم، مجوزهای زیر مورد نیاز است:</string>
+	<string name="onboarding_perm_sms_title">خواندن، دریافت و ارسال پیامک</string>
+	<string name="onboarding_perm_sms_desc">دسته‌بندی صندوق ورودی و امکان پاسخ‌دهی مستقیم</string>
+	<string name="onboarding_perm_notif_title">نمایش اعلان پیام‌های مهم</string>
+	<string name="onboarding_perm_notif_desc">اطلاع‌رسانی آنی کدهای تأیید و پیامک‌های کاربردی</string>
+	<string name="onboarding_perm_status_granted">فعال</string>
+	<string name="onboarding_perm_status_required">نیازمند تأیید</string>
+	<string name="onboarding_sms_notif_action">اعطای مجوزهای پیامک و اعلان</string>
+	<string name="onboarding_sms_only_action">اعطای دسترسی پیامک</string>
+	<string name="onboarding_notif_only_action">فعال‌سازی اعلان‌ها</string>
 
-    <string name="onboarding_default_title">انتخاب به عنوان برنامه پیش‌فرض</string>
-    <string name="onboarding_default_desc">در گام پایانی، پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
-    <string name="onboarding_default_benefit_1">دریافت مستقیم پیامک‌ها و فیلتر خودکار اعلان‌های اسپم</string>
-    <string name="onboarding_default_benefit_2">گفت‌وگوی دوطرفه مدرن به همراه ارسال پیامک</string>
-    <string name="onboarding_default_benefit_3">امکان پاک‌سازی و حذف یکجای پیامک‌های تبلیغاتی</string>
-    <string name="onboarding_default_granted">پیامکص برنامه پیش‌فرض پیامک است</string>
-    <string name="onboarding_default_action">تنظیم به عنوان برنامه پیش‌فرض</string>
-    <string name="onboarding_default_skip">فعلاً نه، ورود به برنامه</string>
-    <string name="replay_onboarding_title">مشاهده مجدد راهنمای شروع برنامه</string>
-    <string name="time_just_now">همین الان</string>
-    <string name="time_minutes_ago">%1$s دقیقه پیش</string>
-    <string name="time_hours_ago">%1$s ساعت پیش</string>
-    <string name="time_yesterday">دیروز</string>
-    <string name="time_days_ago">%1$s روز پیش</string>
-    <string name="detection_report_open">مشاهده گزارش تشخیص</string>
-    <string name="unread_indicator">خوانده نشده</string>
+	<string name="onboarding_default_title">انتخاب به عنوان برنامه پیش‌فرض</string>
+	<string name="onboarding_default_desc">در گام پایانی، پیامکص را به عنوان برنامه اصلی پیامک دستگاه تنظیم کنید تا مدیریت کامل پیامک‌ها فعال شود:</string>
+	<string name="onboarding_default_benefit_1">دریافت مستقیم پیامک‌ها و فیلتر خودکار اعلان‌های اسپم</string>
+	<string name="onboarding_default_benefit_2">گفت‌وگوی دوطرفه مدرن به همراه ارسال پیامک</string>
+	<string name="onboarding_default_benefit_3">امکان پاک‌سازی و حذف یکجای پیامک‌های تبلیغاتی</string>
+	<string name="onboarding_default_granted">پیامکص برنامه پیش‌فرض پیامک است</string>
+	<string name="onboarding_default_action">تنظیم به عنوان برنامه پیش‌فرض</string>
+	<string name="onboarding_default_skip">فعلاً نه، ورود به برنامه</string>
+	<string name="replay_onboarding_title">مشاهده مجدد راهنمای شروع برنامه</string>
+	<string name="time_just_now">همین الان</string>
+	<string name="time_minutes_ago">%1$s دقیقه پیش</string>
+	<string name="time_hours_ago">%1$s ساعت پیش</string>
+	<string name="time_yesterday">دیروز</string>
+	<string name="time_days_ago">%1$s روز پیش</string>
+	<string name="detection_report_open">مشاهده گزارش تشخیص</string>
+	<string name="unread_indicator">خوانده نشده</string>
+	<string name="ranked_origins_title">فرستندگان دسته‌بندی‌شده‌م</string>
+	<string name="ranked_origins_empty">هنوز فرستنده‌ای را دسته‌بندی نکرده‌اید. برای دسته‌بندی، در یک گفتگو دسته‌ی فرستنده را انتخاب کنید.</string>
+	<string name="ranked_origins_remove">حذف دسته‌بندی</string>
+	<string name="ranked_origins_remove_title">دسته‌بندی این فرستنده حذف شود؟</string>
+	<string name="ranked_origins_remove_text">پیامک‌های %1$s دوباره به‌طور خودکار دسته‌بندی می‌شوند.</string>
+    <string name="section_messages">پیامک‌ها</string>
+    <string name="resync_messages_title">همگام‌سازی دوباره پیامک‌ها</string>
+    <string name="resync_messages_started">همگام‌سازی پیامک‌ها شروع شد</string>
+    <string name="resync_messages_progress">%1$d از %2$d</string>
 </resources>

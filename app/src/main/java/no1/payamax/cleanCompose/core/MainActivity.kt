@@ -1,5 +1,6 @@
 package no1.payamax.cleanCompose.core
 
+import no1.payamax.composables.RankedOriginsScreen
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -205,6 +206,13 @@ class MainActivity : ComponentActivity() {
                             ProfileScreen(
                                 onBack = { navController.popBackStack() },
                                 onReplayOnboarding = { navController.navigate(OnboardingRoute) }
+                            )
+                        }
+
+                        composable<AppRoute.RankedOriginsRoute> {
+                            RankedOriginsScreen(
+                                contentResolver = contentResolver,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 

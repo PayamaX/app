@@ -28,5 +28,8 @@ sealed class AppRoute {
     object SettingsRoute : AppRoute()
 
     @Serializable
+    object RankedOriginsRoute : AppRoute()
+
+    @Serializable
     data class MessageRoute(val payamakId: Long) : AppRoute()
 }

@@ -44,6 +44,10 @@ DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
 count:
 SELECT count(*) FROM PayamakEntity;
 
+-- Messages classified under the current rules.
+countWithFingerprint:
+SELECT count(*) FROM PayamakEntity WHERE rules_fingerprint = :fingerprint;
+
 -- Ids of the messages whose queryable text contains :query, already normalized and LIKE-escaped with \.
 searchQueryable:
 SELECT payamak_id FROM PayamakEntity WHERE queryable LIKE '%' || :query || '%' ESCAPE '\';

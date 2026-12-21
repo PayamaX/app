@@ -1,5 +1,6 @@
 package no1.payamax.composables
 
+import no1.payamax.modules.rankedorigin.userRank
 import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.modules.payamak.StoredSim
 import androidx.compose.foundation.combinedClickable
@@ -361,12 +362,7 @@ fun ThreadConversationScreen(
     }
 
     fun reclassifySender(clazz: PayamakUsabilityClass, categoryLabel: String) {
-        val rank = when (clazz) {
-            PayamakUsabilityClass.Important -> 1.0
-            PayamakUsabilityClass.Usable -> 0.8
-            PayamakUsabilityClass.Unknown -> 0.5
-            PayamakUsabilityClass.Spam -> 0.0
-        }
+        val rank = clazz.userRank()
         val targetOrigin = firstOrigin ?: run {
             val cleaned = SmsAddressUtils.cleanAddress(address)
             val cellNum = cleaned.cellNumberOrNull()

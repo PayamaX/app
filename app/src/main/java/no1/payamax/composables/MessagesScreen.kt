@@ -48,6 +48,7 @@ fun MessagesScreen(
                 navController = navController,
                 types = types,
                 onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
+                onOpenRankedOrigins = { navController.navigate(AppRoute.RankedOriginsRoute) },
             )
         }
     }

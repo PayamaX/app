@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import no1.payamax.contracts.Contact
@@ -56,9 +57,16 @@ class PayamakStoreServiceTest {
 
     private val inbox = mutableListOf<Row>()
 
+    /** How many times the messages were read, not just counted. */
+    private var reads = 0
+
     private val smsSource = object : SmsSource {
         override fun hasPermission() = true
-        override fun queryAll(): Cursor = fakeCursor(inbox.sortedByDescending { it.date })
+        override fun queryAll(): Cursor {
+            reads++
+            return fakeCursor(inbox.sortedByDescending { it.date })
+        }
+        override fun countAll(): Int = inbox.size
         override fun contactFor(address: String): Contact? = null
         override fun simFor(subId: Int): StoredSim? =
             if (subId < 0) null else StoredSim(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null)
@@ -214,6 +222,111 @@ class PayamakStoreServiceTest {
     }
 
     @Test
+    fun `when every message is classified under the current rules, then a sync doesn't read them`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        inbox += Row(2, 2000, "SHOP", "sale", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        reads = 0
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals(0, reads)
+        assertEquals(2, engine.calls)
+        assertTrue(store.syncState.value is SyncState.Done)
+    }
+
+    @Test
+    fun `when the counts differ, then a sync reads the messages and classifies the new one`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        inbox += Row(2, 2000, "SHOP", "sale", read = true)
+        reads = 0
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals(1, reads)
+        assertEquals(2, engine.calls)
+        assertEquals(2, rows(store).size)
+    }
+
+    @Test
+    fun `when the rules change, then a sync reads the messages even though the counts match`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        rules.rulesFingerprint = "v2"
+        reads = 0
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals(1, reads)
+        assertEquals(2, engine.calls)
+    }
+
+    @Test
+    fun `when a sync is forced, then the messages are read even though the counts match`() = runBlocking {
+        // Arrange
+        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        reads = 0
+
+        // Act
+        store.sync(force = true)
+
+        // Assert
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun `when at most 100 messages need classifying, then no progress is reported`() = runBlocking {
+        // Arrange
+        repeat(100) { inbox += Row(it + 1L, it + 1L, "BANK", "message $it", read = true) }
+        val store = newStore()
+        val states = java.util.Collections.synchronizedList(mutableListOf<SyncState>())
+        val watcher = launch(Dispatchers.Unconfined) { store.syncState.collect { states += it } }
+
+        // Act
+        store.sync()
+        watcher.cancel()
+
+        // Assert
+        assertEquals(100, engine.calls)
+        assertFalse(states.any { it is SyncState.Running })
+    }
+
+    @Test
+    fun `when more than 100 messages need classifying, then progress is reported`() = runBlocking {
+        // Arrange
+        repeat(150) { inbox += Row(it + 1L, it + 1L, "BANK", "message $it", read = true) }
+        val store = newStore()
+        val states = java.util.Collections.synchronizedList(mutableListOf<SyncState>())
+        val watcher = launch(Dispatchers.Unconfined) { store.syncState.collect { states += it } }
+
+        // Act
+        store.sync()
+        watcher.cancel()
+
+        // Assert
+        assertTrue(states.any { it is SyncState.Running && it.total == 150 })
+    }
+
+    @Test
     fun `detect answers from the cache after a sync`() = runBlocking {
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
         val store = newStore()
@@ -244,13 +357,14 @@ class PayamakStoreServiceTest {
         val store = newStore()
         store.sync()
 
+        // Counts don't change here, so only a forced sync reads the messages again.
         inbox[0] = inbox[0].copy(read = true)
-        store.sync()
+        store.sync(force = true)
         assertEquals(1, engine.calls)
         assertEquals(1L, rows(store).single().read)
 
         inbox[0] = inbox[0].copy(body = "another body")
-        store.sync()
+        store.sync(force = true)
         assertEquals(2, engine.calls)
         assertEquals("another body", rows(store).single().body)
     }

@@ -24,6 +24,13 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Sync
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.SyncState
+import no1.payamax.utils.localizedDigits
+import org.koin.java.KoinJavaComponent
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +76,10 @@ fun ProfileScreen(
     var showThemeSheet by remember { mutableStateOf(false) }
     var showCalendarSheet by remember { mutableStateOf(false) }
     var showDigitsSheet by remember { mutableStateOf(false) }
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+    val syncState by payamakStore.syncState.collectAsState()
+    val context = LocalContext.current
+    val resyncStarted = stringResource(R.string.resync_messages_started)
 
     PayamaxScaffold(
         title = stringResource(R.string.profile_settings_title),
@@ -189,6 +200,34 @@ fun ProfileScreen(
                         onClick = { showDigitsSheet = true }
                     )
                 }
+            }
+
+            // Section: Messages
+            SectionHeader(title = stringResource(R.string.section_messages))
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val running = syncState as? SyncState.Running
+                ProfileItem(
+                    title = stringResource(R.string.resync_messages_title),
+                    icon = Icons.Outlined.Sync,
+                    // Reads every message again and classifies those whose verdict is missing or outdated.
+                    valueText = running?.let {
+                        stringResource(R.string.resync_messages_progress, it.processed, it.total)
+                            .localizedDigits(currentAppLanguage)
+                    },
+                    onClick = {
+                        if (running == null) {
+                            payamakStore.startSync(force = true)
+                            Toast.makeText(context, resyncStarted, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
 
             // Section 2: Developer / Debug Settings

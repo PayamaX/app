@@ -2,6 +2,7 @@ package no1.payamax.modules.payamak
 
 import android.util.Log
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
@@ -154,13 +155,14 @@ class PayamakStoreService(
 	fun refreshSims() {
 		scope.launch {
 			smsSource.refreshSims()
-			sync()
+			// Every message may get its SIM now, so look at all of them.
+			sync(force = true)
 		}
 	}
 
 	/** Starts [sync] in the background; does nothing if one is already running. */
-	fun startSync() {
-		scope.launch { sync() }
+	fun startSync(force: Boolean = false) {
+		scope.launch { sync(force) }
 	}
 
 	/** Waits until queued writes are in the database (for tests). */
@@ -168,14 +170,30 @@ class PayamakStoreService(
 		while (pendingWrites.get() > 0) kotlinx.coroutines.yield()
 	}
 
-	/** Brings the table in line with the SMS provider. Returns immediately if a sync is running. */
-	suspend fun sync() {
+	/**
+	 * Brings the table in line with the SMS provider. Returns immediately if a sync is running.
+	 *
+	 * Unless [force] is set, nothing is read when every message on the phone is already stored
+	 * under the current rules, as far as the counts tell. Progress is only reported for a forced
+	 * sync or once more than [PROGRESS_MIN_UNCLASSIFIED] messages need classifying.
+	 */
+	suspend fun sync(force: Boolean = false) {
 		if (!syncMutex.tryLock()) return
 		try {
 			if (!smsSource.hasPermission()) return
 			val startedAt = System.currentTimeMillis()
 			rules.ensureLoaded()
 			val fingerprint = rules.rulesFingerprint ?: return
+
+			val onPhone = smsSource.countAll() ?: return
+			val stored = queries.count().awaitAsOne()
+			val current = queries.countWithFingerprint(fingerprint).awaitAsOne()
+			if (!force && stored == onPhone.toLong() && current == onPhone.toLong()) {
+				Log.d(TAG, "sync skipped: all $onPhone messages are classified")
+				_syncState.value = SyncState.Done(onPhone, 0, 0, System.currentTimeMillis() - startedAt, System.currentTimeMillis())
+				return
+			}
+			var showProgress = force || onPhone - current > PROGRESS_MIN_UNCLASSIFIED
 			ensureCacheLoaded()
 
             val seen = HashSet<Long>()
@@ -184,7 +202,7 @@ class PayamakStoreService(
             smsSource.queryAll()?.use { cursor ->
                 val columns = PayamakColumns(cursor)
                 total = cursor.count
-                _syncState.value = SyncState.Running(0, total)
+                if (showProgress) _syncState.value = SyncState.Running(0, total)
                 var index = 0
                 while (cursor.moveToNext()) {
                     currentCoroutineContext().ensureActive()
@@ -210,8 +228,9 @@ class PayamakStoreService(
                         classified++
                     }
                     index++
+                    if (!showProgress && classified > PROGRESS_MIN_UNCLASSIFIED) showProgress = true
                     if (index % PROGRESS_STEP == 0) {
-                        _syncState.value = SyncState.Running(index, total)
+                        if (showProgress) _syncState.value = SyncState.Running(index, total)
                         _verdictRevision.update { it + 1 }
                     }
                 }
@@ -370,6 +389,9 @@ class PayamakStoreService(
 		const val WRITE_BATCH_SIZE = 500
 		const val LOOKUP_CHUNK_SIZE = 500 // SQLite allows 999 variables per statement.
 		const val PROGRESS_STEP = 50
+
+		/** Fewer unclassified messages than this are classified without showing progress. */
+		const val PROGRESS_MIN_UNCLASSIFIED = 100
 	}
 }
 
