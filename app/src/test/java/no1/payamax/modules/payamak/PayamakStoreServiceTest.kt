@@ -27,6 +27,7 @@ import no1.payamax.db.PayamaxDatabase
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.model.PayamaksFilter
 import no1.payamax.model.ProcessResult
+import no1.payamax.services.receivedPayamak
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -433,12 +434,12 @@ class PayamakStoreServiceTest {
     }
 
     @Test
-    fun `detect answers from the cache after a sync`() = runBlocking {
+    fun `usabilityOf answers from the cache after a sync`() = runBlocking {
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
         val store = newStore()
         store.sync()
 
-        val usability = store.detect(inbox[0].toPayamak())
+        val usability = store.usabilityOf(inbox[0].toPayamak())
 
         assertEquals(PayamakUsabilityClass.Usable, usability.clazz)
         assertEquals(1, engine.calls)
@@ -451,7 +452,7 @@ class PayamakStoreServiceTest {
         store.sync()
 
         rules.rulesFingerprint = "v2"
-        store.detect(inbox[0].toPayamak())
+        store.usabilityOf(inbox[0].toPayamak())
 
         assertEquals(2, engine.calls)
         assertEquals("v2", rows(store).single().rules_fingerprint)
@@ -529,11 +530,48 @@ class PayamakStoreServiceTest {
 
         // Act
         restarted.preload(listOf(1L, 2L))
-        val usability = restarted.detect(spam)
+        val usability = restarted.usabilityOf(spam)
 
         // Assert
         assertEquals(PayamakUsabilityClass.Spam, usability.clazz)
         assertEquals("not classified again", callsBefore, engine.calls)
+    }
+
+    @Test
+    fun `when a received message is saved, then it is stored unread with its SIM and given usability`() = runBlocking {
+        // Arrange
+        val payamak = receivedPayamak(7, "BANK", null, "code 1234", 1000, subId = 2)
+        val usability = Usability(PayamakUsabilityClass.Important, UsabilityRate(1.0), emptyList())
+        val store = newStore()
+
+        // Act
+        store.save(payamak, usability)
+        val stored = rows(store).single()
+
+        // Assert
+        assertEquals(7L, stored.payamak_id)
+        assertEquals("BANK", stored.origin)
+        assertEquals(0L, stored.read)
+        assertEquals(2L, stored.sim_id)
+        assertEquals(PayamakUsabilityClass.Important, stored.usability_class)
+        assertEquals("saving doesn't classify", 0, engine.calls)
+    }
+
+    @Test
+    fun `when a saved message is synced or looked up, then it is not classified again`() = runBlocking {
+        // Arrange
+        val payamak = receivedPayamak(1, "BANK", null, "code 1234", 1000, subId = 2)
+        inbox += Row(1, 1000, "BANK", "code 1234", read = false, subId = 2)
+        val store = newStore()
+        store.save(payamak, Usability(PayamakUsabilityClass.Important, UsabilityRate(1.0), emptyList()))
+
+        // Act
+        store.sync(force = true)
+        val usability = store.usabilityOf(payamak)
+
+        // Assert
+        assertEquals(PayamakUsabilityClass.Important, usability.clazz)
+        assertEquals(0, engine.calls)
     }
 
     private data class Row(

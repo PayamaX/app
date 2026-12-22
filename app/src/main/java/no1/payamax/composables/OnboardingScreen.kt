@@ -1,6 +1,6 @@
 package no1.payamax.composables
 
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import androidx.compose.material.icons.filled.SimCard
 import android.Manifest
 import android.app.Activity
@@ -298,7 +298,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         if (hasSimPermission) {
             if (!isInspectionMode) {
                 // Messages read before the permission get their SIM's name and number now.
-                KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).refreshSims()
+                KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
             }
             scope.launch {
                 delay(350L.milliseconds)

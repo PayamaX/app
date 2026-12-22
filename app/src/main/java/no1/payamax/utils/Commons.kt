@@ -14,7 +14,7 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.PayamakColumns
-import no1.payamax.contracts.PayamakUsabilityProcessorContract
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.model.sendStatusOf
 import java.time.Instant
 
@@ -191,14 +191,14 @@ fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact
 fun processFast(
     cursor: Cursor,
     payamakColumns: PayamakColumns,
-    detector: PayamakUsabilityProcessorContract,
+    store: PayamakStoreContract,
     cachedContact: Contact?
 ): ReviewableProcessedPayamak {
     val payamak = payamakFrom(cursor, payamakColumns, cachedContact)
     val deliveryStatus = payamakColumns.statusIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getInt(it) }
     val sendStatus = sendStatusOf(payamak.type, deliveryStatus)
     return ReviewableProcessedPayamak(
-        ProcessedPayamakModel(payamak.id, payamak, detector.detect(payamak)),
+        ProcessedPayamakModel(payamak.id, payamak, store.usabilityOf(payamak)),
         false,
         sendStatus
     )

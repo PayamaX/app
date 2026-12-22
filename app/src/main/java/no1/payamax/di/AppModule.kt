@@ -11,6 +11,7 @@ import no1.payamax.composables.ThreadReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.modules.payamak.AndroidSmsSource
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.db.PayamakEntity
 import no1.payamax.db.PayamaxDatabase
@@ -154,15 +155,13 @@ val appModule = module {
     factoryOf(::ThreadConversationViewModel)
     factory { ThreadDeleteController(get<Context>().contentResolver) }
     factoryOf(::ThreadReportController)
-    single { UsabilityProcessorEngine(getAll()) }
-    // Cached detector used by every screen; the raw engine stays available for reports.
-    single {
+    single { UsabilityProcessorEngine(getAll()) } bind PayamakUsabilityProcessorContract::class
+    single<PayamakStoreContract> {
         PayamakStoreService(
             smsSource = AndroidSmsSource(get()),
             queries = get(),
-            engine = get<UsabilityProcessorEngine>(),
+            engine = get(),
             rules = get<RankedOriginProcessor>(),
         )
     }
-    single<PayamakUsabilityProcessorContract> { get<PayamakStoreService>() }
 }

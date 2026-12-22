@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
 import no1.payamax.utils.NotificationPermissionHelper
@@ -43,7 +43,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         simAnsweredCount += 1
         if (results.values.all { it }) {
             // Messages read before the permission get their SIM's name and number now.
-            KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).refreshSims()
+            KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
         }
     }
 

@@ -75,7 +75,7 @@ import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.vm.HomeListViewModel
 import org.koin.java.KoinJavaComponent.inject
@@ -84,7 +84,7 @@ import org.koin.java.KoinJavaComponent.inject
 @Composable
 fun FilteredPayamaksComposable(
     homeList: HomeListViewModel,
-    payamakStore: PayamakStoreService,
+    payamakStore: PayamakStoreContract,
     deleteController: ThreadDeleteController,
     reportController: ThreadReportController,
     contentResolver: ContentResolver,

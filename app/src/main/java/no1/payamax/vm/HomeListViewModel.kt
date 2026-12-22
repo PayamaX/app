@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import no1.payamax.model.PayamakThread
 import no1.payamax.model.PayamaksFilter
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
 
 /**
@@ -30,7 +30,7 @@ import no1.payamax.modules.payamak.SyncState
  * provider or classifies messages itself: [store] syncs the provider into the table.
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class HomeListViewModel(private val store: PayamakStoreService) : ViewModel() {
+class HomeListViewModel(private val store: PayamakStoreContract) : ViewModel() {
     private val filter = MutableStateFlow<PayamaksFilter?>(null)
     private val search = MutableStateFlow("")
 

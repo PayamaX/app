@@ -16,7 +16,7 @@ import no1.payamax.vm.HomeListViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import org.koin.java.KoinJavaComponent
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
@@ -31,7 +31,7 @@ fun MessagesScreen(
     types: List<PayamakUsabilityClass>
 ) {
     EnsurePermissions {
-        val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+        val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
         LaunchedEffect(Unit) { payamakStore.startSync() }
         // The list belongs to its ViewModel, so it survives opening a message.
         val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }

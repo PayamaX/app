@@ -181,7 +181,7 @@
 
     <!-- Notification Strings -->
     <string name="notification_channel_sms_name">Incoming SMS</string>
-    <string name="notification_channel_sms_desc">Alerts for important, useful, and unknown SMS (spam messages are silenced)</string>
+    <string name="notification_channel_sms_desc">Alerts for important and useful SMS (unknown and spam messages are silenced)</string>
     <string name="notification_new_message_hidden">New message</string>
     <string name="notification_permission_denied">Notifications are disabled. Please enable them to get alerts for incoming SMS.</string>
     <string name="notification_permission_comment">Notification permission is required to alert you when important and useful SMS messages arrive.</string>

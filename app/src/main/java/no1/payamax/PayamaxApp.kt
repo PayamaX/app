@@ -4,7 +4,7 @@ import android.app.Application
 import android.util.Log
 import no1.payamax.api.infrastructure.ApiClient
 import no1.payamax.di.appModule
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.rankedorigin.SyncWorker
 import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.android.inject
@@ -12,7 +12,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
 class PayamaxApp : Application() {
-    private val payamakStore: PayamakStoreService by inject()
+    private val payamakStore: PayamakStoreContract by inject()
 
     override fun onCreate() {
         super.onCreate()

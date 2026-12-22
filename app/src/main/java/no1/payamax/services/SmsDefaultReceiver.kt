@@ -15,16 +15,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import no1.payamax.contracts.Origin
+import no1.payamax.contracts.Contact
 import no1.payamax.contracts.Payamak
-import no1.payamax.contracts.PayamakUsabilityClass
+import no1.payamax.contracts.PayamakUsabilityProcessorContract
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.contracts.cellNumber
 import no1.payamax.utils.ContactCache
 import org.koin.java.KoinJavaComponent
 
 /**
  * Broadcast receiver handling incoming SMS when PayamaX is the default SMS app.
- * Persists incoming messages to the Android SMS Inbox, runs usability classification,
- * and shows a system notification only for Important, Usable, and Unknown messages (never Spam).
+ * Persists incoming messages to the Android SMS Inbox, classifies them, saves them to PaX's own store
+ * and shows a system notification only for Important and Usable messages (never Unknown or Spam).
  */
 class SmsDeliverReceiver : BroadcastReceiver() {
 
@@ -84,9 +86,16 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 }
 
                 val engine = try {
-                    KoinJavaComponent.get<no1.payamax.contracts.PayamakUsabilityProcessorContract>(no1.payamax.contracts.PayamakUsabilityProcessorContract::class.java)
+                    KoinJavaComponent.get<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java)
                 } catch (e: Exception) {
-                    Log.e(TAG, "Unable to resolve UsabilityProcessorEngine", e)
+                    Log.e(TAG, "Unable to resolve PayamakUsabilityProcessorContract", e)
+                    null
+                }
+
+                val store = try {
+                    KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Unable to resolve PayamakStoreContract", e)
                     null
                 }
 
@@ -106,27 +115,29 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     )
 
                     // 2. Classify message with PayamaX usability engine
-                    val cellNum = address.cellNumberOrNull()
-                    val addressTitle = if (cellNum == null) address else null
                     val contactInfo = if (address.isNotBlank()) {
                         ContactCache.getContact(address, appContext.contentResolver)
                     } else {
                         null
                     }
-                    val origin = Origin(cellNum, addressTitle, contactInfo)
-                    val payamak = Payamak(
-                        id = insertedId,
-                        received = timestamp,
-                        origin = origin,
-                        body = fullBody,
-                        type = Payamak.MESSAGE_TYPE_INBOX
-                    )
+                    val payamak = receivedPayamak(insertedId ?: timestamp, address, contactInfo, fullBody, timestamp, subId)
 
-                    val usabilityClass = try {
-                        engine?.detect(payamak)?.clazz ?: PayamakUsabilityClass.Unknown
+                    // Null if it could not be classified.
+                    val usability = try {
+                        engine?.detect(payamak)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error running usability detection on incoming SMS", e)
-                        PayamakUsabilityClass.Unknown
+                        null
+                    }
+                    val usabilityClass = usability?.clazz
+
+                    // 3. Save to PaX's own store. Otherwise the next sync does, from the Inbox.
+                    if (insertedId != null && usability != null) {
+                        try {
+                            store?.save(payamak, usability)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Unable to save incoming SMS", e)
+                        }
                     }
 
                     Log.d(
@@ -134,11 +145,11 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         "Incoming SMS from '$address' classified as $usabilityClass (notify=${SmsNotificationManager.shouldNotify(usabilityClass)})"
                     )
 
-                    // 3. Show OS notification (only for Important / Usable / Unknown; Spam is silenced)
+                    // 4. Show OS notification (not for Unknown and Spam)
                     SmsNotificationManager.showIncomingSmsNotification(
                         context = appContext,
                         address = address,
-                        displayName = origin.displayable(),
+                        displayName = payamak.origin.displayable(),
                         body = fullBody,
                         timestamp = timestamp,
                         usabilityClass = usabilityClass
@@ -152,6 +163,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
     }
 
+    /** Returns the id Android gave the message; null if it could not be stored. */
     private fun insertIncomingSmsToInbox(
         context: Context,
         address: String,
@@ -159,7 +171,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         timestamp: Long,
         serviceCenter: String?,
         subId: Int
-    ): Long {
+    ): Long? {
         return try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
@@ -177,10 +189,10 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 }
             }
             val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
-            uri?.lastPathSegment?.toLongOrNull() ?: timestamp
+            uri?.lastPathSegment?.toLongOrNull()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to insert incoming SMS into Inbox provider", e)
-            timestamp
+            null
         }
     }
 
@@ -201,6 +213,22 @@ class SmsDeliverReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "SmsDeliverReceiver"
     }
+}
+
+/** A message that just arrived from [address]: unread, and received on the SIM with [subId]. */
+internal fun receivedPayamak(
+    id: Long, address: String, contact: Contact?, body: String, timestamp: Long, subId: Int
+): Payamak {
+    val number = address.cellNumberOrNull()
+    return Payamak(
+        id = id,
+        received = timestamp,
+        origin = Origin(number, if (number == null) address else null, contact),
+        body = body,
+        type = Payamak.MESSAGE_TYPE_INBOX,
+        read = false,
+        subId = subId
+    )
 }
 
 /**

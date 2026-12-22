@@ -181,7 +181,7 @@
 
 	<!-- Notification Strings -->
 	<string name="notification_channel_sms_name">پیامک‌های ورودی</string>
-	<string name="notification_channel_sms_desc">اعلان پیامک‌های مهم، کاربردی و نامشخص (هرزپیامک‌ها بدون اعلان هستند)</string>
+	<string name="notification_channel_sms_desc">اعلان پیامک‌های مهم و کاربردی (پیامک‌های نامشخص و هرزپیامک‌ها بدون اعلان هستند)</string>
 	<string name="notification_new_message_hidden">پیامک جدید</string>
 	<string name="notification_permission_denied">مجوز نمایش اعلان‌ها غیرفعال است. برای دریافت اعلان پیامک‌های جدید آن را فعال کنید.</string>
 	<string name="notification_permission_comment">برای نمایش اعلان پیامک‌های مهم و کاربردی به محض دریافت، مجوز ارسال اعلان (نوتیفیکیشن) لازم است.</string>

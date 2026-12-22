@@ -1,7 +1,7 @@
 package no1.payamax.composables
 
 import no1.payamax.modules.rankedorigin.userRank
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.StoredSim
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.SimCard
@@ -119,7 +119,6 @@ import no1.payamax.modules.report.describeReportFailure
 import no1.payamax.modules.report.UsableInfoSharingOption
 import no1.payamax.services.InstantProviderService
 import no1.payamax.services.RankedOriginProcessor
-import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.SmsAddressUtils
 import no1.payamax.utils.UserPreferences
 import no1.payamax.vm.ThreadConversationViewModel
@@ -134,7 +133,6 @@ fun ThreadConversationScreen(
     title: String,
     autoFocusInput: Boolean = false
 ) {
-    val engine = remember { KoinJavaComponent.get<PayamakUsabilityProcessorContract>(PayamakUsabilityProcessorContract::class.java) }
     val rankedOriginRepo = remember { KoinJavaComponent.get<RankedOriginContract>(RankedOriginContract::class.java) }
     val rankedOriginProcessor = remember { KoinJavaComponent.get<RankedOriginProcessor>(RankedOriginProcessor::class.java) }
     val viewModel = remember(address) {
@@ -145,7 +143,7 @@ fun ThreadConversationScreen(
     val calendarType by userPreferences.calendarType.collectAsState()
     val instantProvider = remember { InstantProviderService() }
     val simCards = rememberSimCards()
-    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -265,7 +263,7 @@ fun ThreadConversationScreen(
     DisposableEffect(navController.currentBackStackEntry) {
         for (i in viewModel.messages.indices) {
             val oldMsg = viewModel.messages[i]
-            val updatedUsability = engine.detect(oldMsg.pp.payamak)
+            val updatedUsability = payamakStore.usabilityOf(oldMsg.pp.payamak)
             if (updatedUsability != oldMsg.pp.usability || oldMsg.pp.expectedPayamakUsabilityClass != null) {
                 val newMsg = oldMsg.copy(
                     pp = oldMsg.pp.copy(
@@ -281,7 +279,7 @@ fun ThreadConversationScreen(
 
     EnsurePermissions {
         LaunchedEffect(address, title) {
-            viewModel.loadThread(contentResolver, address, title, engine)
+            viewModel.loadThread(contentResolver, address, title, payamakStore)
         }
     }
 
@@ -312,7 +310,7 @@ fun ThreadConversationScreen(
             snapshotFlow { viewModel.isLoading }.first { !it }
             contentResolver.smsChanges().collect {
                 val newest = viewModel.messages.firstOrNull()?.pp?.id
-                val changed = viewModel.refresh(contentResolver, address, title, engine)
+                val changed = viewModel.refresh(contentResolver, address, title, payamakStore)
                 // The list keeps its position, which would leave a new message hidden below it.
                 val wasAtNewest = listState.firstVisibleItemIndex == 0
                 if (changed && wasAtNewest && viewModel.messages.firstOrNull()?.pp?.id != newest) {
@@ -375,7 +373,7 @@ fun ThreadConversationScreen(
             for (i in viewModel.messages.indices) {
                 val oldMsg = viewModel.messages[i]
                 if (!oldMsg.pp.payamak.isOutgoing) {
-                    val updatedUsability = engine.detect(oldMsg.pp.payamak)
+                    val updatedUsability = payamakStore.usabilityOf(oldMsg.pp.payamak)
                     val newMsg = oldMsg.copy(
                         pp = oldMsg.pp.copy(
                             usability = updatedUsability,
@@ -397,7 +395,7 @@ fun ThreadConversationScreen(
         val deleted = viewModel.deleteMessages(contentResolver, deleteController.selectedKeys.keys.toSet())
         if (deleted && viewModel.messages.isEmpty()) {
             // Only the loaded pages are gone; older messages may be left.
-            viewModel.refresh(contentResolver, address, title, engine)
+            viewModel.refresh(contentResolver, address, title, payamakStore)
             if (viewModel.messages.isEmpty()) navController.navigateUp()
         }
         deleted
@@ -1314,7 +1312,7 @@ fun ThreadConversationScreen(
                 isLoading = viewModel.isPageLoading
             ) {
                 if (viewModel.hasMore) {
-                    viewModel.loadNextPage(contentResolver, address, title, engine)
+                    viewModel.loadNextPage(contentResolver, address, title, payamakStore)
                 }
             }
         }

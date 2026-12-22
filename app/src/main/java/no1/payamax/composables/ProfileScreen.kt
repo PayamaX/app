@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Sync
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.utils.localizedDigits
 import org.koin.java.KoinJavaComponent
@@ -86,7 +86,7 @@ fun ProfileScreen(
     var showThemeSheet by remember { mutableStateOf(false) }
     var showCalendarSheet by remember { mutableStateOf(false) }
     var showDigitsSheet by remember { mutableStateOf(false) }
-    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java) }
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
     val syncState by payamakStore.syncState.collectAsState()
     val context = LocalContext.current
     val resyncStarted = stringResource(R.string.resync_messages_started)

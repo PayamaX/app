@@ -53,8 +53,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * - [sync] walks the whole SMS provider (run at startup and whenever the message list resumes),
  *   classifying only new, changed or stale messages and dropping deleted ones.
- * - [detect] answers from the cache when the verdict is still valid and otherwise runs the engine
- *   and caches the result, so every screen benefits even before [sync] finishes.
+ * - [save] stores a message that was already classified, such as one that just arrived.
+ * - [usabilityOf] answers from the cache when the verdict is still valid and otherwise runs the engine
+ *   and saves the result, so every screen benefits even before [sync] finishes.
  * - [storedVerdicts] only reads what is stored and never runs the engine; lists use it and hand
  *   the messages without a verdict to [enqueueUnprocessed].
  *
@@ -68,7 +69,7 @@ class PayamakStoreService(
 	private val engine: PayamakUsabilityProcessorContract,
 	private val rules: VerdictRules,
 	private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-) : PayamakUsabilityProcessorContract {
+) : PayamakStoreContract {
 
 	private val cache = ConcurrentHashMap<Long, CachedVerdict>()
 	private val writes = Channel<Write>(Channel.UNLIMITED)
@@ -83,7 +84,7 @@ class PayamakStoreService(
 	private var cacheLoaded = false
 
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
-    val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
+    override val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
 	private val _verdictRevision = MutableStateFlow(0L)
 
@@ -121,11 +122,11 @@ class PayamakStoreService(
 	}
 
 	/**
-	 * Reads the stored verdicts of the messages with [ids] into memory, so that [detect] finds them
+	 * Reads the stored verdicts of the messages with [ids] into memory, so that [usabilityOf] finds them
 	 * instead of classifying those messages again. Needed when [sync] was skipped and so never read
 	 * the table.
 	 */
-	suspend fun preload(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+	override suspend fun preload(ids: Collection<Long>) = withContext(Dispatchers.IO) {
 		if (rules.rulesFingerprint == null) rules.ensureLoaded()
 		if (cacheLoaded) return@withContext
 		ids.filterNot { cache.containsKey(it) }.chunked(LOOKUP_CHUNK_SIZE).forEach { chunk ->
@@ -154,7 +155,7 @@ class PayamakStoreService(
 
 	private fun processQueued(payamak: Payamak) {
 		try {
-			detect(payamak)
+			usabilityOf(payamak)
 		} catch (e: Exception) {
 			Log.e(TAG, "Failed to classify message ${payamak.id}", e)
 			// Kept in memory only: the message is listed as unknown now and retried on next launch.
@@ -164,7 +165,13 @@ class PayamakStoreService(
 		}
 	}
 
-	override fun detect(payamak: Payamak): Usability {
+	override fun save(payamak: Payamak, usability: Usability) {
+		// Without the rules' fingerprint the verdict can't be checked later; the next sync stores it.
+		val fingerprint = rules.rulesFingerprint ?: return
+		if (payamak.id > 0) store(payamak, usability, fingerprint)
+	}
+
+	override fun usabilityOf(payamak: Payamak): Usability {
 		val fingerprint = rules.rulesFingerprint
 		val cacheable = fingerprint != null && payamak.id > 0
 		if (cacheable) {
@@ -179,7 +186,7 @@ class PayamakStoreService(
 	}
 
 	/** Looks the SIMs up again, as after the phone permission was granted, and stores them anew. */
-	fun refreshSims() {
+	override fun refreshSims() {
 		scope.launch {
 			smsSource.refreshSims()
 			// Every message may get its SIM now, so look at all of them.
@@ -188,7 +195,7 @@ class PayamakStoreService(
 	}
 
 	/** Starts [sync] in the background; does nothing if one is already running. */
-	fun startSync(force: Boolean = false) {
+	override fun startSync(force: Boolean) {
 		scope.launch { sync(force) }
 	}
 
@@ -312,7 +319,7 @@ class PayamakStoreService(
 	 * The conversations passing [filter] and, when [search] is set, whose other party or last
 	 * messages contain it; newest first. Read from the table and read again whenever it changes.
 	 */
-	fun conversations(filter: PayamaksFilter, search: String = ""): Flow<List<PayamakThread>> {
+	override fun conversations(filter: PayamaksFilter, search: String): Flow<List<PayamakThread>> {
 		val newest = queries.latestPerOrigin().asFlow().map { query ->
 			val startedAt = System.currentTimeMillis()
 			val rows = query.awaitAsList()
@@ -354,7 +361,7 @@ class PayamakStoreService(
 	}
 
 	/** Stores [ids] as read, as when their conversation was opened. */
-	fun markRead(ids: Collection<Long>) {
+	override fun markRead(ids: Collection<Long>) {
 		for (id in ids) {
 			cache.computeIfPresent(id) { _, cached -> cached.copy(read = true) }
 			enqueue(Write.UpdateRead(id, true))
@@ -362,7 +369,7 @@ class PayamakStoreService(
 	}
 
 	/** The SIM [payamakId] went through, as stored; null if unknown. */
-	fun simOf(payamakId: Long): StoredSim? = cache[payamakId]?.sim
+	override fun simOf(payamakId: Long): StoredSim? = cache[payamakId]?.sim
 
 	private fun verdictOf(payamak: Payamak, usability: Usability, fingerprint: String, sim: StoredSim?) = CachedVerdict(
 		originKey = payamak.originKey(),

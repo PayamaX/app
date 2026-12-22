@@ -1,6 +1,6 @@
 package no1.payamax.vm
 
-import no1.payamax.modules.payamak.PayamakStoreService
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.contracts.cellNumberOrNull
 import android.content.ContentResolver
 import android.content.Context
@@ -31,7 +31,6 @@ import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
 import no1.payamax.services.PayamakColumns
 import no1.payamax.services.SmsSenderService
-import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.utils.CONVERSATION_TYPES_SELECTION
 import no1.payamax.utils.ContactCache
 import no1.payamax.utils.SmsAddressUtils
@@ -104,7 +103,7 @@ class ThreadConversationViewModel : ViewModel() {
             Log.d("ThreadConv", "Could not mark thread as read: ${e.message}")
         }
         if (unread.isNotEmpty()) {
-            org.koin.java.KoinJavaComponent.get<PayamakStoreService>(PayamakStoreService::class.java).markRead(unread)
+            org.koin.java.KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).markRead(unread)
         }
     }
 
@@ -112,7 +111,7 @@ class ThreadConversationViewModel : ViewModel() {
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: PayamakUsabilityProcessorContract
+        store: PayamakStoreContract
     ) {
         if (loadedAddress == address && (messages.isNotEmpty() || !isLoading)) {
             return
@@ -145,11 +144,11 @@ class ThreadConversationViewModel : ViewModel() {
                     "date desc"
                 )?.use { cursor ->
                     val payamakColumns = PayamakColumns(cursor)
-                    preloadVerdicts(engine, cursor, payamakColumns, 0, firstPageSize)
+                    preloadVerdicts(store, cursor, payamakColumns, 0, firstPageSize)
                     if (cursor.moveToFirst()) {
                         var count = 0
                         do {
-                            val msg = processFast(cursor, payamakColumns, engine, contactInfo)
+                            val msg = processFast(cursor, payamakColumns, store, contactInfo)
                             initialList.add(msg)
                             count++
                         } while (cursor.moveToNext() && count < firstPageSize)
@@ -183,13 +182,12 @@ class ThreadConversationViewModel : ViewModel() {
      * them doesn't run the classifier again. Leaves the cursor's position undefined.
      */
     private suspend fun preloadVerdicts(
-        engine: PayamakUsabilityProcessorContract,
+        store: PayamakStoreContract,
         cursor: android.database.Cursor,
         columns: PayamakColumns,
         start: Int,
         count: Int,
     ) {
-        val store = engine as? PayamakStoreService ?: return
         val ids = ArrayList<Long>(count)
         if (cursor.moveToPosition(start)) {
             do ids += cursor.getLong(columns.idIndex) while (ids.size < count && cursor.moveToNext())
@@ -201,7 +199,7 @@ class ThreadConversationViewModel : ViewModel() {
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: PayamakUsabilityProcessorContract
+        store: PayamakStoreContract
     ) {
         if (!hasMore || isPageLoading || isLoading) return
         isPageLoading = true
@@ -221,11 +219,11 @@ class ThreadConversationViewModel : ViewModel() {
                     "date desc"
                 )?.use { cursor ->
                     val payamakColumns = PayamakColumns(cursor)
-                    preloadVerdicts(engine, cursor, payamakColumns, offset, pageSize)
+                    preloadVerdicts(store, cursor, payamakColumns, offset, pageSize)
                     if (cursor.moveToPosition(offset)) {
                         var count = 0
                         do {
-                            val msg = processFast(cursor, payamakColumns, engine, cachedContact)
+                            val msg = processFast(cursor, payamakColumns, store, cachedContact)
                             pageList.add(msg)
                             count++
                         } while (cursor.moveToNext() && count < pageSize)
@@ -376,7 +374,7 @@ class ThreadConversationViewModel : ViewModel() {
         contentResolver: ContentResolver,
         address: String,
         title: String,
-        engine: PayamakUsabilityProcessorContract
+        store: PayamakStoreContract
     ): Boolean {
         snapshotFlow { isLoading || isPageLoading }.first { !it }
         try {
@@ -398,7 +396,7 @@ class ThreadConversationViewModel : ViewModel() {
                             reachedEnd = false
                             break
                         }
-                        rows += processFast(cursor, columns, engine, contact)
+                        rows += processFast(cursor, columns, store, contact)
                     }
                 }
                 markThreadAsRead(contentResolver, selection, selectionArgs)
