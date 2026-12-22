@@ -1,6 +1,6 @@
 .*
-!.NET
 !.gitignore
+!.github/
 build/
 *.dll
 *.pdb

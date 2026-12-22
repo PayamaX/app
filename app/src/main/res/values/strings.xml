@@ -51,6 +51,11 @@
 	<string name="third_party_usage_vazirmatn">قلم برنامه و پیامک‌های دریافتی</string>
 	<string name="third_party_usage_dastkhat">پیامک‌های ارسالی</string>
 	<string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
+	<string name="about_share">معرفی به دوستان</string>
+	<string name="about_share_message">پیامکص پیامک‌های مهم را جلوی چشم نگه می‌دارد و هرزپیامک‌ها را بی‌صدا می‌کند. از اینجا دریافتش کنید: %1$s</string>
+	<string name="about_rate">امتیاز و نظر</string>
+	<string name="about_rate_play">امتیاز در گوگل‌پلی</string>
+	<string name="about_rate_bazaar">امتیاز در بازار</string>
 
 	<!-- Category Filters & Messages -->
 	<string name="search_placeholder">جستجو در فرستنده یا متن پیامک…</string>

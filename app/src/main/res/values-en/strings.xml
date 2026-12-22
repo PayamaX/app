@@ -51,6 +51,11 @@
     <string name="third_party_usage_vazirmatn">App font and incoming messages</string>
     <string name="third_party_usage_dastkhat">Outgoing messages</string>
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
+    <string name="about_share">Share PaX</string>
+    <string name="about_share_message">PaX keeps important texts in view and silences spam. Get it here: %1$s</string>
+    <string name="about_rate">Rate &amp; Review</string>
+    <string name="about_rate_play">Rate on Google Play</string>
+    <string name="about_rate_bazaar">Rate on Bazaar</string>
 
     <!-- Category Filters & Messages -->
     <string name="search_placeholder">Search sender or message text…</string>

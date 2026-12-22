@@ -1,0 +1,86 @@
+name: Release
+on:
+  # main only accepts pull requests, so a push to it is a merged pull request. The merge's own
+  # "pull_request: closed" event runs on refs/pull/N/merge, which the prod environment rejects.
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Lets build-app.yaml start this from 60-app-redesign while this file is not on main yet.
+  workflow_call:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # Holds the signing secrets and limits which branches can read them.
+    environment: prod
+    permissions:
+      contents: write
+    env:
+      # GitHub-hosted runners sometimes reach plugins.gradle.org over a broken IPv6 route.
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Restore the signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          # Without all four, Gradle would quietly sign with the shared debug key.
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Secret $name is missing from the prod environment."
+              exit 1
+            fi
+          done
+          base64 --decode <<< "$SIGNING_KEYSTORE_BASE64" > "$RUNNER_TEMP/signing.keystore"
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build signed APK and AAB
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease :app:bundleRelease \
+            "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/signing.keystore" \
+            "-Pandroid.injected.signing.store.password=$SIGNING_STORE_PASSWORD" \
+            "-Pandroid.injected.signing.key.alias=$SIGNING_KEY_ALIAS" \
+            "-Pandroid.injected.signing.key.password=$SIGNING_KEY_PASSWORD"
+
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
+          tag=$(date -u +%Y%m%d-%H%M)
+
+          # Plain names: GitHub replaces the special separator Gradle puts in the file names.
+          mkdir dist
+          cp app/build/outputs/apk/release/*.apk "dist/PayamaX-$version.apk"
+          cp app/build/outputs/bundle/release/*.aab "dist/PayamaX-$version.aab"
+
+          # Only main makes the "latest" release; test runs from other branches are pre-releases.
+          flags=(--latest)
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "PayamaX $version ($tag)" \
+            --generate-notes \
+            "${flags[@]}"

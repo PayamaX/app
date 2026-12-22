@@ -31,7 +31,17 @@ import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.utils.localizedDigits
 import org.koin.java.KoinJavaComponent
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarRate
+import no1.payamax.utils.AppStore
+import no1.payamax.utils.WEBSITE_URL
+import no1.payamax.utils.installedFromStore
+import no1.payamax.utils.openFirst
+import no1.payamax.utils.rateTargets
+import no1.payamax.utils.shareText
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -297,6 +307,12 @@ fun ProfileScreen(
                     Text(text = stringResource(R.string.about_feature_3), style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(spacing.extraSmall))
                     Text(text = stringResource(R.string.about_feature_4), style = MaterialTheme.typography.bodySmall)
+
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+
+                    ShareAndRateButtons()
                 }
             }
 
@@ -358,6 +374,44 @@ fun ProfileScreen(
                 onOptionSelected = { userPreferences.setCalendarType(it) },
                 onDismissRequest = { showCalendarSheet = false }
             )
+        }
+    }
+}
+
+/** Share PaX's download page, and rate it in the store it was installed from. */
+@Composable
+private fun ShareAndRateButtons() {
+    val context = LocalContext.current
+    val spacing = MaterialTheme.spacing
+    val store = remember { installedFromStore(context) }
+    val shareMessage = stringResource(R.string.about_share_message, WEBSITE_URL)
+    val shareTitle = stringResource(R.string.about_share)
+    val rateLabel = stringResource(
+        when (store) {
+            AppStore.GooglePlay -> R.string.about_rate_play
+            AppStore.CafeBazaar -> R.string.about_rate_bazaar
+            null -> R.string.about_rate
+        }
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        FilledTonalButton(
+            onClick = { shareText(context, shareMessage, shareTitle) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(spacing.small))
+            Text(shareTitle, maxLines = 1)
+        }
+        Button(
+            onClick = { openFirst(context, rateTargets(store)) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Outlined.StarRate, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(spacing.small))
+            Text(rateLabel, maxLines = 1)
         }
     }
 }
