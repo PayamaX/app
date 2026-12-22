@@ -5,6 +5,7 @@ import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Proxy
+import kotlin.coroutines.CoroutineContext
 
 class PayamakStoreServiceTest {
 
@@ -90,6 +92,22 @@ class PayamakStoreServiceTest {
     @After
     fun tearDown() {
         scope.cancel()
+    }
+
+    /** Runs nothing until [release], then hands everything to [Dispatchers.IO]. */
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private var held: MutableList<Pair<CoroutineContext, Runnable>>? = mutableListOf()
+
+        @Synchronized
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            held?.add(context to block) ?: Dispatchers.IO.dispatch(context, block)
+        }
+
+        @Synchronized
+        fun release() {
+            held?.forEach { (context, block) -> Dispatchers.IO.dispatch(context, block) }
+            held = null
+        }
     }
 
     private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, rules, scope)
@@ -455,6 +473,27 @@ class PayamakStoreServiceTest {
         store.sync(force = true)
         assertEquals(2, engine.calls)
         assertEquals("another body", rows(store).single().body)
+    }
+
+    @Test
+    fun `when a message is deleted while others are still being written, then it is removed too`() = runBlocking {
+        // Arrange: message 1 is in the database, and message 2 only waits to be written.
+        inbox += Row(1, 1000, "SPAM", "buy now", read = true)
+        newStore().let { it.sync(); rows(it) }
+        val held = HeldDispatcher()
+        val store = PayamakStoreService(
+            smsSource, database.payamakEntityQueries, engine, rules, CoroutineScope(scope.coroutineContext + held)
+        )
+        inbox += Row(2, 2000, "BANK", "code 1234", read = true)
+        store.sync()
+
+        // Act: one message on the phone and one in the database, but not the same one.
+        inbox.removeAll { it.id == 1L }
+        store.sync()
+        held.release()
+
+        // Assert
+        assertEquals(listOf(2L), rows(store).map { it.payamak_id })
     }
 
     @Test

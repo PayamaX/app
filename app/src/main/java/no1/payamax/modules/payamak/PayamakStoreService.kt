@@ -201,7 +201,7 @@ class PayamakStoreService(
 	 * Brings the table in line with the SMS provider. Returns immediately if a sync is running.
 	 *
 	 * Unless [force] is set, nothing is read when every message on the phone is already stored
-	 * under the current rules, as far as the counts tell. Progress is only reported for a forced
+	 * under the current rules, as far as the counts tell, and no write is waiting. Progress is only reported for a forced
 	 * sync or once more than [PROGRESS_MIN_UNCLASSIFIED] messages need classifying.
 	 */
 	suspend fun sync(force: Boolean = false) {
@@ -212,10 +212,12 @@ class PayamakStoreService(
 			rules.ensureLoaded()
 			val fingerprint = rules.rulesFingerprint ?: return
 
+			// Asked before counting: messages still to be written or deleted make the counts wrong.
+			val allWritten = pendingWrites.get() == 0
 			val onPhone = smsSource.countAll() ?: return
 			val stored = queries.count().awaitAsOne()
 			val current = queries.countWithFingerprint(fingerprint).awaitAsOne()
-			if (!force && stored == onPhone.toLong() && current == onPhone.toLong()) {
+			if (!force && allWritten && stored == onPhone.toLong() && current == onPhone.toLong()) {
 				Log.d(TAG, "sync skipped: all $onPhone messages are classified")
 				_syncState.value = SyncState.Done(onPhone, 0, 0, System.currentTimeMillis() - startedAt, System.currentTimeMillis())
 				return
