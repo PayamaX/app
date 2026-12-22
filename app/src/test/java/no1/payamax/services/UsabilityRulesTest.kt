@@ -14,7 +14,7 @@ class UsabilityRulesTest {
     private val context = ContextWrapper(null)
 
     @Test
-    fun `a line like "code 1234" marks a message important`() {
+    fun `a line like -code 1234- marks a message important`() {
         val rule = CodeUsabilityProcessor(context)
         assertEquals(1.0, rule.guess(fromTitle("BANK", "Your login\ncode: 48213"))!!.probability, 0.0)
         assertEquals(1.0, rule.guess(fromTitle("BANK", "OTP : 12345"))!!.probability, 0.0)
