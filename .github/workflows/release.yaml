@@ -47,6 +47,52 @@ jobs:
           java-version: "21"
           distribution: "microsoft"
 
+      # Opens the key the way signing does, so a wrong value fails here and not after the build.
+      - name: Verify the signing key
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ vars.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          cat > "$RUNNER_TEMP/VerifySigningKey.java" <<'JAVA'
+          import java.io.File;
+          import java.io.IOException;
+          import java.security.*;
+          import java.security.cert.X509Certificate;
+          import java.util.HexFormat;
+
+          class VerifySigningKey {
+              public static void main(String[] args) throws Exception {
+                  String alias = System.getenv("SIGNING_KEY_ALIAS");
+                  KeyStore store = null;
+                  try {
+                      store = KeyStore.getInstance(new File(args[0]), System.getenv("SIGNING_STORE_PASSWORD").toCharArray());
+                  } catch (KeyStoreException e) {
+                      fail("SIGNING_KEYSTORE_BASE64 is not a keystore file.");
+                  } catch (IOException e) {
+                      fail("The keystore can't be opened: SIGNING_STORE_PASSWORD is wrong or the file is damaged.");
+                  }
+                  if (!store.isKeyEntry(alias)) fail("The keystore has no key named by SIGNING_KEY_ALIAS.");
+                  try {
+                      store.getKey(alias, System.getenv("SIGNING_KEY_PASSWORD").toCharArray());
+                  } catch (UnrecoverableKeyException e) {
+                      fail("SIGNING_KEY_PASSWORD is wrong.");
+                  }
+                  X509Certificate certificate = (X509Certificate) store.getCertificate(alias);
+                  byte[] sha1 = MessageDigest.getInstance("SHA-1").digest(certificate.getEncoded());
+                  System.out.println("Signing key is usable. Certificate SHA-1: "
+                      + HexFormat.ofDelimiter(":").withUpperCase().formatHex(sha1)
+                      + ", valid until " + certificate.getNotAfter().toInstant());
+              }
+
+              static void fail(String message) {
+                  System.out.println("::error::" + message);
+                  System.exit(1);
+              }
+          }
+          JAVA
+          java "$RUNNER_TEMP/VerifySigningKey.java" "$RUNNER_TEMP/signing.keystore"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
