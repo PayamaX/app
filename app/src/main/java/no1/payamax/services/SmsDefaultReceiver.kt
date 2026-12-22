@@ -37,7 +37,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         val appContext = context.applicationContext
         // The SIM the message came in on. Without it, Android stamps the default SMS SIM on it.
-        val subId = subscriptionIdOf(intent)
+        val subId = subscriptionIdOf(appContext, intent)
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
@@ -185,10 +185,16 @@ class SmsDeliverReceiver : BroadcastReceiver() {
     }
 
     /** The subscription id of the SIM that received the message in [intent]; -1 if it doesn't say. */
-    private fun subscriptionIdOf(intent: Intent): Int = subscriptionIdFrom(
+    private fun subscriptionIdOf(context: Context, intent: Intent): Int = subscriptionIdFrom(
         extra = { key -> if (intent.hasExtra(key)) intent.getIntExtra(key, -1) else null },
         subscriptionOfSlot = { slot ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) SubscriptionManager.getSubscriptionId(slot) else -1
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> SubscriptionManager.getSubscriptionId(slot)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    @Suppress("DEPRECATION")
+                    context.getSystemService(SubscriptionManager::class.java)?.getSubscriptionIds(slot)?.firstOrNull() ?: -1
+                else -> -1
+            }
         }
     )
 
