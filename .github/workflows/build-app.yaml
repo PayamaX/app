@@ -2,23 +2,8 @@ name: Build
 on:
   push:
   workflow_dispatch:
-    inputs:
-      release:
-        description: Create a signed test release instead of a normal build
-        type: boolean
-        default: false
 jobs:
-  # Temporary: GitHub only offers "Run workflow" for files that are on main, and release.yaml is
-  # not there yet. Remove this job and the input above once it is.
-  test-release:
-    if: ${{ inputs.release && github.ref == 'refs/heads/60-app-redesign' }}
-    permissions:
-      contents: write
-    uses: ./.github/workflows/release.yaml
-    secrets: inherit
-
   build:
-    if: ${{ !inputs.release }}
     runs-on: ubuntu-latest
     env:
       # GitHub-hosted runners sometimes reach plugins.gradle.org over a broken IPv6 route.
