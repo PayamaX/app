@@ -1,11 +1,16 @@
 package no1.payamax.composables
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import no1.payamax.utils.toEnglishDigits
+import no1.payamax.utils.toPersianLetters
 import android.content.ContentResolver
-import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +33,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,10 +65,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ConversationRoute
+import no1.payamax.model.conversationIdOf
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.Contact
+import no1.payamax.utils.ContactNameOrder
 import no1.payamax.utils.SmsAddressUtils
+
+/**
+ * Whether a contact matches the search. Names match whatever ي/ی and ك/ک each side was typed
+ * with; numbers are stored in English digits, whatever digits they were typed in.
+ */
+internal fun contactMatches(name: String, phoneNumber: String, query: String): Boolean =
+    name.toPersianLetters().contains(query.toPersianLetters(), ignoreCase = true) ||
+        phoneNumber.contains(query.toEnglishDigits())
 
 data class ContactEntry(
     val contact: Contact,
@@ -135,7 +149,10 @@ fun ComposeMessageScreen(
 
             withContext(Dispatchers.Main) {
                 contactsList.clear()
-                contactsList.addAll(loaded.distinctBy { it.phoneNumber })
+                contactsList.addAll(
+                    loaded.distinctBy { it.phoneNumber }
+                        .sortedWith(compareBy(ContactNameOrder()) { it.contact.name })
+                )
                 isLoadingContacts = false
             }
         }
@@ -154,18 +171,17 @@ fun ComposeMessageScreen(
         } else {
             val q = searchQuery.trim()
             contactsList.filter { entry ->
-                entry.contact.name.contains(q, ignoreCase = true) ||
-                        entry.phoneNumber.contains(q)
+                contactMatches(entry.contact.name, entry.phoneNumber, q)
             }
         }
     }
 
     val isSearchDirectNumber = remember(searchQuery) {
-        val cleaned = SmsAddressUtils.cleanAddress(searchQuery)
+        val cleaned = SmsAddressUtils.cleanAddress(searchQuery.toEnglishDigits())
         SmsAddressUtils.canReplyToAddress(cleaned)
     }
 
-    PayamaxScaffold(
+    PaxScaffold(
         title = stringResource(R.string.compose_new_message),
         navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
         navigationIconContentDescription = stringResource(R.string.nav_back),
@@ -209,6 +225,13 @@ fun ComposeMessageScreen(
                             )
                         },
                         singleLine = true,
+                        // A number reads left to right in Persian too, but stays on the layout's side.
+                        textStyle = if (searchQuery.trimStart().firstOrNull()?.let { it == '+' || it.isDigit() } == true) {
+                            LocalTextStyle.current.copy(
+                                textDirection = TextDirection.Ltr,
+                                textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+                            )
+                        } else LocalTextStyle.current,
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
@@ -239,10 +262,11 @@ fun ComposeMessageScreen(
                         .fillMaxWidth()
                         .padding(horizontal = spacing.medium, vertical = spacing.small)
                         .clickable {
-                            val directNum = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim())
+                            val directNum = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim().toEnglishDigits())
                             navController.navigate(
-                                ThreadConversationRoute(
-                                    address = directNum,
+                                ConversationRoute(
+                                    key = conversationIdOf(directNum).key,
+                                    number = directNum,
                                     title = directNum,
                                     autoFocusInput = true
                                 )
@@ -274,12 +298,12 @@ fun ComposeMessageScreen(
 
                         Column {
                             Text(
-                                text = stringResource(R.string.compose_start_chat_with, searchQuery.trim()),
+                                text = stringResource(R.string.compose_start_chat_with, displayPhoneNumber(searchQuery.trim())),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim()),
+                                text = displayPhoneNumber(SmsAddressUtils.normalizeSmsDestination(searchQuery.trim().toEnglishDigits())),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -340,8 +364,9 @@ fun ComposeMessageScreen(
                                 .clickable {
                                     val destination = SmsAddressUtils.normalizeSmsDestination(entry.phoneNumber)
                                     navController.navigate(
-                                        ThreadConversationRoute(
-                                            address = destination,
+                                        ConversationRoute(
+                                            key = conversationIdOf(destination).key,
+                                            number = destination,
                                             title = entry.contact.name,
                                             autoFocusInput = true
                                         )
@@ -388,7 +413,7 @@ fun ComposeMessageScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = entry.phoneNumber,
+                                    text = displayPhoneNumber(entry.phoneNumber),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -1,0 +1,42 @@
+name: Check version
+on:
+  pull_request:
+    branches: [main]
+    # "edited" also covers a pull request whose base is changed to main.
+    types: [opened, reopened, synchronize, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: Version is higher than main
+    runs-on: ubuntu-latest
+    steps:
+      # The source branch itself, not GitHub's trial merge with main.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Compare versionCode with main
+        run: |
+          file=app/build.gradle.kts
+          git fetch --no-tags --depth=1 origin main
+
+          version_code() {
+            sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' | head -n 1
+          }
+          source_version=$(version_code < "$file")
+          main_version=$(git show "FETCH_HEAD:$file" | version_code)
+
+          if [[ -z "$source_version" || -z "$main_version" ]]; then
+            echo "::error file=$file::Could not read versionCode (source: '$source_version', main: '$main_version')."
+            exit 1
+          fi
+          echo "main: $main_version, source branch: $source_version" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if (( source_version <= main_version )); then
+            echo "::error file=$file::versionCode is $source_version but main has $main_version. Raise it to at least $((main_version + 1))."
+            exit 1
+          fi

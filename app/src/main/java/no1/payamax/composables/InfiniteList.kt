@@ -16,13 +16,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.model.PayamakThread
+import no1.payamax.model.Conversation
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.InstantProviderService
 import no1.payamax.utils.UserPreferences
@@ -51,6 +53,7 @@ fun InfiniteList(
     val instantProvider = remember { InstantProviderService() }
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     val calendarType by userPreferences.calendarType.collectAsState()
+    val now = rememberCurrentTimeMillis()
 
     LazyColumn(
         state = listState,
@@ -82,7 +85,8 @@ fun InfiniteList(
                     onUserCommentChanged?.invoke(msgId, newComment)
                 },
                 calendarType = calendarType,
-                isReported = reportedPayamakIds.contains(msgId)
+                isReported = reportedPayamakIds.contains(msgId),
+                now = now
             )
         }
 
@@ -113,44 +117,52 @@ fun InfiniteList(
 }
 
 @Composable
-fun ThreadInfiniteList(
-    threads: List<PayamakThread>,
+fun ConversationInfiniteList(
+    conversations: List<Conversation>,
     onLoadMore: () -> Unit,
-    onThreadClicked: (PayamakThread) -> Unit,
+    onConversationClicked: (Conversation) -> Unit,
     paddings: PaddingValues = PaddingValues(0.dp),
+    listState: LazyListState = rememberLazyListState(),
+    bottomContentPadding: Dp = 0.dp,
     isLoading: Boolean = false,
     isReportMode: Boolean = false,
     isSelectionMode: Boolean = false,
     selectedKeys: Set<String> = emptySet(),
-    onThreadLongClicked: ((PayamakThread) -> Unit)? = null,
-    onThreadSelectToggle: ((String, Boolean) -> Unit)? = null,
+    onConversationLongClicked: ((Conversation) -> Unit)? = null,
+    onConversationDoubleClicked: ((Conversation) -> Unit)? = null,
+    onConversationSelectToggle: ((String, Boolean) -> Unit)? = null,
     userOpinions: Map<Long, PayamakUsabilityClass> = emptyMap(),
     onUserOpinionChanged: ((Long, PayamakUsabilityClass) -> Unit)? = null,
     userComments: Map<Long, String> = emptyMap(),
     onUserCommentChanged: ((Long, String) -> Unit)? = null,
     reportedPayamakIds: Set<Long> = emptySet(),
+    onDetectionReportClicked: ((Conversation) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
+    val calendarType by userPreferences.calendarType.collectAsState()
+    val now = rememberCurrentTimeMillis()
 
     LazyColumn(
         state = listState,
         modifier = Modifier.padding(paddings),
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
     ) {
         items(
-            items = threads,
+            items = conversations,
             key = { it.key },
-            contentType = { "thread" }
-        ) { thread ->
-            val msgId = thread.latestMessage.pp.id
-            ThreadComposable(
-                thread = thread,
-                onThreadClicked = onThreadClicked,
+            contentType = { "conversation" }
+        ) { conversation ->
+            val msgId = conversation.lastPayamak.pp.id
+            ConversationComposable(
+                conversation = conversation,
+                onConversationClicked = onConversationClicked,
                 isReportMode = isReportMode,
                 isSelectionMode = isSelectionMode,
-                isSelected = selectedKeys.contains(thread.key),
-                onThreadLongClicked = onThreadLongClicked,
+                isSelected = selectedKeys.contains(conversation.key),
+                onConversationLongClicked = onConversationLongClicked,
+                onConversationDoubleClicked = onConversationDoubleClicked,
                 onSelectedToggle = { isChecked ->
-                    onThreadSelectToggle?.invoke(thread.key, isChecked)
+                    onConversationSelectToggle?.invoke(conversation.key, isChecked)
                 },
                 userOpinion = userOpinions[msgId],
                 onUserOpinionChanged = { opinion ->
@@ -160,7 +172,10 @@ fun ThreadInfiniteList(
                 onUserCommentChanged = { comment ->
                     onUserCommentChanged?.invoke(msgId, comment)
                 },
-                isReported = reportedPayamakIds.contains(msgId)
+                isReported = reportedPayamakIds.contains(msgId),
+                now = now,
+                calendarType = calendarType,
+                onDetectionReportClicked = onDetectionReportClicked
             )
         }
 
@@ -183,7 +198,7 @@ fun ThreadInfiniteList(
 
     InfiniteListHandler(
         listState = listState,
-        buffer = 5,
+        buffer = 8,
         isLoading = isLoading
     ) {
         onLoadMore()
@@ -217,13 +232,17 @@ fun InfiniteListHandler(
         }
     }
 
+    // The effect below outlives recompositions, so it must not capture their first values.
+    val currentIsLoading by rememberUpdatedState(isLoading)
+    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+
+    // Loading counts too: when a page arrives and the end is still near, the next page is loaded
+    // at once, and nearing the end during a load isn't missed.
     LaunchedEffect(shouldLoadMore) {
-        snapshotFlow { shouldLoadMore.value }
+        snapshotFlow { shouldLoadMore.value && !currentIsLoading }
             .distinctUntilChanged()
-            .collect { isNearEnd ->
-                if (isNearEnd && !isLoading) {
-                    onLoadMore()
-                }
+            .collect { shouldLoad ->
+                if (shouldLoad) currentOnLoadMore()
             }
     }
 

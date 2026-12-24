@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -22,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,13 +32,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.ColorSchemeExtension
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.InstantProvider
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.utils.CalendarType
-import no1.payamax.utils.UserPreferences
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -45,18 +45,18 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import no1.payamax.utils.toFormattedDateString
-import no1.payamax.utils.toPersianTimeString
-import org.koin.java.KoinJavaComponent.inject
+import no1.payamax.utils.toFormattedTimeString
 
 @Composable
 fun MessageComposable(
     msgValue: ReviewableProcessedPayamak,
     instantProvider: InstantProvider,
     onSelected: (Boolean) -> Unit,
-    onClicked: (Long) -> Unit,
+    /** What a tap does outside selection mode; nothing if null. */
+    onClicked: ((Long) -> Unit)? = null,
     onDesiredResultChanged: () -> Unit,
     isReportMode: Boolean = false,
+    isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClicked: (() -> Unit)? = null,
     userOpinion: PayamakUsabilityClass? = null,
@@ -65,11 +65,13 @@ fun MessageComposable(
     onUserCommentChanged: ((String) -> Unit)? = null,
     calendarType: CalendarType = CalendarType.PERSIAN,
     isReported: Boolean = false,
-    maxBodyLines: Int = 3,
+    maxBodyLines: Int = Int.MAX_VALUE,
+    now: Long = System.currentTimeMillis(),
 ) {
     val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else msgValue.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
+    val inSelectionMode = isReportMode || isSelectionMode
 
     Card(
         modifier = Modifier
@@ -77,10 +79,10 @@ fun MessageComposable(
             .padding(horizontal = spacing.medium, vertical = spacing.extraSmall + 2.dp)
             .combinedClickable(
                 onClick = {
-                    if (isReportMode) {
+                    if (inSelectionMode) {
                         onSelected(!isSelected)
                     } else {
-                        onClicked(msgValue.pp.id)
+                        onClicked?.invoke(msgValue.pp.id)
                     }
                 },
                 onLongClick = {
@@ -89,13 +91,16 @@ fun MessageComposable(
             ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isReportMode && isSelected)
+            containerColor = if (inSelectionMode && isSelected)
                 MaterialTheme.colorScheme.surfaceVariant
             else
                 MaterialTheme.colorScheme.surfaceContainerHigh
         ),
-        border = if (isReportMode && isSelected)
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        border = if (inSelectionMode && isSelected)
+            BorderStroke(
+                1.5.dp,
+                if (isReportMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
         else
             null,
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -114,7 +119,7 @@ fun MessageComposable(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    if (isReportMode) {
+                    if (inSelectionMode) {
                         Checkbox(
                             checked = isSelected,
                             onCheckedChange = { onSelected(it) },
@@ -129,27 +134,24 @@ fun MessageComposable(
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = msgValue.pp.payamak.origin.displayable().take(1),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = strokeColor,
-                                fontWeight = FontWeight.Bold
-                            )
+                            DefaultAvatar(color = strokeColor, size = 22.dp)
                         }
                     }
 
                     Spacer(modifier = Modifier.width(spacing.small + 2.dp))
 
                     Column {
-                        Text(
+                        OriginText(
                             text = msgValue.pp.payamak.origin.displayable(),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(spacing.extraSmall))
-                        PersianDateTimeChips(timeInMillis = msgValue.pp.payamak.received, calendarType = calendarType)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        RelativeTimeText(
+                            timeInMillis = msgValue.pp.payamak.received,
+                            now = now,
+                            calendarType = calendarType
+                        )
                     }
                 }
 
@@ -162,21 +164,28 @@ fun MessageComposable(
                     if (isReported) {
                         ReportedPayamakIcon()
                     }
-                    UsabilityPill(usabilityClass = usabilityClass)
+                    UsabilityPill(
+                        usabilityClass = usabilityClass,
+                        onClick = if (!inSelectionMode && onClicked != null) {
+                            { onClicked(msgValue.pp.id) }
+                        } else null
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(spacing.mediumSmall))
 
-            Text(
+            DirectionalText(
                 text = msgValue.pp.payamak.body,
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                fontFamily = messageFontOf(msgValue.pp.payamak.isOutgoing),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (isReportMode && isSelected) Int.MAX_VALUE else maxBodyLines,
                 overflow = if ((isReportMode && isSelected) || maxBodyLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis
             )
 
-            if (isReportMode && isSelected) {
+            if (isReportMode) {
                 Spacer(modifier = Modifier.height(spacing.mediumSmall))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(spacing.small))
@@ -201,7 +210,7 @@ fun MessageComposable(
                     ) {
                         val percent = (msgValue.pp.usability.rate.probability * 100).toInt()
                         Text(
-                            text = "${getUsabilityPersianTitle(systemClass)} ($percent%)",
+                            text = "${getUsabilityTitle(systemClass)} ($percent%)",
                             modifier = Modifier.padding(horizontal = spacing.small + 2.dp, vertical = spacing.extraSmall - 1.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = sysText
@@ -235,7 +244,7 @@ fun MessageComposable(
                             FilterChip(
                                 selected = isChipSelected,
                                 onClick = { onUserOpinionChanged?.invoke(clazz) },
-                                label = { Text(getUsabilityPersianTitle(clazz)) },
+                                label = { Text(getUsabilityTitle(clazz)) },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = chipBg,
@@ -281,6 +290,7 @@ fun PersianDateTimeChips(
     modifier: Modifier = Modifier
 ) {
     val spacing = MaterialTheme.spacing
+    val language = currentAppLanguage()
 
     Row(
         modifier = modifier,
@@ -299,11 +309,11 @@ fun PersianDateTimeChips(
                 horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
             ) {
                 Text(
-                    text = if (calendarType == CalendarType.PERSIAN) "📅" else "📆",
+                    text = if (calendarType.resolvedFor(language) == CalendarType.PERSIAN) "📅" else "📆",
                     fontSize = 11.sp
                 )
                 Text(
-                    text = timeInMillis.toFormattedDateString(calendarType),
+                    text = formattedDateString(timeInMillis, calendarType),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -326,7 +336,7 @@ fun PersianDateTimeChips(
                     fontSize = 11.sp
                 )
                 Text(
-                    text = timeInMillis.toPersianTimeString(),
+                    text = timeInMillis.toFormattedTimeString(language),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -338,7 +348,7 @@ fun PersianDateTimeChips(
 @Composable
 fun ReportedPayamakIcon() {
     Icon(
-        imageVector = Icons.Outlined.Flag,
+        imageVector = ReportIcon,
         contentDescription = stringResource(R.string.report_already_reported),
         modifier = Modifier.size(18.dp),
         tint = MaterialTheme.colorScheme.primary
@@ -346,25 +356,60 @@ fun ReportedPayamakIcon() {
 }
 
 @Composable
-fun UsabilityPill(usabilityClass: PayamakUsabilityClass) {
+fun UsabilityPill(
+    usabilityClass: PayamakUsabilityClass,
+    onClick: (() -> Unit)? = null,
+) {
     val (bgColor, textColor, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f))
-    ) {
-        Text(
-            text = getUsabilityPersianTitle(usabilityClass),
-            modifier = Modifier.padding(horizontal = spacing.small + 2.dp, vertical = spacing.extraSmall),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = textColor
+    val label = getUsabilityTitle(usabilityClass)
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.padding(
+                start = spacing.small + 2.dp,
+                end = if (onClick != null) spacing.small - 2.dp else spacing.small + 2.dp,
+                top = spacing.extraSmall,
+                bottom = spacing.extraSmall
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = textColor
+            )
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = textColor.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+    val detectionReportLabel = stringResource(R.string.detection_report_open)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(999.dp),
+            color = bgColor,
+            border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f)),
+            modifier = Modifier.semantics { contentDescription = "$label – $detectionReportLabel" },
+            content = content
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = bgColor,
+            border = BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f)),
+            content = content
         )
     }
 }
 
 @Composable
-fun getUsabilityPersianTitle(clazz: PayamakUsabilityClass): String {
+fun getUsabilityTitle(clazz: PayamakUsabilityClass): String {
     return when (clazz) {
         PayamakUsabilityClass.Important -> stringResource(R.string.usability_important)
         PayamakUsabilityClass.Usable -> stringResource(R.string.usability_usable)

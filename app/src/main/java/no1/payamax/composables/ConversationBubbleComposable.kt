@@ -1,23 +1,23 @@
 package no1.payamax.composables
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,25 +32,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.ColorSchemeExtension
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.SmsSendStatus
+import androidx.compose.ui.graphics.luminance
+import no1.payamax.theme.IncomingBubbleDark
+import no1.payamax.theme.IncomingBubbleLight
+import no1.payamax.theme.OnIncomingBubbleDark
+import no1.payamax.theme.OnIncomingBubbleLight
+import no1.payamax.theme.OnOutgoingBubbleDark
+import no1.payamax.theme.OnOutgoingBubbleLight
+import no1.payamax.theme.OutgoingBubbleDark
+import no1.payamax.theme.OutgoingBubbleLight
 import no1.payamax.utils.CalendarType
-import no1.payamax.utils.toFormattedDateString
-import no1.payamax.utils.toPersianTimeString
+import no1.payamax.utils.toFormattedTimeString
 
 @Composable
 fun ConversationBubbleComposable(
     message: ReviewableProcessedPayamak,
-    isReportMode: Boolean,
+    isSelectionMode: Boolean,
     isSelected: Boolean,
     calendarType: CalendarType,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onRetryClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The SIM the message went through, shown opposite its time; nothing if null. */
+    simLabel: String? = null,
 ) {
     val isOutgoing = message.pp.payamak.isOutgoing
     val spacing = MaterialTheme.spacing
@@ -63,16 +73,18 @@ fun ConversationBubbleComposable(
         AbsoluteRoundedCornerShape(topLeft = 18.dp, topRight = 18.dp, bottomLeft = 4.dp, bottomRight = 18.dp)
     }
 
+    // Blue bubbles, in shades that suit the light or dark theme in use.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val containerColor = when {
-        isReportMode && isSelected -> MaterialTheme.colorScheme.surfaceVariant
-        isOutgoing -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isSelectionMode && isSelected -> MaterialTheme.colorScheme.surfaceVariant
+        isOutgoing -> if (dark) OutgoingBubbleDark else OutgoingBubbleLight
+        else -> if (dark) IncomingBubbleDark else IncomingBubbleLight
     }
 
-    val textColor = if (isOutgoing) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val textColor = when {
+        isSelectionMode && isSelected -> MaterialTheme.colorScheme.onSurface
+        isOutgoing -> if (dark) OnOutgoingBubbleDark else OnOutgoingBubbleLight
+        else -> if (dark) OnIncomingBubbleDark else OnIncomingBubbleLight
     }
 
     val bubbleAlignment = if (isOutgoing) AbsoluteAlignment.Right else AbsoluteAlignment.Left
@@ -87,8 +99,8 @@ fun ConversationBubbleComposable(
             shape = bubbleShape,
             color = containerColor,
             tonalElevation = if (isOutgoing) 1.dp else 2.dp,
-            border = if (isReportMode && isSelected) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            border = if (isSelectionMode && isSelected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.error)
             } else if (!isOutgoing && usabilityClass == PayamakUsabilityClass.Spam) {
                 BorderStroke(1.dp, strokeColor.copy(alpha = 0.5f))
             } else {
@@ -102,7 +114,10 @@ fun ConversationBubbleComposable(
                 )
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                // As wide as its widest child, so that the body can fill it.
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .width(IntrinsicSize.Max)
             ) {
                 if (!isOutgoing && usabilityClass == PayamakUsabilityClass.Spam) {
                     Surface(
@@ -111,7 +126,7 @@ fun ConversationBubbleComposable(
                         modifier = Modifier.padding(bottom = 6.dp)
                     ) {
                         Text(
-                            text = getUsabilityPersianTitle(usabilityClass),
+                            text = getUsabilityTitle(usabilityClass),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = strokeColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -119,34 +134,42 @@ fun ConversationBubbleComposable(
                     }
                 }
 
-                Text(
+                DirectionalText(
                     text = message.pp.payamak.body,
+                    // Lines of both directions reach their own edge of the bubble.
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    fontFamily = messageFontOf(isOutgoing),
                     color = textColor
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = if (simLabel != null) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (simLabel != null) {
+                        Text(
+                            text = simLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = textColor.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Takes the room the time leaves, so the time stays at the far side.
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                    }
+                    val language = currentAppLanguage()
                     Text(
-                        text = "${message.pp.payamak.received.toFormattedDateString(calendarType)}  ${message.pp.payamak.received.toPersianTimeString()}",
+                        text = "${formattedDateString(message.pp.payamak.received, calendarType)}  ${message.pp.payamak.received.toFormattedTimeString(language)}",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = textColor.copy(alpha = 0.7f)
                     )
 
                     if (isOutgoing) {
                         when (message.sendStatus) {
-                            SmsSendStatus.SENDING -> {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(12.dp),
-                                    strokeWidth = 1.5.dp,
-                                    color = textColor.copy(alpha = 0.7f)
-                                )
-                            }
                             SmsSendStatus.FAILED -> {
                                 Icon(
                                     imageVector = Icons.Default.ErrorOutline,
@@ -157,19 +180,16 @@ fun ConversationBubbleComposable(
                                         .combinedClickable(onClick = onRetryClick)
                                 )
                             }
-                            SmsSendStatus.SENT -> {
+                            SmsSendStatus.NONE -> Unit
+                            else -> {
+                                // The bubble's own text color: the theme color would vanish on blue.
                                 Text(
-                                    text = "✓✓",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            SmsSendStatus.NONE -> {
-                                Text(
-                                    text = "✓",
-                                    fontSize = 11.sp,
-                                    color = textColor.copy(alpha = 0.7f)
+                                    text = stringResource(sendStatusLabel(message.sendStatus)),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = if (message.sendStatus == SmsSendStatus.DELIVERED) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = textColor.copy(alpha = if (message.sendStatus == SmsSendStatus.SENDING) 0.6f else 0.85f)
                                 )
                             }
                         }
@@ -192,4 +212,12 @@ fun ConversationBubbleComposable(
             }
         }
     }
+}
+
+/** The label under an outgoing message for its [status]: sending, sent or delivered. */
+@androidx.annotation.StringRes
+fun sendStatusLabel(status: SmsSendStatus): Int = when (status) {
+    SmsSendStatus.DELIVERED -> R.string.sms_status_delivered
+    SmsSendStatus.SENT -> R.string.sms_status_sent
+    else -> R.string.sms_status_sending
 }

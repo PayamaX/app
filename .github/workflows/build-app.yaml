@@ -9,13 +9,46 @@ jobs:
       # GitHub-hosted runners sometimes reach plugins.gradle.org over a broken IPv6 route.
       JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     steps:
+      # This job doesn't use the prod environment, so any signing secret it sees is a repository or
+      # organization secret, which every branch can read.
+      - name: Check that only main can use the signing keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD != '' }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD != '' }}
+        run: |
+          exposed=0
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD; do
+            if [[ "${!name}" == true ]]; then
+              echo "::error::$name is readable from every branch. Keep it only in the prod environment."
+              exposed=1
+            fi
+          done
+
+          prod="repos/$GITHUB_REPOSITORY/environments/prod"
+          if ! custom=$(gh api "$prod" --jq '.deployment_branch_policy.custom_branch_policies // false') ||
+             ! others=$(gh api --paginate "$prod/deployment-branch-policies" \
+               --jq '.branch_policies[] | select(.name != "main" or .type != "branch") | "\(.type) \(.name)"'); then
+            echo "::error::Could not read which branches may use the prod environment."
+            exit 1
+          fi
+          if [[ "$custom" != true ]]; then
+            echo "::error::The prod environment is not limited to selected branches. Allow only main."
+            exposed=1
+          elif [[ -n "$others" ]]; then
+            echo "::error::The prod environment also allows: ${others//$'\n'/, }. Allow only main."
+            exposed=1
+          fi
+          exit "$exposed"
+
       - uses: actions/checkout@v5
 
       - name: Setup JDK 21
         uses: actions/setup-java@v5
         with:
-          java-version: '21'
-          distribution: 'microsoft'
+          java-version: "21"
+          distribution: "microsoft"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6

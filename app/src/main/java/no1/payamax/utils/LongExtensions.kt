@@ -1,44 +1,52 @@
 package no1.payamax.utils
 
+import no1.payamax.R
 import no1.payamax.utils.calendar.PersianCalendar
-import no1.payamax.utils.calendar.PersianCalendarConstants
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-private val persianTimeZone: TimeZone = TimeZone.getTimeZone("Asia/Tehran")
+private val tehranTimezone: TimeZone = TimeZone.getTimeZone("Asia/Tehran")
 
-fun Long.dayOfWeek(): String {
-    val calendar = Calendar.getInstance(persianTimeZone, Locale.ENGLISH)
+/** [getStringArray] gives a string array resource in the language of the name. */
+fun Long.dayOfWeek(getStringArray: (Int) -> Array<String>): String {
+    val calendar = Calendar.getInstance(tehranTimezone, Locale.ENGLISH)
     calendar.timeInMillis = this
-    return PersianCalendarConstants.persianWeekDays[calendar.get(Calendar.DAY_OF_WEEK) % 7]
+    return getStringArray(R.array.weekdays)[calendar.get(Calendar.DAY_OF_WEEK) % 7]
 }
 
-fun Long.toFormattedDateString(calendarType: CalendarType = CalendarType.PERSIAN): String {
-    return when (calendarType) {
-        CalendarType.PERSIAN -> toPersianDateString()
-        CalendarType.GREGORIAN -> toGregorianDateString()
+/**
+ * Date with its weekday first, e.g. "شنبه ۱۵ آذر ۱۴۰۵" or "Saturday 15 Azar 1405". [getStringArray] gives
+ * a string array resource in [language].
+ */
+fun Long.toFormattedDateString(
+    calendarType: CalendarType = CalendarType.PERSIAN,
+    language: AppLanguage = AppLanguage.PERSIAN,
+    getStringArray: (Int) -> Array<String>,
+): String {
+    val date = when (calendarType.resolvedFor(language)) {
+        CalendarType.GREGORIAN -> toGregorianDateString(language, getStringArray)
+        else -> toPersianDateString(language, getStringArray)
     }
+    return "${dayOfWeek(getStringArray)} $date"
 }
 
-fun Long.toGregorianDateString(): String {
-    val calendar = Calendar.getInstance(persianTimeZone)
+/** [getStringArray] gives a string array resource in [language]. */
+fun Long.toGregorianDateString(language: AppLanguage = AppLanguage.PERSIAN, getStringArray: (Int) -> Array<String>): String {
+    val calendar = Calendar.getInstance(tehranTimezone)
     calendar.timeInMillis = this
 
     val year = calendar.get(Calendar.YEAR)
     val month = calendar.get(Calendar.MONTH)
     val day = calendar.get(Calendar.DAY_OF_MONTH)
 
-    val gregorianPersianMonths = arrayOf(
-        "ژانویه", "فوریه", "مارس", "آوریل", "می", "ژوئن",
-        "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
-    )
-    val monthName = gregorianPersianMonths.getOrElse(month) { "" }
-    return "$day $monthName $year".toPersianDigits()
+    val monthName = getStringArray(R.array.gregorian_months)[month]
+    return "$day $monthName $year".localizedDigits(language)
 }
 
-fun Long.toPersianDateString(): String {
-    val calendar = Calendar.getInstance(persianTimeZone)
+/** [getStringArray] gives a string array resource in [language]. */
+fun Long.toPersianDateString(language: AppLanguage = AppLanguage.PERSIAN, getStringArray: (Int) -> Array<String>): String {
+    val calendar = Calendar.getInstance(tehranTimezone)
     calendar.timeInMillis = this
 
     val gYear = calendar.get(Calendar.YEAR)
@@ -48,27 +56,18 @@ fun Long.toPersianDateString(): String {
     val pc = PersianCalendar()
     val (pYear, pMonth, pDay) = pc.gregorianToPersian(gYear, gMonth, gDay)
 
-    val monthName = PersianCalendarConstants.persianMonthNames[pMonth]
-    return "$pDay $monthName $pYear".toPersianDigits()
+    val monthName = getStringArray(R.array.persian_months)[pMonth]
+    return "$pDay $monthName $pYear".localizedDigits(language)
 }
 
-fun Long.toPersianTimeString(): String {
-    val calendar = Calendar.getInstance(persianTimeZone)
+fun Long.toFormattedTimeString(language: AppLanguage = AppLanguage.PERSIAN): String {
+    val calendar = Calendar.getInstance(tehranTimezone)
     calendar.timeInMillis = this
 
     val hour = calendar.get(Calendar.HOUR_OF_DAY)
     val minute = calendar.get(Calendar.MINUTE)
 
     val timeStr = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
-    return timeStr.toPersianDigits()
+    return timeStr.localizedDigits(language)
 }
 
-fun String.toPersianDigits(): String {
-    val englishDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
-    val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
-    var result = this
-    for (i in 0..9) {
-        result = result.replace(englishDigits[i], persianDigits[i])
-    }
-    return result
-}

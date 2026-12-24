@@ -1,21 +1,33 @@
 package no1.payamax.services
 
 import no1.payamax.contracts.PayamakUsabilityClass
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SmsNotificationPolicyTest {
 
     @Test
-    fun shouldNotify_returnsTrue_forImportantUsableAndUnknown() {
-        assertTrue(SmsNotificationManager.shouldNotify(PayamakUsabilityClass.Important))
-        assertTrue(SmsNotificationManager.shouldNotify(PayamakUsabilityClass.Usable))
-        assertTrue(SmsNotificationManager.shouldNotify(PayamakUsabilityClass.Unknown))
+    fun `when a message is classified, then only important and usable ones notify`() {
+        // Arrange
+        val classes = PayamakUsabilityClass.entries
+
+        // Act
+        val notified = classes.filter { SmsNotificationManager.shouldNotify(it) }
+
+        // Assert
+        assertEquals(listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable), notified)
     }
 
     @Test
-    fun shouldNotify_returnsFalse_forSpam() {
-        assertFalse(SmsNotificationManager.shouldNotify(PayamakUsabilityClass.Spam))
+    fun `when a message could not be classified, then it notifies`() {
+        // Arrange
+        val usabilityClass: PayamakUsabilityClass? = null
+
+        // Act
+        val notifies = SmsNotificationManager.shouldNotify(usabilityClass)
+
+        // Assert
+        assertTrue(notifies)
     }
 }

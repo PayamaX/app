@@ -17,3 +17,10 @@ VALUES (:origin, :rank, :source, :position, :last_synced, :global_id);
 
 delete:
 DELETE FROM RankedOriginEntity WHERE global_id = :global_id;
+
+-- The senders ranked from one source, newest first.
+listBySource:
+SELECT * FROM RankedOriginEntity WHERE source = :source ORDER BY last_synced DESC;
+
+deleteById:
+DELETE FROM RankedOriginEntity WHERE id = :id;

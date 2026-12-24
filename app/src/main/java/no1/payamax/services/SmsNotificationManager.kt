@@ -12,30 +12,10 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.utils.DefaultSmsHelper
-
-data class IncomingSmsEvent(
-    val id: Long,
-    val address: String,
-    val body: String,
-    val timestamp: Long,
-    val usabilityClass: PayamakUsabilityClass
-)
-
-object IncomingSmsEventBus {
-    private val _events = MutableSharedFlow<IncomingSmsEvent>(extraBufferCapacity = 16)
-    val events: SharedFlow<IncomingSmsEvent> = _events.asSharedFlow()
-
-    fun emit(event: IncomingSmsEvent) {
-        _events.tryEmit(event)
-    }
-}
 
 object SmsNotificationManager {
 
@@ -46,13 +26,16 @@ object SmsNotificationManager {
 
     /**
      * Determines whether an incoming SMS should trigger a user notification.
-     * Only Important, Usable, and Unknown categories are notified; Spam is always silenced.
+     * Only Important and Usable are notified; Unknown and Spam are silent, as they are listed under
+     * "other messages". Null means the message could not be classified: that is notified, so that an
+     * error never hides a message.
      */
-    fun shouldNotify(usabilityClass: PayamakUsabilityClass): Boolean {
+    fun shouldNotify(usabilityClass: PayamakUsabilityClass?): Boolean {
         return when (usabilityClass) {
             PayamakUsabilityClass.Important,
             PayamakUsabilityClass.Usable,
-            PayamakUsabilityClass.Unknown -> true
+            null -> true
+            PayamakUsabilityClass.Unknown,
             PayamakUsabilityClass.Spam -> false
         }
     }
@@ -67,9 +50,7 @@ object SmsNotificationManager {
         val manager = (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
             ?: return
 
-        val existing = manager.getNotificationChannel(CHANNEL_ID_INCOMING_SMS)
-        if (existing != null) return
-
+        // For an existing channel this only updates its name and description; the user's settings stay.
         val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -98,7 +79,7 @@ object SmsNotificationManager {
         displayName: String,
         body: String,
         timestamp: Long,
-        usabilityClass: PayamakUsabilityClass
+        usabilityClass: PayamakUsabilityClass?
     ) {
         if (!DefaultSmsHelper.isDefaultSmsApp(context)) {
             Log.d(TAG, "Skipping notification because PayamaX is not the default SMS app")
@@ -106,7 +87,7 @@ object SmsNotificationManager {
         }
 
         if (!shouldNotify(usabilityClass)) {
-            Log.d(TAG, "Skipping notification for Spam message from '$address'")
+            Log.d(TAG, "Skipping notification for $usabilityClass message from '$address'")
             return
         }
 

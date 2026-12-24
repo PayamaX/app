@@ -1,5 +1,7 @@
 package no1.payamax.composables
 
+import androidx.compose.material.icons.outlined.Dialpad
+import no1.payamax.utils.PhoneDigits
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,20 +20,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Sync
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import no1.payamax.modules.payamak.PayamakStoreContract
+import no1.payamax.modules.payamak.SyncState
+import no1.payamax.utils.localizedDigits
+import org.koin.java.KoinJavaComponent
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarRate
+import no1.payamax.utils.AppStore
+import no1.payamax.utils.WEBSITE_URL
+import no1.payamax.utils.installedFromStore
+import no1.payamax.utils.openFirst
+import no1.payamax.utils.rateTargets
+import no1.payamax.utils.shareText
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.spacing
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.CalendarType
 import no1.payamax.utils.ThemeMode
@@ -54,22 +72,30 @@ import org.koin.java.KoinJavaComponent.inject
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     onReplayOnboarding: (() -> Unit)? = null
 ) {
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     val currentThemeMode by userPreferences.themeMode.collectAsState()
     val currentCalendarType by userPreferences.calendarType.collectAsState()
+    val currentPhoneDigits by userPreferences.phoneDigits.collectAsState()
     val currentAppLanguage by userPreferences.appLanguage.collectAsState()
-    val currentHttpLogging by userPreferences.httpLoggingEnabled.collectAsState()
     val spacing = MaterialTheme.spacing
 
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var showCalendarSheet by remember { mutableStateOf(false) }
+    var showDigitsSheet by remember { mutableStateOf(false) }
+    val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
+    val syncState by payamakStore.syncState.collectAsState()
+    val context = LocalContext.current
+    val resyncStarted = stringResource(R.string.resync_messages_started)
 
-    PayamaxScaffold(
+    PaxScaffold(
         title = stringResource(R.string.profile_settings_title),
-        modifier = modifier
+        modifier = modifier,
+        navigationIcon = if (onBack != null) Icons.AutoMirrored.Filled.ArrowBack else null,
+        onNavigationIconClick = onBack
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -164,16 +190,30 @@ fun ProfileScreen(
                         title = stringResource(R.string.calendar_settings_title),
                         icon = Icons.Outlined.CalendarMonth,
                         valueText = when (currentCalendarType) {
+                            CalendarType.LANGUAGE_DEFAULT -> stringResource(R.string.calendar_language_default)
                             CalendarType.PERSIAN -> stringResource(R.string.calendar_persian)
                             CalendarType.GREGORIAN -> stringResource(R.string.calendar_gregorian)
                         },
                         onClick = { showCalendarSheet = true }
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // Phone number digits ProfileItem
+                    ProfileItem(
+                        title = stringResource(R.string.phone_digits_settings_title),
+                        icon = Icons.Outlined.Dialpad,
+                        valueText = when (currentPhoneDigits) {
+                            PhoneDigits.LANGUAGE_DEFAULT -> stringResource(R.string.phone_digits_language_default)
+                            PhoneDigits.PERSIAN -> stringResource(R.string.phone_digits_persian)
+                            PhoneDigits.ENGLISH -> stringResource(R.string.phone_digits_english)
+                        },
+                        onClick = { showDigitsSheet = true }
+                    )
                 }
             }
 
-            // Section 2: Developer / Debug Settings
-            SectionHeader(title = stringResource(R.string.section_developer))
+            // Section: Messages
+            SectionHeader(title = stringResource(R.string.section_messages))
 
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -182,33 +222,47 @@ fun ProfileScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
+                val running = syncState as? SyncState.Running
+                ProfileItem(
+                    title = stringResource(R.string.resync_messages_title),
+                    icon = Icons.Outlined.Sync,
+                    // Reads every message again and classifies those whose verdict is missing or outdated.
+                    valueText = running?.let {
+                        stringResource(R.string.resync_messages_progress, it.processed, it.total)
+                            .localizedDigits(currentAppLanguage)
+                    },
+                    onClick = {
+                        if (running == null) {
+                            payamakStore.startSync(force = true)
+                            Toast.makeText(context, resyncStarted, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
+
+            // Section 2: Developer / Debug Settings
+            if (onReplayOnboarding != null) {
+                SectionHeader(title = stringResource(R.string.section_developer))
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     ProfileItem(
-                        title = stringResource(R.string.http_logging_title),
-                        icon = Icons.Outlined.BugReport,
-                        showChevron = false,
-                        trailingContent = {
-                            Switch(
-                                checked = currentHttpLogging,
-                                onCheckedChange = { userPreferences.setHttpLoggingEnabled(it) }
-                            )
+                        title = stringResource(R.string.replay_onboarding_title),
+                        icon = Icons.Outlined.Info,
+                        onClick = {
+                            userPreferences.setOnboardingCompleted(false)
+                            onReplayOnboarding()
                         }
                     )
-                    if (onReplayOnboarding != null) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                        ProfileItem(
-                            title = stringResource(R.string.replay_onboarding_title),
-                            icon = Icons.Outlined.Info,
-                            onClick = {
-                                userPreferences.setOnboardingCompleted(false)
-                                onReplayOnboarding()
-                            }
-                        )
-                    }
                 }
             }
 
-            // Section 2: About App Info
+            // Section 3: About App Info
             SectionHeader(title = stringResource(R.string.section_about))
 
             Card(
@@ -253,8 +307,17 @@ fun ProfileScreen(
                     Text(text = stringResource(R.string.about_feature_3), style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(spacing.extraSmall))
                     Text(text = stringResource(R.string.about_feature_4), style = MaterialTheme.typography.bodySmall)
+
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+
+                    ShareAndRateButtons()
                 }
             }
+
+            SectionHeader(title = stringResource(R.string.section_third_party))
+            ThirdPartyLibrariesCard()
         }
 
         // Bottom Sheets
@@ -285,10 +348,25 @@ fun ProfileScreen(
             )
         }
 
+        if (showDigitsSheet) {
+            SelectionBottomSheet(
+                title = stringResource(R.string.phone_digits_settings_title),
+                options = listOf(
+                    PhoneDigits.LANGUAGE_DEFAULT to stringResource(R.string.phone_digits_language_default),
+                    PhoneDigits.PERSIAN to stringResource(R.string.phone_digits_persian),
+                    PhoneDigits.ENGLISH to stringResource(R.string.phone_digits_english)
+                ),
+                selectedOption = currentPhoneDigits,
+                onOptionSelected = { userPreferences.setPhoneDigits(it) },
+                onDismissRequest = { showDigitsSheet = false }
+            )
+        }
+
         if (showCalendarSheet) {
             SelectionBottomSheet(
                 title = stringResource(R.string.calendar_settings_title),
                 options = listOf(
+                    CalendarType.LANGUAGE_DEFAULT to stringResource(R.string.calendar_language_default),
                     CalendarType.PERSIAN to stringResource(R.string.calendar_persian),
                     CalendarType.GREGORIAN to stringResource(R.string.calendar_gregorian)
                 ),
@@ -296,6 +374,44 @@ fun ProfileScreen(
                 onOptionSelected = { userPreferences.setCalendarType(it) },
                 onDismissRequest = { showCalendarSheet = false }
             )
+        }
+    }
+}
+
+/** Share PaX's download page, and rate it in the store it was installed from. */
+@Composable
+private fun ShareAndRateButtons() {
+    val context = LocalContext.current
+    val spacing = MaterialTheme.spacing
+    val store = remember { installedFromStore(context) }
+    val shareMessage = stringResource(R.string.about_share_message, WEBSITE_URL)
+    val shareTitle = stringResource(R.string.about_share)
+    val rateLabel = stringResource(
+        when (store) {
+            AppStore.GooglePlay -> R.string.about_rate_play
+            AppStore.CafeBazaar -> R.string.about_rate_bazaar
+            null -> R.string.about_rate
+        }
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        FilledTonalButton(
+            onClick = { shareText(context, shareMessage, shareTitle) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(spacing.small))
+            Text(shareTitle, maxLines = 1)
+        }
+        Button(
+            onClick = { openFirst(context, rateTargets(store)) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Outlined.StarRate, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(spacing.small))
+            Text(rateLabel, maxLines = 1)
         }
     }
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app logo in the 240dp splash icon: the envelope stays inside the 160dp circle Android shows. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/pax_logo"
+    android:inset="42dp" />

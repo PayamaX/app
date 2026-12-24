@@ -14,8 +14,10 @@ import no1.payamax.db.RankedOriginEntity
 import no1.payamax.enums.OriginRankSource
 import no1.payamax.hasValue
 import no1.payamax.modules.rankedorigin.RankedOriginContract
+import no1.payamax.utils.isUsable
 
-class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContract, private val context: Context) : PayamakUsabilityRuleContract {
+class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContract, private val context: Context) :
+    PayamakUsabilityRuleContract {
     override val name: String
         get() = context.getString(R.string.rankedorigin)
 
@@ -25,18 +27,13 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
     init {
         scope.launch {
             rankedOriginProvider.itemsFlow().collect { list ->
-                origins.value = list
+                publish(list)
             }
         }
     }
 
-    /**
-     * Synchronously reloads the in-memory ranked origins cache from SQLite.
-     * Ensures background receivers (cold start) and immediate post-upsert UI re-detection
-     * always evaluate against the latest user overrides.
-     */
-    suspend fun ensureLoaded() {
-        origins.value = rankedOriginProvider.cachedEntries()
+    private fun publish(list: List<RankedOriginEntity>) {
+        origins.value = list
     }
 
     fun hasUserOverride(payamak: Payamak): Boolean {
@@ -47,10 +44,10 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
     private fun findRelatedOrigins(payamak: Payamak): List<RankedOriginEntity> {
         val title = payamak.origin.title
         val number = payamak.origin.number
-        return if (title.hasValue && title != null) {
+        return if (title.isUsable()) {
             origins.value.filter { title.equals(it.origin, ignoreCase = true) }
-        } else if (number.hasValue && number != null) {
-            origins.value.filter { it.origin.endsWith(number.main.toString()) }
+		} else if (number.hasValue) {
+            origins.value.filter { it.origin.endsWith(number!!.main.toString()) }
         } else {
             listOf()
         }

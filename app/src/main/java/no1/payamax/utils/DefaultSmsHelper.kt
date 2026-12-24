@@ -9,12 +9,16 @@ import android.provider.Telephony
 object DefaultSmsHelper {
 
     fun isDefaultSmsApp(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = context.getSystemService(RoleManager::class.java)
-            roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
-        } else {
-            val defaultPackage = Telephony.Sms.getDefaultSmsPackage(context)
-            defaultPackage == context.packageName
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = context.getSystemService(RoleManager::class.java)
+                roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+            } else {
+                val defaultPackage = Telephony.Sms.getDefaultSmsPackage(context)
+                defaultPackage == context.packageName
+            }
+        } catch (_: Throwable) {
+            false
         }
     }
 

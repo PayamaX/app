@@ -61,4 +61,4 @@ If this policy changes, the updated version will be posted at the same address w
 
 ## Contact
 
-Questions or deletion requests: [px@no1.ir](mailto:px@no1.ir)
+Questions or deletion requests: [pax@no1.ir](mailto:pax@no1.ir)

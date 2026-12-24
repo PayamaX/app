@@ -1,14 +1,11 @@
 package no1.payamax.model
 
-enum class SmsSendStatus {
-    NONE,
-    SENDING,
-    SENT,
-    FAILED
-}
+import no1.payamax.utils.SimCard
 
 data class ReviewableProcessedPayamak(
     val pp: ProcessedPayamakModel,
     var selected: Boolean,
-    val sendStatus: SmsSendStatus = SmsSendStatus.NONE
+    val sendStatus: SmsSendStatus = SmsSendStatus.NONE,
+    /** The SIM the message went through, as stored with it. */
+    val sim: SimCard? = null,
 )

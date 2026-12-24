@@ -10,6 +10,7 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
+import no1.payamax.db.PayamakEntity
 import no1.payamax.db.PayamaxDatabase
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.enums.OriginRankSource
@@ -37,6 +38,8 @@ class PayamakReportServiceTest {
             upserted.add(Triple(origin, rank, source))
         }
         override suspend fun sync() {}
+        override fun userItemsFlow() = flowOf(emptyList<RankedOriginEntity>())
+        override suspend fun remove(id: Long) {}
     }
     private val engine = UsabilityProcessorEngine(emptyList())
 
@@ -44,11 +47,16 @@ class PayamakReportServiceTest {
     fun setup() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         PayamaxDatabase.Schema.synchronous().create(driver)
-        database = PayamaxDatabase(driver, RankedOriginEntity.Adapter(EnumColumnAdapter()))
+        database = PayamaxDatabase(
+            driver = driver,
+            PayamakEntityAdapter = PayamakEntity.Adapter(EnumColumnAdapter(), EnumColumnAdapter()),
+            RankedOriginEntityAdapter = RankedOriginEntity.Adapter(EnumColumnAdapter()),
+        )
     }
 
     @Test
-    fun `privacy settings enforce null body on partial usable reporting`() = runBlocking {
+    fun `when a useful message is shared partially, then its body is left out`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -77,14 +85,14 @@ class PayamakReportServiceTest {
             userComment = "A useful message"
         )
 
-        // Submit with PARTIAL info
+        // Act
         val result = service.submitBatchReport(
             items = listOf(item),
             allowAllSpamInfo = true,
             usableInfoSharingOption = UsableInfoSharingOption.PARTIAL
         )
 
-        // Local DB check
+        // Assert
         val records = database.payamakReportQueries.list().executeAsList()
         assertEquals(1, records.size)
         val record = records.first()
@@ -102,7 +110,8 @@ class PayamakReportServiceTest {
     }
 
     @Test
-    fun `privacy settings allow full body on spam when allowAllSpamInfo is true`() = runBlocking {
+    fun `when all spam info may be shared, then the body of spam is stored`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -131,13 +140,14 @@ class PayamakReportServiceTest {
             userComment = "Spam report"
         )
 
-        // Submit with allowAllSpamInfo = true
+        // Act
         service.submitBatchReport(
             items = listOf(item),
             allowAllSpamInfo = true,
             usableInfoSharingOption = UsableInfoSharingOption.PARTIAL
         )
 
+        // Assert
         val records = database.payamakReportQueries.list().executeAsList()
         assertEquals(1, records.size)
         val record = records.first()
@@ -148,7 +158,8 @@ class PayamakReportServiceTest {
     }
 
     @Test
-    fun `latest report for a payamak is the one reloaded`() = runBlocking {
+    fun `when a message is reported twice, then the latest report is reloaded`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -170,6 +181,7 @@ class PayamakReportServiceTest {
             selected = true
         )
 
+        // Act
         service.submitBatchReport(
             items = listOf(PayamakReportSubmissionItem(message, PayamakUsabilityClass.Spam, "first")),
             allowAllSpamInfo = false,
@@ -182,6 +194,8 @@ class PayamakReportServiceTest {
         )
 
         val saved = service.savedReportsByPayamakId()
+
+        // Assert
         assertEquals(1, saved.size)
         assertEquals("second", saved[5L]?.userComment)
         assertEquals(PayamakUsabilityClass.Important, saved[5L]?.userOpinion)

@@ -1,0 +1,71 @@
+package no1.payamax.vm
+
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import no1.payamax.model.Conversation
+import no1.payamax.model.PayamaksFilter
+import no1.payamax.modules.payamak.PayamakStoreContract
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * Holds the home list while the user is on another screen (a conversation, a message's detection
+ * report, settings). Navigation disposes the home composable, so anything kept in `remember` would
+ * be rebuilt from the top on return and the scroll position would be lost.
+ *
+ * The conversations are read from the stored messages (`PayamakEntity`) with the current
+ * [PayamaksFilter], which includes the search, and follow every change to that table. The list never reads the SMS
+ * provider or classifies messages itself: [store] syncs the provider into the table.
+ */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class HomeViewModel(private val store: PayamakStoreContract) : ViewModel() {
+    private val filter = MutableStateFlow<PayamaksFilter?>(null)
+
+    /** The searched text of the conversations being shown. */
+    private var shownQuery = ""
+
+    /** The conversations to show, newest first; null until they were first read. */
+    val conversations: StateFlow<List<Conversation>?> =
+        filter.filterNotNull()
+            // Waits for a pause in typing, but shows another category at once.
+            .debounce { if (it.bodyQuery == shownQuery) Duration.ZERO else SEARCH_DEBOUNCE_MILLIS.milliseconds }
+            .flatMapLatest {
+                shownQuery = it.bodyQuery
+                store.conversations(it)
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val listState = LazyListState()
+
+    /** ON_RESUME events seen by the home screen; the first one is the screen's own start. */
+    var resumeCount = 0
+
+    fun setFilter(value: PayamaksFilter) {
+        filter.value = value
+    }
+
+    /** Brings the table up to date after returning to the list, such as after re-ranking a sender. */
+    fun onReturned() = store.startSync()
+
+    /** Stores messages that arrived, were sent or were deleted while the list is open. */
+    fun onMessagesChanged() = store.startSync()
+
+    fun markRead(conversation: Conversation) {
+        val latest = conversation.lastPayamak.pp.payamak
+        if (!latest.read) store.markRead(listOf(latest.id))
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MILLIS = 150L
+    }
+}

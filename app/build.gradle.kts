@@ -63,7 +63,7 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 21
+        versionCode = 24
         versionName = "$versionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -75,11 +75,29 @@ android {
         buildConfigField("String", "PAX_AUTH_REALM_URL", javaStringLiteral(envar("PAX_AUTH_REALM_URL", defaultPaxAuthRealmUrl)))
     }
 
+    testOptions {
+        // Lets JVM unit tests call android.util.Log and similar stubs without crashing.
+        unitTests.isReturnDefaultValues = true
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // Shared project debug key, so every machine and CI signs with the same certificate.
+            storeFile = file("debug.keystore")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "true")
         }
         release {
+            buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "false")
             buildConfigField("String", "PAX_API_URL", """"https://api.pax.no1.ir:1443"""")
             buildConfigField("String", "PAX_AUTH_REALM_URL", """"https://auth.pax.no1.ir:1443/realms/pax"""")
             isMinifyEnabled = true
@@ -114,7 +132,8 @@ android {
 }
 
 val signedArtifactStamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyMMddHHmm", Locale.US))
-val signedArtifactSeparator = "\uFF3F"
+// ASCII only: on Windows the device test runner cannot pass other characters to adb.
+val signedArtifactSeparator = "-"
 
 fun ensureDebugKeystore(storeFile: File, storePassword: String, keyAlias: String, keyPassword: String) {
     if (storeFile.isFile) return
@@ -268,7 +287,6 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.okhttp)
     implementation(libs.logging.interceptor)
-    implementation(libs.commons.io)
 
     implementation(libs.androidx.navigation.compose)
 

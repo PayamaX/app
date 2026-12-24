@@ -1,10 +1,13 @@
 package no1.payamax.composables
 
+import no1.payamax.modules.payamak.PayamakStoreContract
+import androidx.compose.material.icons.filled.SimCard
 import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -13,7 +16,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -61,8 +63,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -73,11 +75,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,10 +101,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.core.app.ActivityCompat
@@ -112,28 +119,47 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.PayamaxTheme
+import no1.payamax.theme.BrandBlue
+import no1.payamax.theme.PersianFont
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
+import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.UserPreferences
 import no1.payamax.utils.toPersianDigits
 import org.koin.java.KoinJavaComponent
 import kotlin.math.absoluteValue
+import kotlin.time.Duration.Companion.milliseconds
 
-private const val ONBOARDING_PAGE_COUNT = 4
+// PaX reads and sends SMS only as the default SMS app, so it asks to become it before anything
+// else and never asks for the SMS permissions on their own; the pages after it need it.
+private const val PAGE_LANGUAGE = 0
+private const val PAGE_WELCOME = 1
+private const val PAGE_DEFAULT_SMS = 2
+private const val PAGE_CONTACTS = 3
+private const val PAGE_SIM = 4
+private const val ONBOARDING_PAGE_COUNT = 5
 
 @Composable
-fun OnboardingScreen(navController: NavHostController) {
+fun OnboardingScreen(navController: NavHostController? = null) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     val spacing = MaterialTheme.spacing
+    val isInspectionMode = androidx.compose.ui.platform.LocalInspectionMode.current
 
-    val userPreferences = remember { KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java) }
+    val userPreferences = remember(isInspectionMode) {
+        if (!isInspectionMode) {
+            KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)
+        } else {
+            null
+        }
+    }
 
     val pagerState = rememberPagerState(
         initialPage = 0,
@@ -147,29 +173,29 @@ fun OnboardingScreen(navController: NavHostController) {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun checkSmsGranted(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_SMS
-        ) == PackageManager.PERMISSION_GRANTED
+    fun checkSimGranted(): Boolean = SIM_PERMISSIONS.all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    // Choosing a language recreates the activity; the pager keeps its page through that.
+    val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
+
     var hasContactsPermission by remember { mutableStateOf(checkContactsGranted()) }
-    var hasSmsPermission by remember { mutableStateOf(checkSmsGranted()) }
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
     var isDefaultSmsApp by remember { mutableStateOf(DefaultSmsHelper.isDefaultSmsApp(context)) }
+    var hasSimPermission by remember { mutableStateOf(checkSimGranted()) }
 
     var contactsRequestCount by remember { mutableIntStateOf(0) }
-    var smsNotifRequestCount by remember { mutableIntStateOf(0) }
+    var simRequestCount by remember { mutableIntStateOf(0) }
 
     fun refreshAllStatuses() {
         hasContactsPermission = checkContactsGranted()
-        hasSmsPermission = checkSmsGranted()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
         isDefaultSmsApp = DefaultSmsHelper.isDefaultSmsApp(context)
-        if (isDefaultSmsApp) {
+        hasSimPermission = checkSimGranted()
+        if (isDefaultSmsApp && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -201,9 +227,8 @@ fun OnboardingScreen(navController: NavHostController) {
         if (!hasNotifPermission) {
             NotificationPermissionSession.skippedForSession = true
         }
-        userPreferences.setDismissDefaultSmsPrompt(neverShowAgain = true)
-        userPreferences.setOnboardingCompleted(true)
-        navController.navigate(
+        userPreferences?.setOnboardingCompleted(true)
+        navController?.navigate(
             MessagesRoute(
                 listOf(
                     PayamakUsabilityClass.Important,
@@ -228,22 +253,20 @@ fun OnboardingScreen(navController: NavHostController) {
         refreshAllStatuses()
         if (granted || hasContactsPermission) {
             scope.launch {
-                delay(320L)
-                animateToPageSmoothly(2)
+                delay(320L.milliseconds)
+                animateToPageSmoothly(PAGE_SIM)
             }
         }
     }
 
-    val smsAndNotifLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+    // Asked right after becoming the default SMS app, which is what new messages are shown for.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
     ) {
-        smsNotifRequestCount += 1
         refreshAllStatuses()
-        if (hasSmsPermission && hasNotifPermission) {
-            scope.launch {
-                delay(320L)
-                animateToPageSmoothly(3)
-            }
+        scope.launch {
+            delay(320L.milliseconds)
+            animateToPageSmoothly(PAGE_CONTACTS)
         }
     }
 
@@ -252,8 +275,30 @@ fun OnboardingScreen(navController: NavHostController) {
     ) {
         refreshAllStatuses()
         if (DefaultSmsHelper.isDefaultSmsApp(context)) {
+            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                scope.launch {
+                    delay(350L.milliseconds)
+                    animateToPageSmoothly(PAGE_CONTACTS)
+                }
+            }
+        }
+    }
+
+    val simLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        simRequestCount += 1
+        refreshAllStatuses()
+        // Phone access is required: the app is entered only once it is granted.
+        if (hasSimPermission) {
+            if (!isInspectionMode) {
+                // Messages read before the permission get their SIM's name and number now.
+                KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
+            }
             scope.launch {
-                delay(350L)
+                delay(350L.milliseconds)
                 completeOnboardingAndEnter()
             }
         }
@@ -331,7 +376,8 @@ fun OnboardingScreen(navController: NavHostController) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.CenterStart) {
+                // Equal sides keep the step indicator centered.
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = pagerState.currentPage > 0,
                         enter = fadeIn(tween(220)) + scaleIn(tween(220)),
@@ -376,16 +422,16 @@ fun OnboardingScreen(navController: NavHostController) {
                     )
                 }
 
-                Box(contentAlignment = Alignment.CenterEnd) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage < ONBOARDING_PAGE_COUNT - 1,
+                        visible = pagerState.currentPage in PAGE_WELCOME until PAGE_DEFAULT_SMS,
                         enter = fadeIn(tween(220)),
                         exit = fadeOut(tween(160))
                     ) {
                         TextButton(
                             onClick = {
                                 scope.launch {
-                                    animateToPageSmoothly(ONBOARDING_PAGE_COUNT - 1)
+                                    animateToPageSmoothly(PAGE_DEFAULT_SMS)
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -403,6 +449,9 @@ fun OnboardingScreen(navController: NavHostController) {
             // Animated Horizontal Pager
             HorizontalPager(
                 state = pagerState,
+                // No swiping past the default SMS app page until PaX is the default SMS app.
+                userScrollEnabled = isDefaultSmsApp || pagerState.currentPage < PAGE_DEFAULT_SMS,
+                beyondViewportPageCount = 0,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -435,26 +484,32 @@ fun OnboardingScreen(navController: NavHostController) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         when (page) {
-                            0 -> WelcomeOnboardingPage(
+                            PAGE_LANGUAGE -> LanguageOnboardingPage(
+                                selected = appLanguage,
+                                onSelected = { userPreferences?.setAppLanguage(it) },
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            1 -> ContactsOnboardingPage(
+                            PAGE_WELCOME -> WelcomeOnboardingPage(
+                                haloScale = haloScale,
+                                parallaxProvider = parallaxProvider
+                            )
+
+                            PAGE_CONTACTS -> ContactsOnboardingPage(
                                 isGranted = hasContactsPermission,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            2 -> SmsAndNotifOnboardingPage(
-                                isSmsGranted = hasSmsPermission,
-                                isNotifGranted = hasNotifPermission,
+                            PAGE_DEFAULT_SMS -> DefaultSmsOnboardingPage(
+                                isDefaultSms = isDefaultSmsApp,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            3 -> DefaultSmsOnboardingPage(
-                                isDefaultSms = isDefaultSmsApp,
+                            PAGE_SIM -> SimOnboardingPage(
+                                isGranted = hasSimPermission,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
@@ -512,43 +567,42 @@ fun OnboardingScreen(navController: NavHostController) {
                 val contactsNeedsSettings = !hasContactsPermission &&
                     contactsRequestCount > 0 &&
                     !canShowRationale(context, Manifest.permission.READ_CONTACTS)
-
-                val smsNeedsSettings = !hasSmsPermission &&
-                    smsNotifRequestCount > 0 &&
-                    !canShowRationale(context, Manifest.permission.READ_SMS)
+                // Once Android stops showing its dialog, only the app's settings can grant it.
+                val simNeedsSettings = !hasSimPermission &&
+                    simRequestCount > 0 &&
+                    SIM_PERMISSIONS.none { canShowRationale(context, it) }
 
                 val primaryButtonLabel = when (currentPage) {
-                    0 -> stringResource(R.string.onboarding_get_started)
-                    1 -> when {
+                    PAGE_LANGUAGE -> stringResource(R.string.onboarding_next)
+                    PAGE_WELCOME -> stringResource(R.string.onboarding_get_started)
+                    PAGE_CONTACTS -> when {
                         hasContactsPermission -> stringResource(R.string.onboarding_next)
                         contactsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
                         else -> stringResource(R.string.onboarding_contacts_action)
                     }
-                    2 -> when {
-                        hasSmsPermission && hasNotifPermission -> stringResource(R.string.onboarding_next)
-                        smsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
-                        !hasSmsPermission && !hasNotifPermission -> stringResource(R.string.onboarding_sms_notif_action)
-                        !hasSmsPermission -> stringResource(R.string.onboarding_sms_only_action)
-                        else -> stringResource(R.string.onboarding_notif_only_action)
-                    }
-                    else -> if (isDefaultSmsApp) {
-                        stringResource(R.string.onboarding_enter_app)
+                    PAGE_DEFAULT_SMS -> if (isDefaultSmsApp) {
+                        stringResource(R.string.onboarding_next)
                     } else {
                         stringResource(R.string.onboarding_default_action)
+                    }
+                    else -> when {
+                        hasSimPermission -> stringResource(R.string.onboarding_enter_app)
+                        simNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
+                        else -> stringResource(R.string.onboarding_sim_action)
                     }
                 }
 
                 Button(
                     onClick = {
                         when (currentPage) {
-                            0 -> {
-                                scope.launch { animateToPageSmoothly(1) }
+                            PAGE_LANGUAGE, PAGE_WELCOME -> {
+                                scope.launch { animateToPageSmoothly(currentPage + 1) }
                             }
 
-                            1 -> {
+                            PAGE_CONTACTS -> {
                                 when {
                                     hasContactsPermission -> {
-                                        scope.launch { animateToPageSmoothly(2) }
+                                        scope.launch { animateToPageSmoothly(PAGE_SIM) }
                                     }
                                     contactsNeedsSettings -> {
                                         openAppDetailsSettings(context)
@@ -559,53 +613,23 @@ fun OnboardingScreen(navController: NavHostController) {
                                 }
                             }
 
-                            2 -> {
-                                when {
-                                    hasSmsPermission && hasNotifPermission -> {
-                                        scope.launch { animateToPageSmoothly(3) }
+                            PAGE_DEFAULT_SMS -> {
+                                val intent = if (isDefaultSmsApp) null else DefaultSmsHelper.createRequestDefaultSmsIntent(context)
+                                if (intent != null) {
+                                    try {
+                                        defaultSmsLauncher.launch(intent)
+                                    } catch (_: Exception) {
                                     }
-                                    smsNeedsSettings -> {
-                                        openAppDetailsSettings(context)
-                                    }
-                                    !hasSmsPermission -> {
-                                        val perms = buildList {
-                                            add(Manifest.permission.READ_SMS)
-                                            add(Manifest.permission.RECEIVE_SMS)
-                                            add(Manifest.permission.SEND_SMS)
-                                            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                add(Manifest.permission.POST_NOTIFICATIONS)
-                                            }
-                                        }
-                                        smsAndNotifLauncher.launch(perms.toTypedArray())
-                                    }
-                                    else -> {
-                                        val canAskRuntime = NotificationPermissionHelper.canRequestRuntimePermission(
-                                            context = context,
-                                            alreadyRequestedOnce = smsNotifRequestCount > 0
-                                        )
-                                        if (canAskRuntime && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            smsAndNotifLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                                        } else {
-                                            NotificationPermissionHelper.openNotificationSettings(context)
-                                        }
-                                    }
+                                } else {
+                                    scope.launch { animateToPageSmoothly(PAGE_CONTACTS) }
                                 }
                             }
 
-                            3 -> {
-                                if (isDefaultSmsApp) {
-                                    completeOnboardingAndEnter()
-                                } else {
-                                    val intent = DefaultSmsHelper.createRequestDefaultSmsIntent(context)
-                                    if (intent != null) {
-                                        try {
-                                            defaultSmsLauncher.launch(intent)
-                                        } catch (_: Exception) {
-                                            completeOnboardingAndEnter()
-                                        }
-                                    } else {
-                                        completeOnboardingAndEnter()
-                                    }
+                            PAGE_SIM -> {
+                                when {
+                                    hasSimPermission -> completeOnboardingAndEnter()
+                                    simNeedsSettings -> openAppDetailsSettings(context)
+                                    else -> simLauncher.launch(SIM_PERMISSIONS)
                                 }
                             }
                         }
@@ -644,9 +668,7 @@ fun OnboardingScreen(navController: NavHostController) {
 
                 // Contextual Secondary Skip / Later Button
                 val showSecondaryButton = when (currentPage) {
-                    1 -> !hasContactsPermission
-                    2 -> !(hasSmsPermission && hasNotifPermission)
-                    3 -> !isDefaultSmsApp
+                    PAGE_CONTACTS -> !hasContactsPermission
                     else -> false
                 }
 
@@ -663,30 +685,142 @@ fun OnboardingScreen(navController: NavHostController) {
                     ) {
                         TextButton(
                             onClick = {
-                                when (currentPage) {
-                                    1 -> scope.launch { animateToPageSmoothly(2) }
-                                    2 -> {
-                                        if (!hasNotifPermission) {
-                                            NotificationPermissionSession.skippedForSession = true
-                                        }
-                                        scope.launch { animateToPageSmoothly(3) }
-                                    }
-                                    3 -> completeOnboardingAndEnter()
+                                if (currentPage == PAGE_CONTACTS) {
+                                    scope.launch { animateToPageSmoothly(PAGE_SIM) }
                                 }
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
-                                text = if (currentPage == 3) {
-                                    stringResource(R.string.onboarding_default_skip)
-                                } else {
-                                    stringResource(R.string.onboarding_skip_step)
-                                },
+                                text = stringResource(R.string.onboarding_skip_step),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOnboardingPage(
+    selected: AppLanguage,
+    onSelected: (AppLanguage) -> Unit,
+    haloScale: Float,
+    parallaxProvider: () -> Float
+) {
+    val spacing = MaterialTheme.spacing
+
+    OnboardingHeroIcon(
+        icon = Icons.Default.Language,
+        isGranted = false,
+        haloScale = haloScale,
+        parallaxProvider = parallaxProvider
+    )
+
+    Spacer(modifier = Modifier.height(spacing.large))
+
+    // Asked in both languages, as the reader may not know the current one.
+    Text(
+        text = stringResource(R.string.onboarding_language_title_fa),
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        fontFamily = PersianFont,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
+    Text(
+        text = stringResource(R.string.onboarding_language_title_en),
+        style = MaterialTheme.typography.titleMedium,
+        fontFamily = FontFamily.SansSerif,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+
+    Spacer(modifier = Modifier.height(spacing.large))
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.small + 2.dp)
+    ) {
+        LanguageOptionCard(
+            title = stringResource(R.string.language_persian),
+            subtitle = stringResource(R.string.onboarding_language_persian_desc),
+            fontFamily = PersianFont,
+            direction = LayoutDirection.Rtl,
+            isSelected = selected == AppLanguage.PERSIAN,
+            onClick = { onSelected(AppLanguage.PERSIAN) }
+        )
+        LanguageOptionCard(
+            title = stringResource(R.string.language_english),
+            subtitle = stringResource(R.string.onboarding_language_english_desc),
+            fontFamily = FontFamily.SansSerif,
+            direction = LayoutDirection.Ltr,
+            isSelected = selected == AppLanguage.ENGLISH,
+            onClick = { onSelected(AppLanguage.ENGLISH) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(spacing.medium))
+
+    Text(
+        text = stringResource(R.string.onboarding_language_later),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+}
+
+/** One language, written in that language and laid out in its own direction. */
+@Composable
+private fun LanguageOptionCard(
+    title: String,
+    subtitle: String,
+    fontFamily: FontFamily,
+    direction: LayoutDirection,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val spacing = MaterialTheme.spacing
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        label = "language_card_border"
+    )
+    val cardBg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "language_card_bg"
+    )
+
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(18.dp),
+            color = cardBg,
+            border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = spacing.medium, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = isSelected, onClick = onClick)
+                Spacer(modifier = Modifier.width(spacing.small))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        fontFamily = fontFamily,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = fontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -726,14 +860,15 @@ private fun WelcomeOnboardingPage(
         Surface(
             modifier = Modifier.size(132.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = BrandBlue,
             shadowElevation = 8.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Image(
-                    painter = painterResource(id = R.drawable.email_spam_svgrepo_com),
+                    painter = painterResource(id = R.drawable.pax_logo),
                     contentDescription = null,
-                    modifier = Modifier.size(68.dp),
+                    // The logo image has a margin around the envelope.
+                    modifier = Modifier.size(96.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -909,64 +1044,6 @@ private fun ContactsOnboardingPage(
 }
 
 @Composable
-private fun SmsAndNotifOnboardingPage(
-    isSmsGranted: Boolean,
-    isNotifGranted: Boolean,
-    haloScale: Float,
-    parallaxProvider: () -> Float
-) {
-    val spacing = MaterialTheme.spacing
-    val bothGranted = isSmsGranted && isNotifGranted
-
-    OnboardingHeroIcon(
-        icon = Icons.Default.Email,
-        secondaryBadgeIcon = Icons.Default.NotificationsActive,
-        isGranted = bothGranted,
-        haloScale = haloScale,
-        parallaxProvider = parallaxProvider
-    )
-
-    Spacer(modifier = Modifier.height(spacing.medium + 4.dp))
-
-    Text(
-        text = stringResource(R.string.onboarding_sms_notif_title),
-        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(modifier = Modifier.height(spacing.small))
-
-    Text(
-        text = stringResource(R.string.onboarding_sms_notif_desc),
-        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(modifier = Modifier.height(spacing.large))
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.small + 2.dp)
-    ) {
-        PermissionStatusCard(
-            icon = Icons.Default.Email,
-            title = stringResource(R.string.onboarding_perm_sms_title),
-            subtitle = stringResource(R.string.onboarding_perm_sms_desc),
-            isGranted = isSmsGranted
-        )
-
-        PermissionStatusCard(
-            icon = Icons.Default.NotificationsActive,
-            title = stringResource(R.string.onboarding_perm_notif_title),
-            subtitle = stringResource(R.string.onboarding_perm_notif_desc),
-            isGranted = isNotifGranted
-        )
-    }
-}
-
-@Composable
 private fun DefaultSmsOnboardingPage(
     isDefaultSms: Boolean,
     haloScale: Float,
@@ -1007,7 +1084,12 @@ private fun DefaultSmsOnboardingPage(
         textAlign = TextAlign.Center
     )
 
-    Spacer(modifier = Modifier.height(spacing.large))
+    Spacer(modifier = Modifier.height(spacing.medium))
+
+    if (!isDefaultSms) {
+        DefaultSmsWarning()
+        Spacer(modifier = Modifier.height(spacing.medium))
+    }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -1033,6 +1115,49 @@ private fun DefaultSmsOnboardingPage(
             )
         }
     }
+}
+
+/** The last page: asks for the phone permission, so each message can show its SIM's name and number. */
+@Composable
+private fun SimOnboardingPage(
+    isGranted: Boolean,
+    haloScale: Float,
+    parallaxProvider: () -> Float
+) {
+    val spacing = MaterialTheme.spacing
+
+    OnboardingHeroIcon(
+        icon = Icons.Default.SimCard,
+        isGranted = isGranted,
+        haloScale = haloScale,
+        parallaxProvider = parallaxProvider
+    )
+
+    Spacer(modifier = Modifier.height(spacing.medium + 4.dp))
+
+    Text(
+        text = stringResource(R.string.onboarding_sim_title),
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
+
+    Spacer(modifier = Modifier.height(spacing.small))
+
+    Text(
+        text = if (isGranted) {
+            stringResource(R.string.onboarding_sim_granted)
+        } else {
+            stringResource(R.string.sim_permission_text)
+        },
+        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
+        color = if (isGranted) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable
@@ -1310,12 +1435,12 @@ private fun PermissionStatusCard(
     }
 }
 
-private fun canShowRationale(context: Context, permission: String): Boolean {
+internal fun canShowRationale(context: Context, permission: String): Boolean {
     val activity = context.findHostActivity() ?: return false
     return ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
 }
 
-private fun openAppDetailsSettings(context: Context) {
+internal fun openAppDetailsSettings(context: Context) {
     try {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.fromParts("package", context.packageName, null)
@@ -1336,3 +1461,86 @@ private fun Context.findHostActivity(): Activity? {
     }
     return null
 }
+
+// region Previews
+
+@Preview(name = "Full Screen", showBackground = true, locale = "fa", heightDp = 800)
+@Preview(name = "Full Screen (dark)", showBackground = true, locale = "fa", heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun OnboardingScreenFullPreview() {
+    PayamaxTheme {
+        OnboardingScreen()
+    }
+}
+
+@Composable
+private fun OnboardingPagePreviewContainer(content: @Composable () -> Unit) {
+    PayamaxTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MaterialTheme.spacing.large, vertical = MaterialTheme.spacing.small),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Preview(name = "Language", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun LanguageOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        LanguageOnboardingPage(
+            selected = AppLanguage.PERSIAN,
+            onSelected = {},
+            haloScale = 1f,
+            parallaxProvider = { 0f }
+        )
+    }
+}
+
+@Preview(name = "Welcome", showBackground = true, locale = "fa", heightDp = 800)
+@Preview(name = "Welcome (dark)", showBackground = true, locale = "fa", heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WelcomeOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        WelcomeOnboardingPage(haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Contacts - not granted", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun ContactsOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        ContactsOnboardingPage(isGranted = false, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Contacts - granted", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun ContactsOnboardingPageGrantedPreview() {
+    OnboardingPagePreviewContainer {
+        ContactsOnboardingPage(isGranted = true, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Default SMS - not default", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun DefaultSmsOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        DefaultSmsOnboardingPage(isDefaultSms = false, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Default SMS - is default", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun DefaultSmsOnboardingPageGrantedPreview() {
+    OnboardingPagePreviewContainer {
+        DefaultSmsOnboardingPage(isDefaultSms = true, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+// endregion

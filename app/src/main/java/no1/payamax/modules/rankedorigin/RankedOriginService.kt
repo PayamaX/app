@@ -53,6 +53,13 @@ class RankedOriginService(
         }
     }
 
+    override fun userItemsFlow(): Flow<List<RankedOriginEntity>> =
+        queries.listBySource(OriginRankSource.User).asFlow().map { it.awaitAsList() }
+
+    override suspend fun remove(id: Long) {
+        mutex.withLock { queries.deleteById(id) }
+    }
+
     override suspend fun sync() {
         val lastSynced = loadLastSynced()
         val lastSyncedText = lastSynced.toCompact()
