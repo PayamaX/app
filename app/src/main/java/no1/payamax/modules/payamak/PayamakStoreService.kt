@@ -45,6 +45,7 @@ import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
 import no1.payamax.db.PayamakEntity
+import no1.payamax.utils.SimCard
 import no1.payamax.utils.toQueryable
 import no1.payamax.db.PayamakEntityQueries
 import no1.payamax.model.ProcessResult
@@ -376,7 +377,7 @@ class PayamakStoreService(
 	}
 
 	/** Queues [payamak] to be written. [storedSim] is the SIM already stored with it, if any. */
-	private fun store(payamak: Payamak, usability: Usability, storedSim: StoredSim? = null, status: Int? = null) {
+	private fun store(payamak: Payamak, usability: Usability, storedSim: SimCard? = null, status: Int? = null) {
 		// Keep the SIM already stored when this copy of the message doesn't say which it was.
 		val sim = smsSource.simFor(payamak.subId)?.completedBy(storedSim) ?: storedSim
 		val conversation = ownConversationOf(payamak)
@@ -421,8 +422,8 @@ class PayamakStoreService(
 		return Usability(usability_class, UsabilityRate(rate.coerceIn(0.0, 1.0)), results)
 	}
 
-	private fun PayamakEntity.sim(): StoredSim? =
-		sim_id?.let { StoredSim(it.toInt(), sim_name, sim_number, sim_operator) }
+	private fun PayamakEntity.sim(): SimCard? =
+		sim_id?.let { SimCard(it.toInt(), sim_name, sim_number, sim_operator) }
 
 	/** Applies queued writes in batched transactions on the IO dispatcher. */
 	private suspend fun writeLoop() {

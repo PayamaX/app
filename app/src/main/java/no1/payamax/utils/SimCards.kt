@@ -12,10 +12,8 @@ import android.util.Log
  */
 class SimCards(private val context: Context) {
     private val telephony = context.getSystemService(TelephonyManager::class.java)
-    private val cache = HashMap<Int, SimCard?>()
-    // Plain maps, as "unknown" (null) is kept too; used from the UI and from background syncs.
-    private val names = HashMap<Int, String?>()
-    private val numbers = HashMap<Int, String?>()
+    // Used from the UI and from background syncs.
+    private val cache = HashMap<Int, SimCard>()
 
     /** Whether more than one SIM is in use, the only case where choosing one matters. */
     val hasSeveralSims: Boolean by lazy {
@@ -28,17 +26,22 @@ class SimCards(private val context: Context) {
         }
     }
 
-    /** The SIM with [subId], or null if it is unknown or no longer in the phone. */
-    fun of(subId: Int): SimCard? = synchronized(cache) { cache.getOrPut(subId) { lookUp(subId) } }
+    /** The SIM with [subId] and what Android tells of it, which is nothing once it is out of the phone; null without an id. */
+    fun of(subId: Int): SimCard? =
+        if (subId < 0) null else synchronized(cache) { cache.getOrPut(subId) { lookUp(subId) } }
 
-    /** The SIMs in the phone now, by subscription id. Empty before Android 14, which cannot list them without the phone permission. */
-    fun inserted(): List<Pair<Int, SimCard>> {
+    /** The slot of the SIM with [subId], 0 for SIM 1; null if it is unknown or no longer in the phone. */
+    fun slotOf(subId: Int): Int? =
+        if (subId < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) null
+        else SubscriptionManager.getSlotIndex(subId).takeIf { it >= 0 }
+
+    /** The SIMs in the phone now. Empty before Android 14, which cannot list them without the phone permission. */
+    fun inserted(): List<SimCard> {
         val tm = telephony ?: return emptyList()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return emptyList()
         return try {
             (0 until slotCount(tm)).mapNotNull { slot ->
-                val subId = SubscriptionManager.getSubscriptionId(slot)
-                of(subId)?.let { subId to it }
+                SubscriptionManager.getSubscriptionId(slot).takeIf { slotOf(it) != null }?.let { of(it) }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Could not list the SIMs", e)
@@ -46,29 +49,23 @@ class SimCards(private val context: Context) {
         }
     }
 
-    /** The SIM's name from the phone's settings, else its carrier; null if unknown. */
-    fun nameOf(subId: Int): String? = synchronized(names) { names.getOrPut(subId) { lookUpName(subId) } }
+    private fun lookUp(subId: Int): SimCard {
+        val operator = operatorOf(subId)
+        return SimCard(subId, nameOf(subId) ?: operator, numberOf(subId), operator)
+    }
 
-    private fun lookUpName(subId: Int): String? {
-        if (subId < 0) return null
-        val given = try {
+    /** The SIM's name from the phone's settings. */
+    private fun nameOf(subId: Int): String? =
+        try {
             // Needs the phone permission on most phones; without it, the carrier is used.
             context.getSystemService(SubscriptionManager::class.java)
                 ?.getActiveSubscriptionInfo(subId)?.displayName?.toString()?.takeIf { it.isNotBlank() }
         } catch (e: SecurityException) {
             null
         }
-        return given ?: of(subId)?.carrier
-    }
-
-    /** The operator that issued the SIM, such as Irancell; null if unknown or the SIM is no longer in the phone. */
-    fun operatorOf(subId: Int): String? = of(subId)?.carrier
 
     /** The SIM's own number, if Android tells it to PaX; usually only with the phone numbers permission. */
-    fun numberOf(subId: Int): String? = synchronized(numbers) { numbers.getOrPut(subId) { lookUpNumber(subId) } }
-
-    private fun lookUpNumber(subId: Int): String? {
-        if (subId < 0) return null
+    private fun numberOf(subId: Int): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.getSystemService(SubscriptionManager::class.java)?.getPhoneNumber(subId)
@@ -84,16 +81,14 @@ class SimCards(private val context: Context) {
         }
     }
 
-    private fun lookUp(subId: Int): SimCard? {
-        if (subId < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        val slot = SubscriptionManager.getSlotIndex(subId)
-        if (slot < 0) return null
-        val carrier = try {
+    /** The operator that issued the SIM, such as Irancell. */
+    private fun operatorOf(subId: Int): String? {
+        if (slotOf(subId) == null) return null
+        return try {
             telephony?.createForSubscriptionId(subId)?.simOperatorName?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             null
         }
-        return SimCard(slot, carrier)
     }
 
     private fun slotCount(tm: TelephonyManager): Int =

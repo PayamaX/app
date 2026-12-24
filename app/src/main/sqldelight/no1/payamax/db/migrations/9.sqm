@@ -1,9 +1,0 @@
--- The delivery status of sent messages, which was only read from the SMS provider before.
-ALTER TABLE PayamakEntity ADD COLUMN status INTEGER;
-
--- Only the SMS provider has the statuses so far and, for messages from before migration 7, the exact
--- addresses. Leaving out one message makes the counts differ, so that the next sync reads them all. A sync
--- stores the oldest received message last, so this holds even if it is interrupted.
-DELETE FROM PayamakEntity WHERE payamak_id = (
-    SELECT payamak_id FROM PayamakEntity ORDER BY type = 'Inbox' DESC, received, payamak_id LIMIT 1
-);

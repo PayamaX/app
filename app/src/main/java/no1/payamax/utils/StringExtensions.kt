@@ -202,7 +202,7 @@ fun String.toPersianLetters(): String = replace('ي', 'ی').replace('ك', 'ک')
 
 /**
  * Text as it is stored and searched in `PayamakEntity.queryable`: Persian letters for ي and ك,
- * and spaces for zero-width non-joiners. Migration 4 does the same in SQL.
+ * and spaces for zero-width non-joiners.
  */
 fun String.toQueryable(): String = toPersianLetters().replace('\u200C', ' ')
 

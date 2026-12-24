@@ -105,7 +105,6 @@ import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.enums.OriginRankSource
 import no1.payamax.model.defaultSendingSim
 import no1.payamax.modules.payamak.PayamakStoreContract
-import no1.payamax.modules.payamak.StoredSim
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.modules.rankedorigin.userRank
 import no1.payamax.modules.report.PayamakReportContract
@@ -194,12 +193,12 @@ fun ConversationScreen(
 	var chosenSubId by remember(conversationKey) { mutableStateOf<Int?>(null) }
 	var showSimMenu by remember { mutableStateOf(false) }
 	val sendingSubId = chosenSubId ?: defaultSendingSim(viewModel.messages.map { it.pp.payamak }) {
-		simCards.of(it) != null
+		simCards.slotOf(it) != null
 	}
 	// The SIMs to choose from; Android before 14 cannot list them, so those of this conversation then.
 	val simOptions = remember(viewModel.messages.size) {
 		simCards.inserted().ifEmpty {
-			viewModel.messages.map { it.pp.payamak.subId }.distinct().mapNotNull { id -> simCards.of(id)?.let { id to it } }
+			viewModel.messages.map { it.pp.payamak.subId }.distinct().filter { simCards.slotOf(it) != null }.mapNotNull { simCards.of(it) }
 		}
 	}
 
@@ -908,7 +907,7 @@ fun ConversationScreen(
 									Text(
 										text = stringResource(
 											R.string.sim_send_from,
-											simLabel(sendingSim),
+											simLabel(sendingSim, simCards).orEmpty(),
 										),
 										style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
 										color = MaterialTheme.colorScheme.primary,
@@ -998,15 +997,15 @@ fun ConversationScreen(
 										color = MaterialTheme.colorScheme.primary,
 										modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
 									)
-									for ((subId, sim) in simOptions) {
+									for (sim in simOptions) {
 										DropdownMenuItem(
 											text = {
-												Text(simLabel(sim))
+												Text(simLabel(sim, simCards).orEmpty())
 											},
 											leadingIcon = {
 												Icon(imageVector = Icons.Default.SimCard, contentDescription = null)
 											},
-											trailingIcon = if (subId == sendingSubId) {
+											trailingIcon = if (sim.id == sendingSubId) {
 												{
 													Icon(
 														imageVector = Icons.Default.Check,
@@ -1016,7 +1015,7 @@ fun ConversationScreen(
 												}
 											} else null,
 											onClick = {
-												chosenSubId = subId
+												chosenSubId = sim.id
 												showSimMenu = false
 											},
 										)
@@ -1238,11 +1237,9 @@ fun ConversationScreen(
 							)
 						} else if (viewModel.canReply) {
 							// The SIM as stored with the message, else as the phone tells it now.
-							val subId = msg.pp.payamak.subId
-							val sim = msg.sim
-								?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId), simCards.operatorOf(subId)) else null
+							val sim = msg.sim ?: simCards.of(msg.pp.payamak.subId)
 							ConversationBubbleComposable(
-								simLabel = sim?.let { storedSimLabel(it, simCards.of(it.id)) },
+								simLabel = sim?.let { simLabel(it, simCards) },
 								message = msg,
 								isSelectionMode = isDeleteMode,
 								isSelected = isSelectedForDelete,

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Person
 import no1.payamax.utils.isolatedByFirstLetter
-import no1.payamax.modules.payamak.StoredSim
 import androidx.compose.runtime.collectAsState
 import no1.payamax.utils.PhoneDigits
 import no1.payamax.utils.UserPreferences
@@ -384,17 +383,11 @@ fun rememberSimCards(): SimCards {
     return remember(context) { SimCards(context.applicationContext) }
 }
 
-/** "Irancell": the SIM's carrier, in the direction of its first letter; "SIM 1" only when the carrier isn't known. */
+/** "Irancell": the SIM's name, in the direction of its first letter; its slot ("SIM 2") only when it has no name, else null. */
 @Composable
-fun simLabel(sim: SimCard): String =
-    sim.carrier?.takeIf { it.isNotBlank() }?.isolatedByFirstLetter()
-        ?: stringResource(R.string.sim_label, sim.slotIndex + 1).localizedDigits(currentAppLanguage())
-
-/** "Irancell": the SIM's stored name, in the direction of its first letter; its slot ("SIM 2") only when it has no name, else null. */
-@Composable
-fun storedSimLabel(sim: StoredSim, slot: SimCard?): String? =
+fun simLabel(sim: SimCard, simCards: SimCards): String? =
     sim.name?.takeIf { it.isNotBlank() }?.isolatedByFirstLetter()
-        ?: slot?.let { stringResource(R.string.sim_label, it.slotIndex + 1).localizedDigits(currentAppLanguage()) }
+        ?: simCards.slotOf(sim.id)?.let { stringResource(R.string.sim_label, it + 1).localizedDigits(currentAppLanguage()) }
 
 /** The font of a message body: [OutgoingMessageFont] for the user's own messages, else [IncomingMessageFont]. */
 fun messageFontOf(isOutgoing: Boolean): FontFamily =

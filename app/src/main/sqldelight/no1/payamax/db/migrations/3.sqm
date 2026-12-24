@@ -1,4 +1,0 @@
--- The SIM each message went through: subscription id, name and number.
-ALTER TABLE PayamakEntity ADD COLUMN sim_id INTEGER;
-ALTER TABLE PayamakEntity ADD COLUMN sim_name TEXT;
-ALTER TABLE PayamakEntity ADD COLUMN sim_number TEXT;

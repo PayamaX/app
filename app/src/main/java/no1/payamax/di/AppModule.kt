@@ -33,7 +33,7 @@ val appModule = module {
         AndroidSqliteDriver(
             schema = PayamaxDatabase.Schema.synchronous(),
             context = get(),
-            name = "payamax.db",
+            name = "pax.db",
         )
     }
     single {
@@ -49,7 +49,7 @@ val appModule = module {
     single<RankedOriginContract> {
         RankedOriginService(
             get(),
-            get<Context>().getSharedPreferences("general", Context.MODE_PRIVATE),
+            get<Context>().getSharedPreferences("ranked_origins", Context.MODE_PRIVATE),
         )
     }
     single<PayamakReportContract> {

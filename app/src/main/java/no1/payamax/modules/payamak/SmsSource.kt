@@ -1,5 +1,6 @@
 package no1.payamax.modules.payamak
 
+import no1.payamax.utils.SimCard
 import no1.payamax.utils.SimCards
 import android.Manifest
 import android.content.ContentValues
@@ -29,7 +30,7 @@ interface SmsSource {
     fun contactFor(address: String): Contact?
 
     /** The SIM with [subId] as it is now; null if [subId] is not a SIM. */
-    fun simFor(subId: Int): StoredSim? = null
+    fun simFor(subId: Int): SimCard? = null
 
     /** Forgets what [simFor] has learned, so the SIMs are looked up again. */
     fun refreshSims() {}
@@ -100,8 +101,7 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
         simCards = SimCards(context)
     }
 
-    override fun simFor(subId: Int): StoredSim? =
-        if (subId < 0) null else StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId), simCards.operatorOf(subId))
+    override fun simFor(subId: Int): SimCard? = simCards.of(subId)
 }
 
 /** The rules a verdict depends on; see [no1.payamax.services.RankedOriginProcessor]. */

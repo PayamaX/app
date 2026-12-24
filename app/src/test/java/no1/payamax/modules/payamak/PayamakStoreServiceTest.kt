@@ -33,6 +33,7 @@ import no1.payamax.model.conversationIdOf
 import no1.payamax.model.PayamaksFilter
 import no1.payamax.model.SmsSendStatus
 import no1.payamax.services.ConversionalUsabilityProcessor
+import no1.payamax.utils.SimCard
 import no1.payamax.utils.originOf
 import no1.payamax.model.ProcessResult
 import no1.payamax.services.receivedPayamak
@@ -94,8 +95,8 @@ class PayamakStoreServiceTest {
             return inbox.count { it.id in ids }.also { inbox.removeAll { it.id in ids } }
         }
         override fun contactFor(address: String): Contact? = null
-        override fun simFor(subId: Int): StoredSim? =
-            if (subId < 0) null else StoredSim(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null, "Operator$subId".takeIf { simsInPhone })
+        override fun simFor(subId: Int): SimCard? =
+            if (subId < 0) null else SimCard(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null, "Operator$subId".takeIf { simsInPhone })
     }
 
     @Before
@@ -467,7 +468,7 @@ class PayamakStoreServiceTest {
 
         // Assert
         assertEquals(listOf("second"), newest.map { it.pp.payamak.body })
-        assertEquals(StoredSim(2, "Sim2", "+4915112345678", "Operator2"), newest.single().sim)
+        assertEquals(SimCard(2, "Sim2", "+4915112345678", "Operator2"), newest.single().sim)
         assertEquals(listOf(1L), older.map { it.pp.id })
         assertEquals(listOf(2L, 1L), since.map { it.pp.id })
         assertEquals("the phone's messages are not read", 0, reads)
