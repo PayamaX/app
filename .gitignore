@@ -1,41 +1,25 @@
-.*
-!.gitignore
-!.github/
-build/
-*.dll
-*.pdb
-*.apk
-\!*
-*.cache
-obj/
-thumbs.db
-~$*
-bin
-logs/
-temp/
-tmp/
-*.exe
-*.tmp
-gen/
-*.iml
-*.csproj.user
-*.suo
-*.cab
-*.msi
-Portal/Portal/Website/Files/
-local.properties
-*.mdf
-*.ldf
-*.bak
-packages
-local.properties
-node_modules
-*.coverage
-surefire-reports
-test-classes/
-*.log
-*.aab
-*.apk
-.idea/*
+# Global Git Ignore
+# Version 260604.1757
+# Version 260604.1109
+# Version 260604.1049
 
-out/*
+.*
+.env
+\!*/
+bin/
+obj/
+!.github/
+!.husky/
+!.gitignore
+!.dockerignore
+!.editorconfig
+!.gitattributes
+!.workspace
+!.version*
+*.lscache
+*.DotSettings.user
+
+*.apk
+*.log
+build/
+local.properties
