@@ -3,23 +3,26 @@ package no1.payamax.modules.payamak
 import android.util.Log
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import no1.payamax.contracts.Origin
+import kotlinx.coroutines.flow.onStart
 import no1.payamax.contracts.PayamakType
-import no1.payamax.contracts.cellNumberOrNull
+import no1.payamax.model.ConversationId
 import no1.payamax.model.PayamakThread
 import no1.payamax.model.PayamaksFilter
 import no1.payamax.model.ProcessedPayamakModel
+import no1.payamax.model.conversationIdOf
 import no1.payamax.model.conversationsOf
-import no1.payamax.model.lastMessagesIn
-import no1.payamax.model.originatorMatches
+import no1.payamax.model.ownConversationOf
+import no1.payamax.model.resolveConversations
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +47,7 @@ import no1.payamax.utils.toQueryable
 import no1.payamax.db.PayamakEntityQueries
 import no1.payamax.model.ProcessResult
 import no1.payamax.services.PayamakColumns
+import no1.payamax.utils.originOf
 import no1.payamax.utils.payamakFrom
 import java.util.concurrent.ConcurrentHashMap
 
@@ -59,6 +63,10 @@ import java.util.concurrent.ConcurrentHashMap
  * - [storedVerdicts] only reads what is stored and never runs the engine; lists use it and hand
  *   the messages without a verdict to [enqueueUnprocessed].
  *
+ * Each message is also stored with its conversation. A number that came without a country code
+ * joins the conversation of the same number with one, see [resolveConversations]; this is looked at
+ * again whenever messages were written, but a message never leaves a conversation with a country code.
+ *
  * A verdict is valid while the message's sender, date, type and body are unchanged and it was
  * computed under the current [VerdictRules.rulesFingerprint] (for RankedOriginProcessor: the ranked
  * origins plus the app version). Re-ranking a sender therefore invalidates cached verdicts.
@@ -72,7 +80,7 @@ class PayamakStoreService(
 ) : PayamakStoreContract {
 
 	private val cache = ConcurrentHashMap<Long, CachedVerdict>()
-	private val writes = Channel<Write>(Channel.UNLIMITED)
+	private val writes = Channel<PayamakStoreWriteAction>(Channel.UNLIMITED)
 	private val processQueue = Channel<List<Payamak>>(Channel.UNLIMITED)
 	private val pendingWrites = java.util.concurrent.atomic.AtomicInteger(0)
 	private val syncMutex = Mutex()
@@ -82,6 +90,13 @@ class PayamakStoreService(
 
 	@Volatile
 	private var cacheLoaded = false
+
+	/** Done once messages stored before conversations were have theirs. */
+	private val conversationsReady = CompletableDeferred<Unit>()
+
+	/** Whether numbers without a country code are still to be matched, see [resolveNumbers]. */
+	@Volatile
+	private var resolvePending = false
 
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     override val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
@@ -248,13 +263,13 @@ class PayamakStoreService(
                     if (cached != null && cached.fingerprint == fingerprint && cached.matches(payamak)) {
                         if (cached.read != payamak.read) {
                             cache[payamak.id] = cached.copy(read = payamak.read)
-                            enqueue(Write.UpdateRead(payamak.id, payamak.read))
+                            enqueue(PayamakStoreWriteAction.UpdateRead(payamak.id, payamak.read))
                         }
                         // Messages stored before their SIM was kept, or whose SIM became better known, get it now.
-                        val sim = smsSource.simFor(payamak.subId)
+                        val sim = smsSource.simFor(payamak.subId)?.completedBy(cached.sim)
                         if (sim != null && cached.sim != sim) {
                             cache[payamak.id] = (cache[payamak.id] ?: cached).copy(sim = sim)
-                            enqueue(Write.UpdateSim(payamak.id, sim))
+                            enqueue(PayamakStoreWriteAction.UpdateSim(payamak.id, sim))
                         }
                     } else {
                         val address = cursor.getString(columns.addressIndex) ?: ""
@@ -275,7 +290,7 @@ class PayamakStoreService(
 			val removed = cache.keys.filter { it !in seen }
 			for (id in removed) {
 				cache.remove(id)
-				enqueue(Write.Delete(id))
+				enqueue(PayamakStoreWriteAction.Delete(id))
 			}
 
             val duration = System.currentTimeMillis() - startedAt
@@ -290,6 +305,7 @@ class PayamakStoreService(
             _syncState.value = SyncState.Idle
         } finally {
             syncMutex.unlock()
+            if (resolvePending) enqueue(PayamakStoreWriteAction.ResolveNumbers)
         }
     }
 
@@ -316,26 +332,24 @@ class PayamakStoreService(
 	}
 
 	/**
-	 * The conversations passing [filter] and, when [search] is set, whose other party or last
-	 * messages contain it; newest first. Read from the table and read again whenever it changes.
+	 * The conversations passing [filter], newest first. Read from the table and read again whenever
+	 * it changes.
 	 */
-	override fun conversations(filter: PayamaksFilter, search: String): Flow<List<PayamakThread>> {
-		val newest = queries.latestPerOrigin().asFlow().map { query ->
+	override fun conversations(filter: PayamaksFilter): Flow<List<PayamakThread>> {
+		val newest = queries.latestPerConversation().asFlow().onStart { conversationsReady.await() }.map { query ->
 			val startedAt = System.currentTimeMillis()
 			val rows = query.awaitAsList()
 			val queriedAt = System.currentTimeMillis()
 			val processed = rows.mapNotNull { it.toProcessed() }
 			val processedAt = System.currentTimeMillis()
-			conversationsOf(processed).also {
+			val keys = rows.associate { it.payamak_id to it.conversation_key }
+			conversationsOf(processed) { keys.getValue(it.id) }.also {
 				Log.d(TAG, "conversations: ${rows.size} rows, query ${queriedAt - startedAt} ms, " +
 					"read ${processedAt - queriedAt} ms, group ${System.currentTimeMillis() - processedAt} ms")
 			}
 		}
-		return combine(newest, idsContaining(filter.bodyQuery), idsContaining(search)) { threads, bodyIds, searchIds ->
-			threads.filter { thread ->
-				filter.accepts(thread, bodyIds) &&
-					(search.isBlank() || thread.originatorMatches(search) || thread.lastMessagesIn(searchIds))
-			}
+		return combine(newest, idsContaining(filter.bodyQuery)) { threads, bodyIds ->
+			threads.filter { filter.accepts(it, bodyIds) }
 		}.flowOn(Dispatchers.IO)
 	}
 
@@ -348,11 +362,11 @@ class PayamakStoreService(
 
 	/** The stored message with its verdict; null if the row can't be read. */
 	private fun PayamakEntity.toProcessed(): ProcessedPayamakModel? = try {
-		val number = origin.cellNumberOrNull()
-		val contact = if (number != null) smsSource.contactFor(origin) else null
+		val parsed = originOf(origin, contact = null)
+		val contact = if (parsed.number != null) smsSource.contactFor(origin) else null
 		val payamak = Payamak(
-			payamak_id, received, Origin(number, if (number == null) origin else null, contact), body,
-			type.code, read != 0L, sim_id?.toInt() ?: Payamak.NO_SIM,
+			payamak_id, received, parsed.copy(contact = contact), body,
+			type.code, read != 0L, sim_id?.toInt() ?: Payamak.NO_SIM, origin,
 		)
 		ProcessedPayamakModel(payamak_id, payamak, toCachedVerdict().usability)
 	} catch (e: Exception) {
@@ -360,11 +374,28 @@ class PayamakStoreService(
 		null
 	}
 
+	override suspend fun conversationOf(address: String, key: String?): StoredConversation = withContext(Dispatchers.IO) {
+		conversationsReady.await()
+		val known = queries.conversationsWithCountryCode().awaitAsList()
+			.map { ConversationId(it.conversation_key, it.country_code?.toInt()) }
+		val own = conversationIdOf(address)
+		val id = known.find { it.key == key }
+			?: key?.takeIf { queries.idsInConversation(it).awaitAsList().isNotEmpty() }?.let { ConversationId(it, null) }
+			?: resolveConversations(if (own.countryCode == null) mapOf(own.key to emptyList()) else emptyMap(), known)[own.key]
+			?: own
+		val number = id.countryCode?.let { id.key.removePrefix(it.toString()) } ?: id.key
+		StoredConversation(
+			id = id,
+			messageIds = queries.idsInConversation(id.key).awaitAsList().toHashSet(),
+			otherIds = queries.idsInSimilarConversations(id.key, number.escapeLike()).awaitAsList().toHashSet(),
+		)
+	}
+
 	/** Stores [ids] as read, as when their conversation was opened. */
 	override fun markRead(ids: Collection<Long>) {
 		for (id in ids) {
 			cache.computeIfPresent(id) { _, cached -> cached.copy(read = true) }
-			enqueue(Write.UpdateRead(id, true))
+			enqueue(PayamakStoreWriteAction.UpdateRead(id, true))
 		}
 	}
 
@@ -372,7 +403,7 @@ class PayamakStoreService(
 	override fun simOf(payamakId: Long): StoredSim? = cache[payamakId]?.sim
 
 	private fun verdictOf(payamak: Payamak, usability: Usability, fingerprint: String, sim: StoredSim?) = CachedVerdict(
-		originKey = payamak.originKey(),
+		address = payamak.address,
 		received = payamak.received,
 		type = payamak.type,
 		bodyHash = payamak.body.hashCode(),
@@ -382,15 +413,68 @@ class PayamakStoreService(
 		sim = sim,
 	)
 
+	/** Gives messages stored before conversations were their own ones; [resolveNumbers] then joins them. */
+	private suspend fun fillInConversations() {
+		val origins = queries.originsWithoutConversation().awaitAsList()
+		if (origins.isEmpty()) return
+		queries.transaction {
+			for (origin in origins) {
+				val id = conversationIdOf(origin)
+				if (id.key.isNotEmpty()) queries.setConversationOfOrigin(id.key, id.countryCode?.toLong(), origin)
+			}
+			queries.separateMessagesWithoutOrigin()
+		}
+	}
+
+	/** Moves numbers without a country code to the conversations [resolveConversations] finds for them. */
+	private suspend fun resolveNumbers() {
+		val unresolved = queries.numbersWithoutCountryCode().awaitAsList()
+			.groupBy({ it.conversation_key }, { it.sim_number })
+		if (unresolved.isEmpty()) return
+		val known = queries.conversationsWithCountryCode().awaitAsList()
+			.map { ConversationId(it.conversation_key, it.country_code?.toInt()) }
+		val resolved = resolveConversations(unresolved, known)
+		if (resolved.isEmpty()) return
+		queries.transaction {
+			for ((number, id) in resolved) queries.setCountryCode(id.key, id.countryCode?.toLong(), number)
+		}
+	}
+
+	/**
+	 * Matches numbers once nothing more is to be written: a sync writes the newest messages first,
+	 * and a number must not get its SIM's country code while the conversation it belongs to is on its way.
+	 */
+	private suspend fun resolveNumbersWhenWritten(written: Int) {
+		resolvePending = true
+		if (syncMutex.isLocked || pendingWrites.get() > written) return
+		resolvePending = false
+		try {
+			resolveNumbers()
+		} catch (e: kotlinx.coroutines.CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Log.e(TAG, "Failed to match numbers without a country code", e)
+		}
+	}
+
+	/** [this] in the conversation it is stored in already, unless its sender has changed. */
+	private suspend fun PayamakEntity.keepingConversation(): PayamakEntity {
+		val stored = queries.conversationOfMessage(payamak_id).awaitAsOneOrNull() ?: return this
+		// Not compared as text: the same address may be stored in the form used before exact ones were kept.
+		if (conversationIdOf(stored.origin) != conversationIdOf(origin)) return this
+		return copy(conversation_key = stored.conversation_key, country_code = stored.country_code)
+	}
+
 	private fun store(payamak: Payamak, usability: Usability, fingerprint: String) {
 		// Keep the SIM already stored when this copy of the message doesn't say which it was.
-		val sim = smsSource.simFor(payamak.subId) ?: cache[payamak.id]?.sim
+		val sim = cache[payamak.id]?.sim.let { stored -> smsSource.simFor(payamak.subId)?.completedBy(stored) ?: stored }
 		cache[payamak.id] = verdictOf(payamak, usability, fingerprint, sim)
+		val conversation = ownConversationOf(payamak)
 		enqueue(
-			Write.Upsert(
+			PayamakStoreWriteAction.Upsert(
 				PayamakEntity(
 					payamak_id = payamak.id,
-					origin = payamak.originKey(),
+					origin = payamak.address,
 					body = payamak.body,
 					received = payamak.received,
 					type = PayamakType.of(payamak.type),
@@ -403,13 +487,16 @@ class PayamakStoreService(
 					sim_id = sim?.id?.toLong(),
 					sim_name = sim?.name,
 					sim_number = sim?.number,
+					sim_operator = sim?.operator,
 					queryable = payamak.body.toQueryable(),
+					conversation_key = conversation.key,
+					country_code = conversation.countryCode?.toLong(),
 				)
 			)
 		)
 	}
 
-	private fun enqueue(write: Write) {
+	private fun enqueue(write: PayamakStoreWriteAction) {
 		pendingWrites.incrementAndGet()
 		writes.trySend(write)
 	}
@@ -417,19 +504,29 @@ class PayamakStoreService(
 	private fun PayamakEntity.toCachedVerdict(): CachedVerdict {
 		val results: List<ProcessResult> = gson.fromJson(process_results, processResultsType) ?: emptyList()
 		return CachedVerdict(
-			originKey = origin,
+			address = origin,
 			received = received,
 			type = type.code,
 			bodyHash = body.hashCode(),
 			read = read != 0L,
 			usability = Usability(usability_class, UsabilityRate(rate.coerceIn(0.0, 1.0)), results),
 			fingerprint = rules_fingerprint,
-			sim = sim_id?.let { StoredSim(it.toInt(), sim_name, sim_number) },
+			sim = sim_id?.let { StoredSim(it.toInt(), sim_name, sim_number, sim_operator) },
 		)
 	}
 
 	/** Applies queued writes in batched transactions on the IO dispatcher. */
 	private suspend fun writeLoop() {
+		try {
+			fillInConversations()
+			resolveNumbersWhenWritten(written = 0)
+		} catch (e: kotlinx.coroutines.CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Log.e(TAG, "Failed to fill in conversations", e)
+		} finally {
+			conversationsReady.complete(Unit)
+		}
 		for (first in writes) {
 			val batch = mutableListOf(first)
 			while (batch.size < WRITE_BATCH_SIZE) {
@@ -439,15 +536,17 @@ class PayamakStoreService(
 				queries.transaction {
 					for (write in batch) {
 						when (write) {
-							is Write.Upsert -> queries.upsert(write.entity)
-							is Write.UpdateRead -> queries.updateRead(if (write.read) 1L else 0L, write.id)
-							is Write.UpdateSim -> queries.updateSim(
-								write.sim?.id?.toLong(), write.sim?.name, write.sim?.number, write.id
+							is PayamakStoreWriteAction.Upsert -> queries.upsert(write.entity.keepingConversation())
+							is PayamakStoreWriteAction.UpdateRead -> queries.updateRead(if (write.read) 1L else 0L, write.id)
+							is PayamakStoreWriteAction.UpdateSim -> queries.updateSim(
+								write.sim?.id?.toLong(), write.sim?.name, write.sim?.number, write.sim?.operator, write.id
 							)
-							is Write.Delete -> queries.deleteById(write.id)
+							is PayamakStoreWriteAction.Delete -> queries.deleteById(write.id)
+							PayamakStoreWriteAction.ResolveNumbers -> Unit // Done below.
 						}
 					}
 				}
+				resolveNumbersWhenWritten(written = batch.size)
 			} catch (e: Exception) {
 				Log.e(TAG, "Failed to persist ${batch.size} verdicts", e)
 			} finally {
@@ -466,9 +565,6 @@ class PayamakStoreService(
 		const val PROGRESS_MIN_UNCLASSIFIED = 100
 	}
 }
-
-/** Sender key of the message: its title, or its normalized number. */
-fun Payamak.originKey(): String = origin.origin()
 
 /** [this] for a SQL LIKE pattern with `\` as the escape character. */
 internal fun String.escapeLike(): String =

@@ -4,7 +4,7 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.Usability
 
 data class CachedVerdict(
-    val originKey: String,
+    val address: String,
     val received: Long,
     val type: Int,
     val bodyHash: Int,
@@ -18,5 +18,5 @@ data class CachedVerdict(
 		received == payamak.received &&
 			type == payamak.type &&
 			bodyHash == payamak.body.hashCode() &&
-			originKey == payamak.originKey()
+			address == payamak.address
 }

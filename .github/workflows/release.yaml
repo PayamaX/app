@@ -116,7 +116,7 @@ jobs:
           version=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
           tag=$(printf 'V%07d@%s' "$version" "$(date -u '+%y%m%d-%H%M')")  # For example V0000023@261222-1209, in UTC.
 
-          # Plain names: GitHub replaces the special separator Gradle puts in the file names.
+          # Short names for downloads, without the build time and key fingerprint Gradle puts in them.
           mkdir dist
           cp app/build/outputs/apk/release/*.apk "dist/PayamaX-$version.apk"
           cp app/build/outputs/bundle/release/*.aab "dist/PayamaX-$version.aab"

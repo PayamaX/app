@@ -18,7 +18,9 @@ sealed class AppRoute {
     data class ThreadConversationRoute(
         val address: String,
         val title: String,
-        val autoFocusInput: Boolean = false
+        val autoFocusInput: Boolean = false,
+        /** The stored conversation to open; if null, the one of [address]. */
+        val conversationKey: String? = null
     ) : AppRoute()
 
     @Serializable

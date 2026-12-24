@@ -11,22 +11,45 @@ class SendingSimTest {
         Payamak(id, received = id, origin = Origin(null, "Shop", null), body = "", type = type, subId = subId)
 
     @Test
-    fun `the SIM of the last message is used, whether it was sent or received`() {
+    fun `when the last message has a usable SIM, then that SIM is used, whether it was sent or received`() {
+        // Arrange
         val inserted = setOf(2, 4)
-        assertEquals(4, defaultSendingSim(listOf(message(3, 4), message(2, 2)), inserted::contains))
-        assertEquals(2, defaultSendingSim(listOf(message(3, 2, Payamak.MESSAGE_TYPE_SENT), message(2, 4)), inserted::contains))
+        val lastReceived = listOf(message(3, 4), message(2, 2))
+        val lastSent = listOf(message(3, 2, Payamak.MESSAGE_TYPE_SENT), message(2, 4))
+
+        // Act
+        val afterReceiving = defaultSendingSim(lastReceived, inserted::contains)
+        val afterSending = defaultSendingSim(lastSent, inserted::contains)
+
+        // Assert
+        assertEquals(4, afterReceiving)
+        assertEquals(2, afterSending)
     }
 
     @Test
-    fun `messages without a usable SIM are skipped`() {
+    fun `when the last messages have no usable SIM, then they are skipped`() {
+        // Arrange
         val inserted = setOf(2)
         val messages = listOf(message(4, Payamak.NO_SIM), message(3, 7), message(2, 2))
-        assertEquals(2, defaultSendingSim(messages, inserted::contains))
+
+        // Act
+        val sim = defaultSendingSim(messages, inserted::contains)
+
+        // Assert
+        assertEquals(2, sim)
     }
 
     @Test
-    fun `the phone's default SIM is used when no message has a usable one`() {
-        assertEquals(Payamak.NO_SIM, defaultSendingSim(listOf(message(1, 7)), setOf(2)::contains))
-        assertEquals(Payamak.NO_SIM, defaultSendingSim(emptyList()) { true })
+    fun `when no message has a usable SIM, then the phone's default SIM is used`() {
+        // Arrange
+        val removedSimOnly = listOf(message(1, 7))
+
+        // Act
+        val withRemovedSim = defaultSendingSim(removedSimOnly, setOf(2)::contains)
+        val withoutMessages = defaultSendingSim(emptyList()) { true }
+
+        // Assert
+        assertEquals(Payamak.NO_SIM, withRemovedSim)
+        assertEquals(Payamak.NO_SIM, withoutMessages)
     }
 }

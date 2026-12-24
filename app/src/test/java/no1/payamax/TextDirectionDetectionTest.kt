@@ -9,32 +9,68 @@ import org.junit.Test
 
 class TextDirectionDetectionTest {
     @Test
-    fun persianTextIsRtl() {
-        assertEquals(TextDirection.Rtl, detectTextDirection("کد تایید شما ۱۲۳۴ است"))
+    fun `when text is Persian, then it is right to left`() {
+        // Arrange
+        val text = "کد تایید شما ۱۲۳۴ است"
+
+        // Act
+        val direction = detectTextDirection(text)
+
+        // Assert
+        assertEquals(TextDirection.Rtl, direction)
     }
 
     @Test
-    fun englishTextIsLtr() {
-        assertEquals(TextDirection.Ltr, detectTextDirection("Your code is 1234"))
+    fun `when text is English, then it is left to right`() {
+        // Arrange
+        val text = "Your code is 1234"
+
+        // Act
+        val direction = detectTextDirection(text)
+
+        // Assert
+        assertEquals(TextDirection.Ltr, direction)
     }
 
     @Test
-    fun majorityWinsOverFirstStrongCharacter() {
-        assertEquals(TextDirection.Rtl, detectTextDirection("MCI: بسته اینترنت شما فعال شد"))
-        assertEquals(TextDirection.Ltr, detectTextDirection("سلام, your package has been activated"))
+    fun `when text mixes both directions, then the majority wins over the first letter`() {
+        // Arrange
+        val persianWithLatinStart = "MCI: بسته اینترنت شما فعال شد"
+        val englishWithPersianStart = "سلام, your package has been activated"
+
+        // Act
+        val mostlyPersian = detectTextDirection(persianWithLatinStart)
+        val mostlyEnglish = detectTextDirection(englishWithPersianStart)
+
+        // Assert
+        assertEquals(TextDirection.Rtl, mostlyPersian)
+        assertEquals(TextDirection.Ltr, mostlyEnglish)
     }
 
     @Test
-    fun eachLineGetsItsOwnDirection() {
-        assertEquals(
-            "\u200ESnapp\n\u200FMCI: کد تایید شما\n\n\u200F48213",
-            withLineDirections("Snapp\nMCI: کد تایید شما\n\n48213")
-        )
-        assertEquals("48213\n+98", withLineDirections("48213\n+98"))
+    fun `when text has several lines, then each line gets its own direction`() {
+        // Arrange
+        val mixedText = "Snapp\nMCI: کد تایید شما\n\n48213"
+        val digitsText = "48213\n+98"
+
+        // Act
+        val mixed = withLineDirections(mixedText)
+        val digitsOnly = withLineDirections(digitsText)
+
+        // Assert
+        assertEquals("\u200ESnapp\n\u200FMCI: کد تایید شما\n\n\u200F48213", mixed)
+        assertEquals("48213\n+98", digitsOnly)
     }
 
     @Test
-    fun digitsOnlyHaveNoDirection() {
-        assertNull(detectTextDirection("+98 912 000 0000"))
+    fun `when text has only digits, then it has no direction`() {
+        // Arrange
+        val text = "+98 912 000 0000"
+
+        // Act
+        val direction = detectTextDirection(text)
+
+        // Assert
+        assertNull(direction)
     }
 }

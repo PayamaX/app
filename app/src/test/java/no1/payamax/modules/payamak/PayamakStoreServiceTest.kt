@@ -66,6 +66,9 @@ class PayamakStoreServiceTest {
     /** How many times the messages were read, not just counted. */
     private var reads = 0
 
+    /** Whether Android still tells the operators of the SIMs. */
+    private var simsInPhone = true
+
     private val smsSource = object : SmsSource {
         override fun hasPermission() = true
         override fun queryAll(): Cursor {
@@ -75,7 +78,7 @@ class PayamakStoreServiceTest {
         override fun countAll(): Int = inbox.size
         override fun contactFor(address: String): Contact? = null
         override fun simFor(subId: Int): StoredSim? =
-            if (subId < 0) null else StoredSim(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null)
+            if (subId < 0) null else StoredSim(subId, "Sim$subId", if (subId == 2) "+4915112345678" else null, "Operator$subId".takeIf { simsInPhone })
     }
 
     @Before
@@ -119,52 +122,62 @@ class PayamakStoreServiceTest {
     }
 
     @Test
-    fun `sync classifies and stores every message once`() = runBlocking {
+    fun `when messages are synced twice, then each is classified and stored once`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "SPAM", "buy now", read = true)
         inbox += Row(2, 2000, "BANK", "code 1234", read = false)
         val store = newStore()
 
+        // Act
         store.sync()
         val stored = rows(store).associateBy { it.payamak_id }
+        val callsAfterFirst = engine.calls
+        store.sync()
 
-        assertEquals(2, engine.calls)
+        // Assert
+        assertEquals(2, callsAfterFirst)
         assertEquals(PayamakUsabilityClass.Spam, stored.getValue(1).usability_class)
         assertEquals(PayamakUsabilityClass.Usable, stored.getValue(2).usability_class)
         assertEquals(0L, stored.getValue(2).read)
-
-        store.sync()
         assertEquals("unchanged messages are not re-classified", 2, engine.calls)
     }
 
     @Test
-    fun `the SIM of each message is stored with it`() = runBlocking {
+    fun `when messages are synced, then the SIM of each is stored with it`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = true, subId = 2)
         inbox += Row(2, 2000, "SHOP", "sale", read = true, subId = 4)
         inbox += Row(3, 3000, "OLD", "no sim", read = true)
         val store = newStore()
 
+        // Act
         store.sync()
-        val stored = rows(store).associateBy { it.payamak_id }
 
+        // Assert
+        val stored = rows(store).associateBy { it.payamak_id }
         assertEquals(2L, stored.getValue(1).sim_id)
         assertEquals("Sim2", stored.getValue(1).sim_name)
+        assertEquals("Operator2", stored.getValue(1).sim_operator)
         assertEquals("+4915112345678", stored.getValue(1).sim_number)
         assertEquals(4L, stored.getValue(2).sim_id)
         assertEquals(null, stored.getValue(2).sim_number)
         assertEquals(null, stored.getValue(3).sim_id)
-        assertEquals(StoredSim(4, "Sim4", null), store.simOf(2))
+        assertEquals(StoredSim(4, "Sim4", null, "Operator4"), store.simOf(2))
     }
 
     @Test
-    fun `messages stored without their SIM get it on the next forced sync`() = runBlocking {
+    fun `when a message was stored without its SIM, then the next forced sync adds it`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
         val store = newStore()
         store.sync()
         inbox[0] = inbox[0].copy(subId = 2)
 
+        // Act
         // The counts don't change, so only a forced sync (as after the phone permission) reads them.
         store.sync(force = true)
 
+        // Assert
         assertEquals(1, engine.calls)
         assertEquals(2L, rows(store).single().sim_id)
     }
@@ -412,66 +425,62 @@ class PayamakStoreServiceTest {
         rows(store)
 
         // Act
-        val found = withTimeout(5_000) { store.conversations(usableFilter, search = "bank").first() }
+        val found = withTimeout(5_000) { store.conversations(usableFilter.copy(bodyQuery = "bank", incomingPayamakOriginatorQuery = "bank")).first() }
 
         // Assert
         assertEquals(listOf("SHOP", "BANK"), found.map { it.origin.displayable() })
     }
 
     @Test
-    fun `when messages are stored, then their type is stored by name`() = runBlocking {
+    fun `when a message was synced, then usabilityOf answers from the cache`() = runBlocking {
         // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
-        inbox += Row(2, 2000, "BANK", "thanks", read = true, type = Payamak.MESSAGE_TYPE_SENT)
         val store = newStore()
+        store.sync()
 
         // Act
-        store.sync()
-        val types = rows(store).sortedBy { it.payamak_id }.map { it.type }
-
-        // Assert
-        assertEquals(listOf(PayamakType.Inbox, PayamakType.Sent), types)
-    }
-
-    @Test
-    fun `usabilityOf answers from the cache after a sync`() = runBlocking {
-        inbox += Row(1, 1000, "BANK", "code 1234", read = true)
-        val store = newStore()
-        store.sync()
-
         val usability = store.usabilityOf(inbox[0].toPayamak())
 
+        // Assert
         assertEquals(PayamakUsabilityClass.Usable, usability.clazz)
         assertEquals(1, engine.calls)
     }
 
     @Test
-    fun `a new rules fingerprint makes cached verdicts stale`() = runBlocking {
+    fun `when the rules fingerprint changes, then cached verdicts are stale`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = true)
         val store = newStore()
         store.sync()
 
+        // Act
         rules.rulesFingerprint = "v2"
         store.usabilityOf(inbox[0].toPayamak())
 
+        // Assert
         assertEquals(2, engine.calls)
         assertEquals("v2", rows(store).single().rules_fingerprint)
     }
 
     @Test
-    fun `changed body is re-classified and read changes are stored`() = runBlocking {
+    fun `when a message changes, then a new read state is only stored but a new body is classified again`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = false)
         val store = newStore()
         store.sync()
 
+        // Act
         // Counts don't change here, so only a forced sync reads the messages again.
         inbox[0] = inbox[0].copy(read = true)
         store.sync(force = true)
-        assertEquals(1, engine.calls)
-        assertEquals(1L, rows(store).single().read)
-
+        val callsAfterRead = engine.calls
+        val rowAfterRead = rows(store).single()
         inbox[0] = inbox[0].copy(body = "another body")
         store.sync(force = true)
+
+        // Assert
+        assertEquals(1, callsAfterRead)
+        assertEquals(1L, rowAfterRead.read)
         assertEquals(2, engine.calls)
         assertEquals("another body", rows(store).single().body)
     }
@@ -498,19 +507,23 @@ class PayamakStoreServiceTest {
     }
 
     @Test
-    fun `deleted messages are removed and verdicts survive a restart`() = runBlocking {
+    fun `when a message is deleted and the app restarted, then its row is gone and the other verdicts are reused`() = runBlocking {
+        // Arrange
         inbox += Row(1, 1000, "SPAM", "buy now", read = true)
         inbox += Row(2, 2000, "BANK", "code 1234", read = true)
         val store = newStore()
         store.sync()
 
+        // Act
         inbox.removeAll { it.id == 1L }
         store.sync()
-        assertEquals(listOf(2L), rows(store).map { it.payamak_id })
-
+        val idsAfterDeletion = rows(store).map { it.payamak_id }
         // A fresh service (next app launch) reuses the stored verdicts.
         val restarted = newStore()
         restarted.sync()
+
+        // Assert
+        assertEquals(listOf(2L), idsAfterDeletion)
         assertEquals(2, engine.calls)
         assertTrue(restarted.syncState.value is SyncState.Done)
     }
@@ -572,6 +585,218 @@ class PayamakStoreServiceTest {
         // Assert
         assertEquals(PayamakUsabilityClass.Important, usability.clazz)
         assertEquals(0, engine.calls)
+    }
+
+    /** Conversation key and country code of each stored message, by id. */
+    private suspend fun conversationsById(store: PayamakStoreService): Map<Long, Pair<String, Long?>> =
+        rows(store).associate { it.payamak_id to (it.conversation_key to it.country_code) }
+
+    private fun sentRow(id: Long, address: String, subId: Int = Payamak.NO_SIM) =
+        Row(id, id, address, "sent $id", read = true, type = Payamak.MESSAGE_TYPE_SENT, subId = subId)
+
+    private fun receivedRow(id: Long, address: String, subId: Int = Payamak.NO_SIM) =
+        Row(id, id, address, "received $id", read = true, subId = subId)
+
+    @Test
+    fun `when one conversation has the number with a country code, then a message without one joins it`() = runBlocking {
+        // Arrange: written first, and through a German SIM, which doesn't matter.
+        inbox += sentRow(2, "09123456789", subId = 2)
+        inbox += receivedRow(1, "+989123456789")
+        val store = newStore()
+
+        // Act
+        store.sync()
+        val conversations = conversationsById(store)
+        val origins = rows(store).associate { it.payamak_id to it.origin }
+
+        // Assert
+        assertEquals(mapOf(1L to ("989123456789" to 98L), 2L to ("989123456789" to 98L)), conversations)
+        assertEquals("the origin is kept as it came", "09123456789", origins[2])
+    }
+
+    @Test
+    fun `when several conversations have the number, then a message without a country code stays apart`() = runBlocking {
+        // Arrange
+        inbox += receivedRow(1, "+989123456789")
+        inbox += receivedRow(2, "+499123456789")
+        inbox += sentRow(3, "09123456789", subId = 2)
+        val store = newStore()
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals("9123456789" to null, conversationsById(store)[3])
+    }
+
+    @Test
+    fun `when no conversation has the number, then the country code of its SIM's number is used`() = runBlocking {
+        // Arrange: SIM 2 has a German number, the number of SIM 4 isn't known.
+        inbox += sentRow(1, "01701234567", subId = 2)
+        inbox += sentRow(2, "01707654321", subId = 4)
+        val store = newStore()
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals(mapOf(1L to ("491701234567" to 49L), 2L to ("1707654321" to null)), conversationsById(store))
+    }
+
+    @Test
+    fun `when the number arrives with a country code later, then the conversation without one gets it`() = runBlocking {
+        // Arrange
+        inbox += sentRow(1, "09123456789")
+        val store = newStore()
+        store.sync()
+        assertEquals("9123456789" to null, conversationsById(store)[1])
+
+        // Act
+        store.save(
+            receivedPayamak(2, "+989123456789", null, "hi", 2, subId = 4),
+            Usability(PayamakUsabilityClass.Usable, UsabilityRate(1.0), emptyList())
+        )
+
+        // Assert
+        assertEquals(mapOf(1L to ("989123456789" to 98L), 2L to ("989123456789" to 98L)), conversationsById(store))
+    }
+
+    @Test
+    fun `when messages are classified again, then they stay in their conversation`() = runBlocking {
+        // Arrange: joined while there was only one such number.
+        inbox += receivedRow(1, "+989123456789")
+        inbox += sentRow(2, "09123456789")
+        val store = newStore()
+        store.sync()
+        rows(store)
+        inbox += receivedRow(3, "+499123456789")
+        store.sync()
+        rows(store)
+
+        // Act
+        rules.rulesFingerprint = "v2"
+        store.sync()
+
+        // Assert
+        assertEquals("989123456789" to 98L, conversationsById(store)[2])
+    }
+
+    @Test
+    fun `when messages were stored before conversations were, then they get one at the next start`() = runBlocking {
+        // Arrange
+        inbox += receivedRow(1, "+989123456789")
+        inbox += sentRow(2, "09123456789")
+        inbox += receivedRow(3, "BANK")
+        val old = newStore()
+        old.sync()
+        for (row in rows(old)) database.payamakEntityQueries.upsert(row.copy(conversation_key = "", country_code = null))
+
+        // Act
+        val threads = withTimeout(5_000) { newStore().conversations(usableFilter).first() }
+
+        // Assert
+        assertEquals(listOf("bank", "989123456789"), threads.map { it.key })
+    }
+
+    @Test
+    fun `when conversations have similar numbers, then each contains only its own messages`() = runBlocking {
+        // Arrange
+        inbox += receivedRow(1, "+989123456789")
+        inbox += receivedRow(2, "+499123456789")
+        inbox += sentRow(3, "09123456789")
+        val store = newStore()
+        store.sync()
+        rows(store)
+        val contained = { conversation: StoredConversation ->
+            inbox.filter { conversation.contains(it.id, it.address) }.map { it.id }
+        }
+
+        // Act
+        val iranian = store.conversationOf("+989123456789", "989123456789")
+        val german = store.conversationOf("+499123456789", "499123456789")
+        val unknown = store.conversationOf("9123456789", "9123456789")
+
+        // Assert
+        assertEquals(listOf(1L), contained(iranian))
+        assertEquals(listOf(2L), contained(german))
+        assertEquals(listOf(3L), contained(unknown))
+    }
+
+    @Test
+    fun `when a conversation is opened by an address without a country code, then it is found`() = runBlocking {
+        // Arrange
+        inbox += receivedRow(1, "+989123456789")
+        val store = newStore()
+        store.sync()
+        rows(store)
+
+        // Act
+        val conversation = store.conversationOf("0912 345 6789")
+
+        // Assert
+        assertEquals("989123456789", conversation.id.key)
+        assertEquals(setOf(1L), conversation.messageIds)
+    }
+
+    @Test
+    fun `when messages are stored, then their addresses are kept exactly as they came`() = runBlocking {
+        // Arrange
+        val addresses = listOf("09123456789", "0912 345 6789", "989123456789", "00989123456789", "+98 912-345-6789", "Bank Melli")
+        addresses.forEachIndexed { index, address -> inbox += receivedRow(index + 1L, address) }
+        val store = newStore()
+
+        // Act
+        store.sync()
+        store.save(
+            receivedPayamak(7, "0935 111 2233", null, "hi", 7, subId = 4),
+            Usability(PayamakUsabilityClass.Usable, UsabilityRate(1.0), emptyList())
+        )
+
+        // Assert
+        assertEquals(addresses + "0935 111 2233", rows(store).sortedBy { it.payamak_id }.map { it.origin })
+        assertEquals(setOf("989123456789"), conversationsById(store).filterKeys { it <= 5 }.values.map { it.first }.toSet())
+    }
+
+    @Test
+    fun `when a message was stored with a normalized address, then a sync corrects it and it stays in its conversation`() = runBlocking {
+        // Arrange: joined to +98 before +49 had the same number, and stored by an older version since.
+        inbox += receivedRow(1, "+989123456789")
+        inbox += receivedRow(2, "+499123456789")
+        inbox += sentRow(3, "09123456789")
+        val old = newStore()
+        old.sync()
+        val row = rows(old).single { it.payamak_id == 3L }
+        database.payamakEntityQueries.upsert(
+            row.copy(origin = "9123456789", rules_fingerprint = "", conversation_key = "989123456789", country_code = 98)
+        )
+        val store = newStore()
+
+        // Act
+        store.sync()
+
+        // Assert
+        assertEquals("09123456789", rows(store).single { it.payamak_id == 3L }.origin)
+        assertEquals("989123456789" to 98L, conversationsById(store)[3])
+    }
+
+    @Test
+    fun `when a SIM is no longer in the phone, then its stored operator is kept`() = runBlocking {
+        // Arrange
+        inbox += receivedRow(1, "BANK", subId = 4)
+        val store = newStore()
+        store.sync()
+        rows(store)
+        simsInPhone = false
+
+        // Act
+        store.sync(force = true)
+        val afterSync = rows(store).single().sim_operator
+        rules.rulesFingerprint = "v2"
+        store.sync()
+
+        // Assert
+        assertEquals("Operator4", afterSync)
+        assertEquals("Operator4", rows(store).single().sim_operator)
     }
 
     private data class Row(

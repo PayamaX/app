@@ -39,7 +39,7 @@ import no1.payamax.utils.DefaultSmsHelper
  * only as the default SMS app, so this asks to become it again. [onBecameDefault] runs once it is.
  */
 @Composable
-fun DefaultSmsRequiredMessage(onBecameDefault: () -> Unit) {
+fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (DefaultSmsHelper.isDefaultSmsApp(context)) onBecameDefault()

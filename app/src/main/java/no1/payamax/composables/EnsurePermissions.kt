@@ -70,7 +70,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
     }
 
     if (!isDefaultSmsApp) {
-        DefaultSmsRequiredMessage(onBecameDefault = {
+        DefaultPayamakAppIsNeeded(onBecameDefault = {
             isDefaultSmsApp = true
             SmsNotificationManager.ensureChannel(context)
         })

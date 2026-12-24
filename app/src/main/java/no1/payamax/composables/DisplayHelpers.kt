@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.em
@@ -85,45 +86,71 @@ fun detectTextDirection(text: CharSequence, sampleLength: Int = 400): TextDirect
     }
 }
 
+/** Letters and digits are [Persian] or [NonPersian]; spaces, punctuation and emoji are neither. */
+private enum class TextKind { Persian, NonPersian }
+
 /**
- * Ranges of [text] to draw in the Latin font: runs of Latin letters and ASCII digits, together
+ * The kind of [codePoint]; null if it is neither. Persian is the whole Arabic script, so Arabic,
+ * Kurdish and Urdu too: the Persian fonts have their letters. ASCII digits are NonPersian.
+ */
+private fun kindOf(codePoint: Int): TextKind? = when {
+    !Character.isLetterOrDigit(codePoint) -> null
+    // The block is checked too, as Unicode shares the stretching line of "ســلام" between scripts.
+    Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.ARABIC ||
+        Character.UnicodeBlock.of(codePoint) == Character.UnicodeBlock.ARABIC -> TextKind.Persian
+    else -> TextKind.NonPersian
+}
+
+/** Whether [codePoint] is drawn on the character before it, such as an accent or the box of "1️⃣". */
+private fun isCombining(codePoint: Int): Boolean = when (Character.getType(codePoint).toByte()) {
+    Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+    else -> false
+}
+
+/**
+ * Ranges of [text] to draw in the NonPersian font: runs of NonPersian letters and digits, together
  * with the spaces and punctuation between them ("Bank Melli", "12,500,000", "https://x.ir/a").
  * Neutral characters at a run's edges stay with the surrounding Persian text.
  */
-fun latinRuns(text: CharSequence): List<IntRange> {
+fun nonPersianRuns(text: CharSequence): List<IntRange> {
     val runs = mutableListOf<IntRange>()
     var start = -1
-    var lastLatin = -1
-    for (i in text.indices) {
-        val c = text[i]
-        val latin = c in '0'..'9' ||
-            (Character.isLetter(c) && Character.UnicodeScript.of(c.code) == Character.UnicodeScript.LATIN)
-        when {
-            latin -> {
+    var end = -1 // After the run's last NonPersian character.
+    var i = 0
+    while (i < text.length) {
+        val codePoint = Character.codePointAt(text, i)
+        val next = i + Character.charCount(codePoint)
+        when (kindOf(codePoint)) {
+            TextKind.NonPersian -> {
                 if (start < 0) start = i
-                lastLatin = i
+                end = next
             }
-            Character.isLetterOrDigit(c) -> {
-                // Persian letters and digits end the current run.
-                if (start >= 0) runs += start..lastLatin
+            TextKind.Persian -> {
+                if (start >= 0) runs += start until end
                 start = -1
             }
+            // Different fonts would tear a character and its marks apart.
+            null -> if (start >= 0 && i == end && isCombining(codePoint)) end = next
         }
+        i = next
     }
-    if (start >= 0) runs += start..lastLatin
+    if (start >= 0) runs += start until end
     return runs
 }
 
-/** Latin parts of message text are drawn in Roboto, slightly larger to match the Persian fonts' size. */
-private val latinSpan = SpanStyle(fontFamily = FontFamily.SansSerif, fontSize = 1.05.em)
+/**
+ * NonPersian parts are drawn in the system font (Roboto, or Android's font for the script), slightly
+ * larger to match the Persian fonts' size.
+ */
+private val nonPersianSpan = SpanStyle(fontFamily = FontFamily.SansSerif, fontSize = 1.05.em)
 
-/** [text] with its Latin runs (see [latinRuns]) in the Latin font; plain text if it has none. */
-fun withLatinFont(text: String): AnnotatedString {
-    val runs = latinRuns(text)
+/** [text] with its [nonPersianRuns] in the NonPersian font; plain text if it has none. */
+fun withNonPersianFont(text: String): AnnotatedString {
+    val runs = nonPersianRuns(text)
     if (runs.isEmpty()) return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
-        for (run in runs) addStyle(latinSpan, run.first, run.last + 1)
+        for (run in runs) addStyle(nonPersianSpan, run.first, run.last + 1)
     }
 }
 
@@ -160,11 +187,11 @@ fun DirectionalText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    val styled = remember(text) { withLatinFont(withLineDirections(text)) }
+    val styled = remember(text) { withNonPersianFont(withLineDirections(text)) }
     Text(
         text = styled,
         modifier = modifier,
-        // Persian words keep the message font in English too; withLatinFont covers the Latin parts.
+        // Persian words keep the message font in English too; withNonPersianFont covers the rest.
         style = style.copy(
             textDirection = TextDirection.Content,
             textAlign = TextAlign.Start,
@@ -177,8 +204,8 @@ fun DirectionalText(
 }
 
 /**
- * Sender name / number. Latin sender IDs and phone numbers are laid out left-to-right in a
- * Latin sans-serif face (so digits and "+" read naturally); Persian names keep the app font
+ * Sender name / number. Left-to-right sender IDs and phone numbers are laid out that way in the
+ * NonPersian font (so digits and "+" read naturally); Persian names keep the app font
  * and right-to-left layout.
  */
 @Composable
@@ -209,10 +236,10 @@ fun OriginText(
             style.copy(textDirection = TextDirection.Rtl, fontFamily = PersianFont)
         }
     }
-    // Persian names may still contain Latin words or digits; draw those in the Latin font too.
-    // Latin names are already entirely in the Latin font.
+    // Persian names may still contain NonPersian words or digits; draw those in their font too.
+    // Left-to-right names are already entirely in the NonPersian font.
     val styled = remember(shown, resolved) {
-        if (resolved.fontFamily == FontFamily.SansSerif) AnnotatedString(shown) else withLatinFont(shown)
+        if (resolved.fontFamily == FontFamily.SansSerif) AnnotatedString(shown) else withNonPersianFont(shown)
     }
     Text(
         text = styled,
@@ -302,9 +329,17 @@ fun relativeTimeString(
         dayDiff == 0 -> stringResource(R.string.time_hours_ago, (diff / HOUR).localized())
         dayDiff == 1 -> stringResource(R.string.time_yesterday)
         dayDiff in 2..6 -> stringResource(R.string.time_days_ago, dayDiff.localized())
-        else -> remember(timeInMillis, calendarType, language) {
-            timeInMillis.toFormattedDateString(calendarType, language)
-        }
+        else -> formattedDateString(timeInMillis, calendarType)
+    }
+}
+
+/** The date with its weekday, in the language of the screen. */
+@Composable
+fun formattedDateString(timeInMillis: Long, calendarType: CalendarType): String {
+    val language = currentAppLanguage()
+    val resources = LocalResources.current
+    return remember(timeInMillis, calendarType, language, resources) {
+        timeInMillis.toFormattedDateString(calendarType, language) { resources.getStringArray(it) }
     }
 }
 

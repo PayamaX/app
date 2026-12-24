@@ -3,11 +3,8 @@ package no1.payamax.composables
 import android.content.ContentResolver
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,9 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Checklist
@@ -29,8 +23,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -45,10 +37,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,36 +53,32 @@ import androidx.lifecycle.repeatOnLifecycle
 import no1.payamax.utils.smsChanges
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
-import no1.payamax.vm.HomeListViewModel
-import org.koin.java.KoinJavaComponent.inject
+import no1.payamax.vm.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilteredPayamaksComposable(
-    homeList: HomeListViewModel,
-    payamakStore: PayamakStoreContract,
-    deleteController: ThreadDeleteController,
-    reportController: ThreadReportController,
-    contentResolver: ContentResolver,
-    navController: NavHostController,
-    filter: PayamaksFilter,
-    modifier: Modifier = Modifier,
-    onOpenSettings: () -> Unit = {},
-    onOpenRankedOrigins: () -> Unit = {},
+	homeViewModel: HomeViewModel,
+	payamakStore: PayamakStoreContract,
+	deleteController: ThreadDeleteController,
+	reportController: ThreadReportController,
+	contentResolver: ContentResolver,
+	navController: NavHostController,
+	filter: PayamaksFilter,
+	modifier: Modifier = Modifier,
+	onOpenSettings: () -> Unit = {},
+	onOpenRankedOrigins: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
@@ -115,13 +101,13 @@ fun FilteredPayamaksComposable(
     // Refresh whenever this screen is resumed (e.g. after the user re-classified a sender in a
     // conversation, or new messages arrived).
     // Counted in the ViewModel so coming back from another screen counts as a resume too.
-    var resumeCount by remember { mutableIntStateOf(homeList.resumeCount) }
+    var resumeCount by remember { mutableIntStateOf(homeViewModel.resumeCount) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                homeList.resumeCount++
-                resumeCount = homeList.resumeCount
+                homeViewModel.resumeCount++
+                resumeCount = homeViewModel.resumeCount
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -129,12 +115,12 @@ fun FilteredPayamaksComposable(
     }
     val storeState by payamakStore.syncState.collectAsState()
     LaunchedEffect(resumeCount) {
-        if (resumeCount > 1) homeList.onReturned()
+        if (resumeCount > 1) homeViewModel.onReturned()
     }
     // Show messages that arrive, are sent or are deleted while the list is open.
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            contentResolver.smsChanges().collect { homeList.onMessagesChanged() }
+            contentResolver.smsChanges().collect { homeViewModel.onMessagesChanged() }
         }
     }
 
@@ -159,10 +145,14 @@ fun FilteredPayamaksComposable(
     }
 
     // The conversations come from the stored messages, filtered there and kept up to date.
-    val shownFilter = filter.copy(types = activeTypes)
-    LaunchedEffect(shownFilter) { homeList.setFilter(shownFilter) }
-    LaunchedEffect(searchQuery) { homeList.setSearch(searchQuery) }
-    val loadedThreads by homeList.threads.collectAsState()
+    // A search matches the sender or the text.
+    val shownFilter = filter.copy(
+        types = activeTypes,
+        bodyQuery = searchQuery,
+        incomingPayamakOriginatorQuery = searchQuery,
+    )
+    LaunchedEffect(shownFilter) { homeViewModel.setFilter(shownFilter) }
+    val loadedThreads by homeViewModel.threads.collectAsState()
     val filteredThreads = loadedThreads.orEmpty()
     val threads = filteredThreads
 
@@ -172,7 +162,7 @@ fun FilteredPayamaksComposable(
     // its first visible row in place, so that row is now the second one.
     val newestKey = filteredThreads.firstOrNull()?.key
     LaunchedEffect(newestKey) {
-        val state = homeList.listState
+        val state = homeViewModel.listState
         if (state.firstVisibleItemIndex <= 1 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(0)
     }
 
@@ -183,7 +173,7 @@ fun FilteredPayamaksComposable(
     ThreadDeleteDialog(
         controller = deleteController,
         threads = threads,
-        onDeleted = { homeList.removeDeleted(it.deletedThreadKeys) }
+        onDeleted = { homeViewModel.removeDeleted(it.deletedThreadKeys) }
     )
 
     PayamaxScaffold(
@@ -463,16 +453,17 @@ fun FilteredPayamaksComposable(
                 // Every stored conversation is already in the list.
                 onLoadMore = {},
                 onThreadClicked = { thread ->
-                    homeList.markRead(thread)
+                    homeViewModel.markRead(thread)
                     navController.navigate(
                         ThreadConversationRoute(
                             address = thread.address,
-                            title = thread.origin.displayable()
+                            title = thread.origin.displayable(),
+                            conversationKey = thread.key
                         )
                     )
                 },
                 paddings = padding,
-                listState = homeList.listState,
+                listState = homeViewModel.listState,
                 // Leave room at the end so the compose button doesn't cover the last message.
                 bottomContentPadding = 88.dp,
                 isLoading = false,

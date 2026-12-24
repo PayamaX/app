@@ -6,14 +6,26 @@ import org.junit.Test
 
 class EnglishDigitsTest {
     @Test
-    fun `Persian and Arabic digits become English`() {
-        assertEquals("09123456789", "۰۹۱۲۳۴۵۶۷۸۹".toEnglishDigits())
-        assertEquals("09123456789", "٠٩١٢٣٤٥٦٧٨٩".toEnglishDigits())
-        assertEquals("+98 912", "+۹۸ ٩١2".toEnglishDigits())
+    fun `when text has Persian or Arabic digits, then they become English`() {
+        // Arrange
+        val texts = listOf("۰۹۱۲۳۴۵۶۷۸۹", "٠٩١٢٣٤٥٦٧٨٩", "+۹۸ ٩١2")
+
+        // Act
+        val english = texts.map { it.toEnglishDigits() }
+
+        // Assert
+        assertEquals(listOf("09123456789", "09123456789", "+98 912"), english)
     }
 
     @Test
-    fun `other text is unchanged`() {
-        assertEquals("سلام abc", "سلام abc".toEnglishDigits())
+    fun `when text has no digits, then it is unchanged`() {
+        // Arrange
+        val text = "سلام abc"
+
+        // Act
+        val english = text.toEnglishDigits()
+
+        // Assert
+        assertEquals("سلام abc", english)
     }
 }

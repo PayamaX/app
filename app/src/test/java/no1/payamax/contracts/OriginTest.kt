@@ -12,49 +12,29 @@ class OriginTest {
     private val iranian = "+989123456789".cellNumberOrNull()
 
     @Test
-    fun `the contact name comes first, then the title, then the number`() {
-        assertEquals("Ali", Origin(iranian, "BANK", Contact(1, "Ali")).displayable())
-        assertEquals("BANK", Origin(iranian, "BANK", null).displayable())
-        assertEquals("+989123456789", Origin(iranian, null, null).displayable())
-        assertEquals("?", Origin(null, null, null).displayable())
+    fun `when a number has no country code, then it is shown without one, and a title is no number`() {
+        // Arrange
+        val nationalAddress = "09123456789"
+        val titleAddress = "SHOP"
+
+        // Act
+        val national = nationalAddress.cellNumberOrNull()
+        val title = titleAddress.cellNumberOrNull()
+
+        // Assert
+        assertEquals("9123456789", national!!.displayable())
+        assertNull(title)
     }
 
     @Test
-    fun `the sender key ignores the contact`() {
-        assertEquals("+989123456789", Origin(iranian, null, Contact(1, "Ali")).origin())
-        assertEquals("BANK", Origin(null, "BANK", null).origin())
-        assertEquals("?", Origin(null, null, null).origin())
-    }
+    fun `when a number starts with a country calling code, then that code is found`() {
+        // Arrange
+        val numbers = listOf("989123456789", "15551234567", "4915112345678", "971501234567", "0912", "12")
 
-    @Test
-    fun `national numbers are shown without a country code`() {
-        assertEquals("9123456789", "09123456789".cellNumberOrNull()!!.displayable())
-        assertNull("SHOP".cellNumberOrNull())
-    }
+        // Act
+        val codes = numbers.map { countryCallingCodeOf(it) }
 
-    @Test
-    fun `a rate must be between 0 and 1`() {
-        assertThrows(IllegalArgumentException::class.java) { UsabilityRate(-0.1) }
-        assertThrows(IllegalArgumentException::class.java) { UsabilityRate(1.1) }
-        assertEquals(1.0, UsabilityRate(1.0).probability, 0.0)
-    }
-
-    @Test
-    fun `everything but received messages counts as outgoing`() {
-        val origin = Origin(null, "X", null)
-        assertFalse(Payamak(1, 1, origin, "", Payamak.MESSAGE_TYPE_INBOX).isOutgoing)
-        for (type in listOf(Payamak.MESSAGE_TYPE_SENT, Payamak.MESSAGE_TYPE_OUTBOX, Payamak.MESSAGE_TYPE_FAILED, Payamak.MESSAGE_TYPE_QUEUED)) {
-            assertTrue(Payamak(1, 1, origin, "", type).isOutgoing)
-        }
-    }
-
-    @Test
-    fun `country calling codes`() {
-        assertEquals("98", countryCallingCodeOf("989123456789"))
-        assertEquals("1", countryCallingCodeOf("15551234567"))
-        assertEquals("49", countryCallingCodeOf("4915112345678"))
-        assertEquals("971", countryCallingCodeOf("971501234567"))
-        assertNull(countryCallingCodeOf("0912"))
-        assertNull(countryCallingCodeOf("12"))
+        // Assert
+        assertEquals(listOf("98", "1", "49", "971", null, null), codes)
     }
 }

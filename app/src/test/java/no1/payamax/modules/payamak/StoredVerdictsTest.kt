@@ -79,22 +79,28 @@ class StoredVerdictsTest {
     fun tearDown() = scope.cancel()
 
     @Test
-    fun `lookup never classifies and reports messages without a verdict`() = runBlocking {
+    fun `when messages have no verdict, then the lookup reports them without classifying`() = runBlocking {
+        // Arrange
         val batch = listOf(payamak(1, "SPAM"), payamak(2, "BANK"))
 
+        // Act
         val stored = newStore().storedVerdicts(batch)
 
+        // Assert
         assertEquals(batch, stored.unprocessed)
         assertEquals(0, calls.get())
     }
 
     @Test
-    fun `queued messages get verdicts that a restarted store reads from the database`() = runBlocking {
+    fun `when queued messages were classified, then a restarted store reads their verdicts from the database`() = runBlocking {
+        // Arrange
         val batch = listOf(payamak(1, "SPAM"), payamak(2, "BANK"), payamak(3, "SPAM"))
         newStore().process(batch)
 
+        // Act
         val stored = newStore().storedVerdicts(batch + payamak(4, "BANK"))
 
+        // Assert
         assertEquals(listOf(4L), stored.unprocessed.map { it.id })
         assertEquals(1, stored.countOf(listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable)))
         assertEquals(2, stored.countOf(listOf(PayamakUsabilityClass.Spam, PayamakUsabilityClass.Unknown)))
@@ -102,24 +108,31 @@ class StoredVerdictsTest {
     }
 
     @Test
-    fun `verdicts of older rules count as unprocessed`() = runBlocking {
+    fun `when verdicts are of older rules, then their messages count as unprocessed`() = runBlocking {
+        // Arrange
         val batch = listOf(payamak(1, "BANK"))
         val store = newStore()
         store.process(batch)
 
+        // Act
         rules.rulesFingerprint = "v2"
+        val stored = store.storedVerdicts(batch)
 
-        assertEquals(batch, store.storedVerdicts(batch).unprocessed)
+        // Assert
+        assertEquals(batch, stored.unprocessed)
     }
 
     @Test
-    fun `a message the engine fails on is unknown and does not block the rest`() = runBlocking {
+    fun `when the engine fails on a message, then it is unknown and does not block the rest`() = runBlocking {
+        // Arrange
         val batch = listOf(payamak(1, "BROKEN"), payamak(2, "BANK"))
         val store = newStore()
+
+        // Act
         store.process(batch)
 
+        // Assert
         val stored = store.storedVerdicts(batch)
-
         assertEquals(PayamakUsabilityClass.Unknown, stored.verdicts.getValue(1).clazz)
         assertEquals(PayamakUsabilityClass.Usable, stored.verdicts.getValue(2).clazz)
     }

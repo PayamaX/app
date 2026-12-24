@@ -66,7 +66,7 @@ class PayamaksFilterTest {
     }
 
     @Test
-    fun `when a contact has two numbers, then their messages are one conversation with the newest received`() {
+    fun `when a contact has two numbers, then each number is its own conversation`() {
         // Arrange
         val home = processed(fromContact("Ali", "02188776655", "from home", id = 1, contactId = 7))
         val mobile = processed(fromContact("Ali", "09123456789", "from mobile", id = 2, contactId = 7))
@@ -75,7 +75,8 @@ class PayamaksFilterTest {
         val threads = conversationsOf(listOf(home, mobile))
 
         // Assert
-        assertEquals(2L, threads.single().latestMessage.pp.id)
+        assertEquals(listOf(2L, 1L), threads.map { it.latestMessage.pp.id })
+        assertEquals(listOf("9123456789", "2188776655"), threads.map { it.address })
     }
 
     @Test
@@ -140,6 +141,26 @@ class PayamaksFilterTest {
         // Assert
         assertTrue(sentMatched)
         assertFalse(otherMatched)
+    }
+
+    @Test
+    fun `when the originator and body queries are both set, then a match of either is enough`() {
+        // Arrange
+        val thread = conversationsOf(listOf(processed(fromTitle("BANK", "code", id = 1)))).single()
+        val bySender = usable.copy(bodyQuery = "bank", incomingPayamakOriginatorQuery = "bank")
+        val byBody = usable.copy(bodyQuery = "code", incomingPayamakOriginatorQuery = "code")
+        val otherCategory = bySender.copy(types = listOf(PayamakUsabilityClass.Spam))
+
+        // Act
+        val results = listOf(
+            bySender.accepts(thread, emptySet()),
+            byBody.accepts(thread, setOf(1L)),
+            byBody.accepts(thread, emptySet()),
+            otherCategory.accepts(thread, setOf(1L)),
+        )
+
+        // Assert
+        assertEquals(listOf(true, true, false, false), results)
     }
 
     @Test

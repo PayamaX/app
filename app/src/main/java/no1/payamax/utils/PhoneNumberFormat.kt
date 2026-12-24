@@ -24,7 +24,7 @@ fun formatPhoneForDisplay(text: String): String {
         val digits = trimmed.substring(1)
         val code = countryCallingCodeOf(digits) ?: return "+" + groupEvenly(digits)
         val national = digits.substring(code.length)
-        val grouped = if (code == "98") groupNational(national, international = true) else groupGeneric(national)
+        val grouped = if (code == "98"/*TODO: remove hard coding*/) groupNational(national, international = true) else groupGeneric(national)
         return "(+$code)$GROUP_SEPARATOR$grouped"
     }
     return groupNational(trimmed, international = false)

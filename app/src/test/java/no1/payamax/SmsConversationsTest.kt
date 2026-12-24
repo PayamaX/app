@@ -5,14 +5,15 @@ import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
+import no1.payamax.model.ConversationId
 import no1.payamax.model.ProcessedPayamakModel
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.threadOf
-import no1.payamax.utils.commonAddressSpellings
-import no1.payamax.utils.subscriberDigitsOf
+import no1.payamax.modules.payamak.StoredConversation
+import no1.payamax.utils.CONVERSATION_TYPES_SELECTION
+import no1.payamax.utils.conversationSelection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,23 +29,27 @@ class SmsConversationsTest {
     )
 
     @Test
-    fun `all spellings of a number share their subscriber digits`() {
-        for (address in listOf("09123456789", "+989123456789", "0912 345 6789", "(0912) 345-6789")) {
-            assertEquals(address, "9123456789", subscriberDigitsOf(address))
-        }
+    fun `when similar conversations have messages, then the selection leaves those out`() {
+        // Arrange
+        val conversation = StoredConversation(ConversationId("989123456789", 98), setOf(1, 2), setOf(7, 8))
+
+        // Act
+        val (selection, args) = conversationSelection(conversation, linkedSetOf("+989123456789", "09123456789"))
+
+        // Assert
+        assertEquals("$CONVERSATION_TYPES_SELECTION AND (address = ? OR address = ?) AND _id NOT IN (7,8)", selection)
+        assertEquals(listOf("+989123456789", "09123456789"), args.toList())
     }
 
     @Test
-    fun `short codes and titles have no subscriber digits`() {
-        assertNull(subscriberDigitsOf("7575"))
-        assertNull(subscriberDigitsOf("Shop 09123456789"))
-        assertEquals(setOf("Snapp"), commonAddressSpellings("Snapp"))
-        assertTrue(commonAddressSpellings("").isEmpty())
-    }
+    fun `when a conversation has a reply, then the reply is shown while the category stays with the received message`() {
+        // Arrange
+        val reply = payamak(2, "on my way", Payamak.MESSAGE_TYPE_SENT)
 
-    @Test
-    fun `a reply is shown while the category stays with the received message`() {
-        val thread = threadOf(received, lastSent = payamak(2, "on my way", Payamak.MESSAGE_TYPE_SENT))
+        // Act
+        val thread = threadOf(received, lastSent = reply)
+
+        // Assert
         assertEquals("on my way", thread.newest.body)
         assertEquals(1L, thread.latestMessage.pp.id)
         assertTrue(thread.matchesSearch("my way"))
@@ -53,7 +58,14 @@ class SmsConversationsTest {
     }
 
     @Test
-    fun `without a reply the received message is the newest`() {
-        assertEquals(1L, threadOf(received).newest.id)
+    fun `when a conversation has no reply, then the received message is the newest`() {
+        // Arrange
+        val message = received
+
+        // Act
+        val thread = threadOf(message)
+
+        // Assert
+        assertEquals(1L, thread.newest.id)
     }
 }

@@ -6,6 +6,8 @@ import no1.payamax.utils.toQueryable
 
 /**
  * Which conversations a list shows. Every filter that is set must match; empty ones match all.
+ * [bodyQuery] and [incomingPayamakOriginatorQuery] count as one: if both are set, either may match,
+ * so a search sets both to the typed text.
  *
  * Only [types], [bodyQuery] and [incomingPayamakOriginatorQuery] are supported so far; the others are
  * ignored.
@@ -32,8 +34,15 @@ data class PayamaksFilter(
      */
     fun accepts(thread: PayamakThread, bodyMatchIds: Set<Long>): Boolean =
         thread.latestMessage.pp.activeUsabilityClass in types &&
-            (incomingPayamakOriginatorQuery.isBlank() || thread.originatorMatches(incomingPayamakOriginatorQuery)) &&
-            (bodyQuery.isBlank() || thread.lastMessagesIn(bodyMatchIds))
+            queriesMatch(thread, bodyMatchIds)
+
+    private fun queriesMatch(thread: PayamakThread, bodyMatchIds: Set<Long>): Boolean {
+        val byOriginator = incomingPayamakOriginatorQuery.isNotBlank()
+        val byBody = bodyQuery.isNotBlank()
+        if (!byOriginator && !byBody) return true
+        return (byOriginator && thread.originatorMatches(incomingPayamakOriginatorQuery)) ||
+            (byBody && thread.lastMessagesIn(bodyMatchIds))
+    }
 }
 
 /** Whether the other party's name, title or number contains [query]. */
@@ -54,12 +63,14 @@ fun PayamakThread.lastMessagesIn(ids: Set<Long>): Boolean =
     latestMessage.pp.id in ids || lastSent?.id in ids
 
 /**
- * Conversations of [messages], newest first. [messages] are each sender's newest received and
- * newest outgoing messages, as `latestPerOrigin` gives them; several senders may share one
- * conversation, such as a contact's numbers.
+ * Conversations of [messages], newest first. [messages] are each conversation's newest received and
+ * newest outgoing messages, as `latestPerConversation` gives them; [keyOf] tells which one each is in.
  */
-fun conversationsOf(messages: List<ProcessedPayamakModel>): List<PayamakThread> =
-    messages.groupBy { threadKeyOf(it.payamak) }.map { (key, group) ->
+fun conversationsOf(
+    messages: List<ProcessedPayamakModel>,
+    keyOf: (ProcessedPayamakModel) -> String = { ownConversationOf(it.payamak).key },
+): List<PayamakThread> =
+    messages.groupBy(keyOf).map { (key, group) ->
         val received = group.filter { !it.payamak.isOutgoing }.maxWithOrNull(newestFirst)
         val outgoing = group.filter { it.payamak.isOutgoing }.maxWithOrNull(newestFirst)
         if (received == null) {

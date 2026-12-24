@@ -1,5 +1,6 @@
 package no1.payamax.utils
 
+import no1.payamax.contracts.CellNumber
 import no1.payamax.contracts.cellNumberOrNull
 import android.content.ContentResolver
 import android.database.Cursor
@@ -19,35 +20,29 @@ import no1.payamax.model.sendStatusOf
 import java.time.Instant
 
 object ContactCache {
-    private val cache = java.util.Collections.synchronizedMap(mutableMapOf<String, Contact?>())
+    private val cache = java.util.Collections.synchronizedMap(mutableMapOf<CellNumber, Contact?>())
 
     /**
-     * Every phone number in the contacts, by [phoneKey], read in one query the first time a contact
+     * Every phone number in the contacts, read in one query the first time a contact
      * is looked up: asking Android once per sender took over a second for a few hundred senders.
      * Null until read, or if the contacts can't be read; then each number is looked up on its own.
      */
     @Volatile
-    private var allContacts: Map<String, Contact>? = null
+    private var allContacts: PhoneBook? = null
     private var allContactsRead = false
 
     fun getContact(addressNumber: String, cr: ContentResolver): Contact? {
-        if (addressNumber.isBlank()) return null
-        val all = allContacts(cr)
-        if (all != null) {
-            val key = phoneKey(addressNumber) ?: return null
-            return all[key]
+        val number = phoneNumberOf(addressNumber) ?: return null
+        allContacts(cr)?.let { return it.contactWith(number) }
+        if (cache.containsKey(number)) {
+            return cache[number]
         }
-        val digits = addressNumber.filter { it.isDigit() }
-        val key = if (digits.length >= 7) digits.takeLast(7) else addressNumber
-        if (cache.containsKey(key)) {
-            return cache[key]
-        }
-        val result = contact(addressNumber, cr)
-        cache[key] = result
+        val result = contact(addressNumber, number, cr)
+        cache[number] = result
         return result
     }
 
-    private fun allContacts(cr: ContentResolver): Map<String, Contact>? {
+    private fun allContacts(cr: ContentResolver): PhoneBook? {
         if (allContactsRead) return allContacts
         synchronized(this) {
             if (!allContactsRead) {
@@ -68,17 +63,37 @@ object ContactCache {
 }
 
 /**
- * The key a phone number is matched by: its last 10 digits ("09123456789", "+989123456789" and
- * "9123456789" all give "9123456789"), or all of them if shorter; null without at least 3 digits.
+ * [text] as a phone number, split into country code and plain number, whatever separators or digits
+ * it is written with; null for titles and with fewer than three digits.
  */
-fun phoneKey(number: String): String? {
-    val digits = number.filter { it.isDigit() }.map { Character.getNumericValue(it).toString() }.joinToString("")
+fun phoneNumberOf(text: String): CellNumber? {
+    val cleaned = SmsAddressUtils.cleanAddress(text)
+    if (cleaned.any { it.isLetter() }) return null
+    val digits = cleaned.filter { it in '0'..'9' }
     if (digits.length < 3) return null
-    return if (digits.length > 10) digits.takeLast(10) else digits
+    return (if (cleaned.startsWith("+")) "+$digits" else digits).cellNumberOrNull()
 }
 
-/** Every phone number in the contacts by [phoneKey]; null if they can't be read. */
-private fun readAllContacts(cr: ContentResolver): Map<String, Contact>? = try {
+/** Whether both are the same phone number: the plain numbers are equal, and so are the country codes if both have one. */
+fun CellNumber.isSameNumberAs(other: CellNumber): Boolean =
+    main == other.main && (prefix == other.prefix || prefix == null || other.prefix == null)
+
+/** The contacts by phone number, matched by [isSameNumberAs]. */
+class PhoneBook(entries: List<Pair<CellNumber, Contact>>) {
+    private val byMain = entries.groupBy { it.first.main }
+
+    /**
+     * The contact with [number]. If several match, the one with the same country code, or lack of
+     * one, comes first; a number saved under several contacts gives the first.
+     */
+    fun contactWith(number: CellNumber): Contact? {
+        val same = byMain[number.main].orEmpty().filter { it.first.isSameNumberAs(number) }
+        return (same.find { it.first.prefix == number.prefix } ?: same.find { it.first.prefix == null } ?: same.firstOrNull())?.second
+    }
+}
+
+/** Every phone number in the contacts; null if they can't be read. */
+private fun readAllContacts(cr: ContentResolver): PhoneBook? = try {
     cr.query(
         ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
         arrayOf(
@@ -91,24 +106,20 @@ private fun readAllContacts(cr: ContentResolver): Map<String, Contact>? = try {
         null,
         null
     )?.use { cursor ->
-        val contacts = HashMap<String, Contact>()
+        val contacts = mutableListOf<Pair<CellNumber, Contact>>()
         while (cursor.moveToNext()) {
-            val key = phoneKey(cursor.getStringOrNull(1) ?: continue) ?: continue
+            val number = phoneNumberOf(cursor.getStringOrNull(1) ?: continue) ?: continue
             val name = cursor.getStringOrNull(2) ?: continue
-            // A number saved under several contacts keeps the first.
-            contacts.putIfAbsent(key, Contact(cursor.getLong(0), name, cursor.getStringOrNull(3)))
+            contacts += number to Contact(cursor.getLong(0), name, cursor.getStringOrNull(3))
         }
-        contacts
+        PhoneBook(contacts)
     }
 } catch (_: Exception) {
     null
 }
 
-fun contact(addressNumber: String, cr: ContentResolver): Contact? {
-    if (addressNumber.isBlank()) return null
-    val digits = addressNumber.filter { it.isDigit() }
-    if (digits.length < 3) return null
-
+/** Asks Android for the contact with [addressNumber], which is [number]. */
+private fun contact(addressNumber: String, number: CellNumber, cr: ContentResolver): Contact? {
     return try {
         val contactsUri = Uri.withAppendedPath(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(addressNumber)
@@ -118,16 +129,20 @@ fun contact(addressNumber: String, cr: ContentResolver): Contact? {
             arrayOf(
                 BaseColumns._ID,
                 ContactsContract.PhoneLookup.DISPLAY_NAME,
-                ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI
+                ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI,
+                ContactsContract.PhoneLookup.NUMBER
             ),
             null,
             null,
             null
         )?.use {
-            if (it.moveToFirst()) {
-                val photoUri = it.getStringOrNull(2)
-                Contact(it.getLong(0), it.getString(1), photoUri)
-            } else null
+            val contacts = mutableListOf<Pair<CellNumber, Contact>>()
+            while (it.moveToNext()) {
+                // Android also returns numbers that only end alike.
+                val saved = phoneNumberOf(it.getStringOrNull(3) ?: continue) ?: continue
+                contacts += saved to Contact(it.getLong(0), it.getStringOrNull(1) ?: continue, it.getStringOrNull(2))
+            }
+            PhoneBook(contacts).contactWith(number)
         }
     } catch (_: Exception) {
         null
@@ -166,12 +181,16 @@ fun Long.moment(instantProvider: InstantProvider): String {
     return Instant.ofEpochMilli(this).toString()
 }
 
+/** What [address] means: a number, whatever separators it is written with, or else a title. */
+fun originOf(address: String, contact: Contact?): Origin {
+    // Sent messages may keep the separators of the contact's number, e.g. "0912 345 6789".
+    val number = SmsAddressUtils.cleanAddress(address).cellNumberOrNull()
+    return Origin(number, if (number == null) address else null, contact)
+}
+
 /** Reads the SMS at the cursor's current position into a [Payamak] attributed to [contact]. */
 fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact?): Payamak {
-    val addressValue = cursor.getString(payamakColumns.addressIndex) ?: ""
-    // Sent messages may keep the separators of the contact's number, e.g. "0912 345 6789".
-    val address = SmsAddressUtils.cleanAddress(addressValue).cellNumberOrNull()
-    val addressTitle = if (address == null) addressValue else null
+    val address = cursor.getString(payamakColumns.addressIndex) ?: ""
     val smsType = if (payamakColumns.typeIndex >= 0) {
         cursor.getInt(payamakColumns.typeIndex)
     } else {
@@ -180,11 +199,12 @@ fun payamakFrom(cursor: Cursor, payamakColumns: PayamakColumns, contact: Contact
     return Payamak(
         cursor.getLong(payamakColumns.idIndex),
         cursor.getLong(payamakColumns.dateIndex),
-        Origin(address, addressTitle, contact),
+        originOf(address, contact),
         cursor.getString(payamakColumns.bodyIndex) ?: "",
         smsType,
         readFlag(cursor, payamakColumns),
-        if (payamakColumns.subIdIndex >= 0) cursor.getInt(payamakColumns.subIdIndex) else Payamak.NO_SIM
+        if (payamakColumns.subIdIndex >= 0) cursor.getInt(payamakColumns.subIdIndex) else Payamak.NO_SIM,
+        address
     )
 }
 

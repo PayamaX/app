@@ -132,7 +132,8 @@ android {
 }
 
 val signedArtifactStamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyMMddHHmm", Locale.US))
-val signedArtifactSeparator = "\uFF3F"
+// ASCII only: on Windows the device test runner cannot pass other characters to adb.
+val signedArtifactSeparator = "-"
 
 fun ensureDebugKeystore(storeFile: File, storePassword: String, keyAlias: String, keyPassword: String) {
     if (storeFile.isFile) return

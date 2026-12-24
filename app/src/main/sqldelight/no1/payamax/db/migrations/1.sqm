@@ -1,1 +1,28 @@
+-- Version 1 databases can lack these two tables: both were added to the schema without a migration.
+CREATE TABLE IF NOT EXISTS RankedOriginEntity(
+    id INTEGER PRIMARY KEY NOT NULL,
+    origin TEXT NOT NULL UNIQUE,
+    rank REAL NOT NULL,
+    source TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    last_synced INTEGER NOT NULL,
+    global_id TEXT
+);
+
+-- As it was before payamak_id, which is added below.
+CREATE TABLE IF NOT EXISTS PayamakReportEntity(
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    origin TEXT NOT NULL,
+    body TEXT,
+    sha512 TEXT,
+    moment TEXT NOT NULL,
+    detected_diagnostics TEXT NOT NULL,
+    expected_diagnostics TEXT NOT NULL,
+    reporter_comment TEXT,
+    calced_rank REAL NOT NULL,
+    processors_report TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    synced INTEGER NOT NULL DEFAULT 0
+);
+
 ALTER TABLE PayamakReportEntity ADD COLUMN payamak_id INTEGER NOT NULL DEFAULT 0;

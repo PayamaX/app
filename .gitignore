@@ -37,3 +37,5 @@ test-classes/
 *.aab
 *.apk
 .idea/*
+
+out/*

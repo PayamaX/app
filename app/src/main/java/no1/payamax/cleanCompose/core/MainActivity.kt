@@ -189,7 +189,8 @@ class MainActivity : ComponentActivity() {
                                 navController,
                                 route.address,
                                 route.title,
-                                route.autoFocusInput
+                                route.autoFocusInput,
+                                route.conversationKey
                             )
                         }
 

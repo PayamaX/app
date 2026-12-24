@@ -7,51 +7,133 @@ import no1.payamax.TestMessages.reviewable
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Grouping messages into conversations, and searching them. */
 class PayamakThreadTest {
+    private fun keyOf(payamak: Payamak) = ownConversationOf(payamak).key
+
     @Test
-    fun `all spellings of one number are one conversation`() {
-        val key = threadKeyOf(fromNumber("09123456789"))
-        assertEquals("num_9123456789", key)
-        assertEquals(key, threadKeyOf(fromNumber("+989123456789")))
+    fun `when a number has its country code, then the key has it without the plus`() {
+        // Arrange
+        val spellings = listOf(
+            fromNumber("+989123456789"), fromNumber("00989123456789"), fromNumber("989123456789"),
+            // Sent messages keep the number as it was typed, which isn't parsed as a number.
+            fromTitle("+98 912 345 6789"),
+        )
+
+        // Act
+        val keys = spellings.map { keyOf(it) }
+
+        // Assert
+        assertEquals(List(4) { "989123456789" }, keys)
     }
 
     @Test
-    fun `contacts and titles have their own keys`() {
-        assertEquals("contact_7", threadKeyOf(fromContact("Ali", "09123456789")))
-        assertEquals("title_bank", threadKeyOf(fromTitle(" BANK ")))
-        assertEquals(threadKeyOf(fromTitle("bank")), threadKeyOf(fromTitle("Bank")))
+    fun `when a number has no country code, then none is assumed`() {
+        // Arrange
+        val messages = listOf(fromNumber("09123456789"), fromTitle("0912 345 6789"), fromNumber("01701234567"))
+
+        // Act
+        val keys = messages.map { keyOf(it) }
+
+        // Assert
+        assertEquals(listOf("9123456789", "9123456789", "1701234567"), keys)
     }
 
     @Test
-    fun `the conversation address keeps the country code`() {
-        assertEquals("+989123456789", fromNumber("+989123456789").origin.threadAddress())
-        assertEquals("9123456789", fromNumber("09123456789").origin.threadAddress())
-        assertEquals("BANK", fromTitle("BANK").origin.threadAddress())
+    fun `when the sender is a contact, then the key is the number, even a short one`() {
+        // Arrange
+        val mobile = fromContact("Ali", "09123456789")
+        val short = fromContact("Ali", "3000")
+
+        // Act
+        val keys = listOf(keyOf(mobile), keyOf(short))
+
+        // Assert
+        assertEquals(listOf("9123456789", "3000"), keys)
+    }
+
+    @Test
+    fun `when numbers of two countries end alike, then their keys differ by country code`() {
+        // Arrange
+        val iranian = fromNumber("+989123456789")
+        val german = fromNumber("+499123456789")
+
+        // Act
+        val keys = listOf(keyOf(iranian), keyOf(german))
+
+        // Assert
+        assertEquals(listOf("989123456789", "499123456789"), keys)
+    }
+
+    @Test
+    fun `when the sender has a title, then the key is the title whatever its case`() {
+        // Arrange
+        val messages = listOf(fromTitle(" BANK "), fromTitle("Bank"), fromTitle("Bank1234567"))
+
+        // Act
+        val keys = messages.map { keyOf(it) }
+
+        // Assert
+        assertEquals(listOf("bank", "bank", "bank1234567"), keys)
+    }
+
+    @Test
+    fun `when messages have no sender, then each has its own key`() {
+        // Arrange
+        val first = fromTitle("", id = 1)
+        val second = fromTitle("", id = 2)
+
+        // Act
+        val keys = setOf(keyOf(first), keyOf(second))
+
+        // Assert
+        assertEquals(2, keys.size)
+    }
+
+    @Test
+    fun `when the sender has a country code, then the conversation address keeps it`() {
+        // Arrange
+        val messages = listOf(fromNumber("+989123456789"), fromNumber("09123456789"), fromTitle("BANK"))
+
+        // Act
+        val addresses = messages.map { it.origin.threadAddress() }
+
+        // Assert
+        assertEquals(listOf("+989123456789", "9123456789", "BANK"), addresses)
     }
 
     private fun thread(payamak: Payamak, lastSent: Payamak? = null) = threadOf(reviewable(payamak), lastSent = lastSent)
 
     @Test
-    fun `search finds the sender, the number and both last messages`() {
+    fun `when searching a conversation, then its number and both last messages are searched`() {
+        // Arrange
         val t = thread(fromNumber("+989123456789", "Your parcel arrived"), lastSent = fromNumber("+989123456789", "Thanks!", id = 2, type = Payamak.MESSAGE_TYPE_SENT))
-        assertTrue(t.matchesSearch(""))
-        assertTrue(t.matchesSearch("parcel"))
-        assertTrue(t.matchesSearch("THANKS"))
-        assertTrue(t.matchesSearch("912345"))
-        assertFalse(t.matchesSearch("invoice"))
+        val queries = listOf("", "parcel", "THANKS", "912345", "invoice")
+
+        // Act
+        val found = queries.filter { t.matchesSearch(it) }
+
+        // Assert
+        assertEquals(listOf("", "parcel", "THANKS", "912345"), found)
     }
 
     @Test
-    fun `numbers typed in Persian or Arabic digits are found`() {
+    fun `when a number is typed in Persian or Arabic digits, then it is found`() {
+        // Arrange
         val t = thread(fromNumber("09123456789", "hi"))
-        assertTrue(t.matchesSearch("۹۱۲۳۴"))
-        assertTrue(t.matchesSearch("٩١٢٣٤"))
+
+        // Act
+        val byPersian = t.matchesSearch("۹۱۲۳۴")
+        val byArabic = t.matchesSearch("٩١٢٣٤")
+
+        // Assert
+        assertTrue(byPersian)
+        assertTrue(byArabic)
     }
 
     @Test
@@ -72,22 +154,41 @@ class PayamakThreadTest {
     }
 
     @Test
-    fun `text in Persian digits is found as typed`() {
+    fun `when the text has Persian digits, then it is found as typed`() {
+        // Arrange
         val t = thread(fromTitle("BANK", "کد ۱۲۳۴"))
-        assertTrue(t.matchesSearch("۱۲۳۴"))
+
+        // Act
+        val found = t.matchesSearch("۱۲۳۴")
+
+        // Assert
+        assertTrue(found)
     }
 
     @Test
-    fun `the newest message is the reply if there is one`() {
+    fun `when there is a reply, then it is the newest message, otherwise the received one is`() {
+        // Arrange
         val received = fromNumber("09123456789", "hi", id = 1)
         val sent = fromNumber("09123456789", "yo", id = 2, type = Payamak.MESSAGE_TYPE_SENT)
-        assertEquals(sent, thread(received, sent).newest)
-        assertEquals(received, thread(received).newest)
+
+        // Act
+        val withReply = thread(received, sent).newest
+        val withoutReply = thread(received).newest
+
+        // Assert
+        assertEquals(sent, withReply)
+        assertEquals(received, withoutReply)
     }
 
     @Test
-    fun `the category of a conversation follows its latest received message`() {
-        val t = threadOf(reviewable(fromTitle("SHOP", "sale"), PayamakUsabilityClass.Spam))
+    fun `when the latest received message has a category, then the conversation has it too`() {
+        // Arrange
+        val message = reviewable(fromTitle("SHOP", "sale"), PayamakUsabilityClass.Spam)
+
+        // Act
+        val t = threadOf(message)
+
+        // Assert
         assertEquals(PayamakUsabilityClass.Spam, t.latestMessage.pp.activeUsabilityClass)
     }
 }

@@ -9,6 +9,8 @@ data class Payamak(
     val read: Boolean = true,
     /** The SIM the message went through, as Android's subscription id; [NO_SIM] if unknown. */
     val subId: Int = NO_SIM,
+    /** The sender's or, if sent, the recipient's address exactly as the SMS provider has it; [origin] is what it means. */
+    val address: String = origin.origin(),
 ) {
     val isOutgoing: Boolean
         get() = type != MESSAGE_TYPE_INBOX

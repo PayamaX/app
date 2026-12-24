@@ -6,6 +6,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import no1.payamax.model.PayamakThread
+import no1.payamax.model.UNKNOWN_CONVERSATION_PREFIX
+import no1.payamax.modules.payamak.PayamakStoreContract
 
 data class SmsDeleteResult(
     val deletedSmsCount: Int,
@@ -14,54 +16,6 @@ data class SmsDeleteResult(
 )
 
 object SmsDeleteHelper {
-
-    private fun buildCandidateAddresses(thread: PayamakThread): Set<String> {
-        val candidates = linkedSetOf<String>()
-        val rawAddr = thread.address
-        val title = thread.origin.title ?: ""
-        val displayable = thread.origin.displayable()
-
-        fun addVariants(input: String) {
-            if (input.isBlank()) return
-            candidates.add(input.trim().lowercase())
-            val cleaned = SmsAddressUtils.cleanAddress(input)
-            if (cleaned.isNotBlank()) {
-                candidates.add(cleaned.lowercase())
-                val normalized = SmsAddressUtils.normalizeSmsDestination(input)
-                if (normalized.isNotBlank()) {
-                    candidates.add(normalized.lowercase())
-                }
-                val digitsOnly = cleaned.filter { it.isDigit() }
-                if (!cleaned.any { it.isLetter() }) {
-                    if (digitsOnly.length >= 10) {
-                        val last10 = digitsOnly.takeLast(10)
-                        candidates.add(last10)
-                        candidates.add("0$last10")
-                        candidates.add("+98$last10")
-                        candidates.add("98$last10")
-                    } else if (digitsOnly.length >= 4) {
-                        candidates.add(digitsOnly)
-                        candidates.add("+98$digitsOnly")
-                        candidates.add("98$digitsOnly")
-                    }
-                }
-            }
-        }
-
-        addVariants(rawAddr)
-        addVariants(title)
-        if (thread.origin.contact == null) {
-            addVariants(displayable)
-        }
-        thread.origin.number?.let { num ->
-            addVariants(num.main.toString())
-            if (num.prefix != null) {
-                addVariants("+${num.prefix}${num.main}")
-                addVariants("${num.prefix}${num.main}")
-            }
-        }
-        return candidates
-    }
 
     private fun deleteByIds(contentResolver: ContentResolver, ids: Collection<Long>): Int =
         ids.chunked(200).sumOf { chunk ->
@@ -81,23 +35,20 @@ object SmsDeleteHelper {
             }
         }
 
+    /** Deletes the messages of [threadsToDelete] and of no other conversation. */
     suspend fun deleteSelectedThreads(
         contentResolver: ContentResolver,
+        store: PayamakStoreContract,
         threadsToDelete: List<PayamakThread>
     ): SmsDeleteResult = withContext(Dispatchers.IO) {
         if (threadsToDelete.isEmpty()) {
             return@withContext SmsDeleteResult(0, emptySet(), emptySet())
         }
 
-        val allCandidates = HashSet<String>()
-        val explicitIds = HashSet<Long>()
-        val threadKeys = LinkedHashSet<String>()
-
-        for (thread in threadsToDelete) {
-            threadKeys.add(thread.key)
-            explicitIds.add(thread.latestMessage.pp.id)
-            allCandidates.addAll(buildCandidateAddresses(thread))
-        }
+        val threadKeys = threadsToDelete.mapTo(LinkedHashSet()) { it.key }
+        val (withoutSender, withSender) = threadsToDelete.partition { it.key.startsWith(UNKNOWN_CONVERSATION_PREFIX) }
+        val messagesWithoutSender = withoutSender.mapTo(HashSet()) { it.latestMessage.pp.id }
+        val conversations = withSender.map { store.conversationOf(it.address, it.key) }
 
         val smsUri = Uri.parse("content://sms")
         val idsToDelete = ArrayList<Long>()
@@ -117,12 +68,8 @@ object SmsDeleteHelper {
                     do {
                         val id = cursor.getLong(idIdx)
                         val rawAddr = if (addrIdx >= 0) (cursor.getString(addrIdx) ?: "") else ""
-                        val rawLower = rawAddr.trim().lowercase()
-                        val cleanedLower = SmsAddressUtils.cleanAddress(rawAddr).lowercase()
-
-                        val isMatch = explicitIds.contains(id) ||
-                            (rawLower.isNotEmpty() && allCandidates.contains(rawLower)) ||
-                            (cleanedLower.isNotEmpty() && allCandidates.contains(cleanedLower))
+                        val isMatch = if (rawAddr.isBlank()) id in messagesWithoutSender
+                        else conversations.any { it.contains(id, rawAddr) }
 
                         if (isMatch) {
                             idsToDelete.add(id)

@@ -11,14 +11,14 @@ import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
-class PayamaxApp : Application() {
+class PaxApp : Application() {
     private val payamakStore: PayamakStoreContract by inject()
 
     override fun onCreate() {
         super.onCreate()
 
         startKoin {
-            androidContext(this@PayamaxApp)
+            androidContext(this@PaxApp)
             modules(appModule)
         }
 

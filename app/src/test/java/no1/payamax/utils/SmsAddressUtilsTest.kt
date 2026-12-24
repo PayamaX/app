@@ -1,48 +1,69 @@
 package no1.payamax.utils
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Which senders can be answered, how numbers are sent to, and how long a message is. */
 class SmsAddressUtilsTest {
     @Test
-    fun `formatting and direction marks are removed and digits made English`() {
-        assertEquals("+989123456789", SmsAddressUtils.cleanAddress("\u2066+98 (912) 345-6789\u2069"))
-        assertEquals("09123456789", SmsAddressUtils.cleanAddress("۰۹۱۲۳۴۵۶۷۸۹"))
-        assertEquals("09123456789", SmsAddressUtils.cleanAddress("٠٩١٢٣٤٥٦٧٨٩"))
-        assertEquals("", SmsAddressUtils.cleanAddress(null))
+    fun `when an address is cleaned, then formatting and direction marks are removed and digits made English`() {
+        // Arrange
+        val addresses = listOf("\u2066+98 (912) 345-6789\u2069", "۰۹۱۲۳۴۵۶۷۸۹", "٠٩١٢٣٤٥٦٧٨٩", null)
+
+        // Act
+        val cleaned = addresses.map { SmsAddressUtils.cleanAddress(it) }
+
+        // Assert
+        assertEquals(listOf("+989123456789", "09123456789", "09123456789", ""), cleaned)
     }
 
     @Test
-    fun `only numbers can be answered`() {
-        assertTrue(SmsAddressUtils.canReplyToAddress("09123456789"))
-        assertTrue(SmsAddressUtils.canReplyToAddress("+49 151 1234 5678"))
-        assertTrue(SmsAddressUtils.canReplyToAddress("۳۰۰۰۱۲"))
-        assertFalse(SmsAddressUtils.canReplyToAddress("IRANCELL"))
-        assertFalse(SmsAddressUtils.canReplyToAddress("بانک"))
-        assertFalse(SmsAddressUtils.canReplyToAddress("12"))
-        assertFalse(SmsAddressUtils.canReplyToAddress(""))
+    fun `when an address is not a number, then it can't be answered`() {
+        // Arrange
+        val numbers = listOf("09123456789", "+49 151 1234 5678", "۳۰۰۰۱۲")
+        val others = listOf("IRANCELL", "بانک", "12", "")
+
+        // Act
+        val answerable = (numbers + others).filter { SmsAddressUtils.canReplyToAddress(it) }
+
+        // Assert
+        assertEquals(numbers, answerable)
     }
 
     @Test
-    fun `Iranian numbers get back their leading zero or plus`() {
-        assertEquals("09123456789", SmsAddressUtils.normalizeSmsDestination("9123456789"))
-        assertEquals("+989123456789", SmsAddressUtils.normalizeSmsDestination("989123456789"))
-        assertEquals("+4915112345678", SmsAddressUtils.normalizeSmsDestination("+49 151 12345678"))
+    fun `when a number is sent to, then it gets back its leading zero or plus`() {
+        // Arrange
+        val numbers = listOf("9123456789", "989123456789", "+49 151 12345678")
+
+        // Act
+        val destinations = numbers.map { SmsAddressUtils.normalizeSmsDestination(it) }
+
+        // Assert
+        assertEquals(listOf("09123456789", "+989123456789", "+4915112345678"), destinations)
     }
 
     @Test
-    fun `Latin text fits 160 characters a part, Persian 70`() {
-        assertEquals(SmsSegmentInfo(0, 160, 1, false), SmsAddressUtils.calculateSegmentInfo(""))
-        assertEquals(1, SmsAddressUtils.calculateSegmentInfo("a".repeat(160)).segmentCount)
-        val twoLatin = SmsAddressUtils.calculateSegmentInfo("a".repeat(161))
+    fun `when text is split into parts, then Latin fits 160 characters a part and Persian 70`() {
+        // Arrange
+        val latin = "a"
+        val persian = "س"
+
+        // Act
+        val empty = SmsAddressUtils.calculateSegmentInfo("")
+        val oneLatin = SmsAddressUtils.calculateSegmentInfo(latin.repeat(160))
+        val twoLatin = SmsAddressUtils.calculateSegmentInfo(latin.repeat(161))
+        val onePersian = SmsAddressUtils.calculateSegmentInfo(persian.repeat(70))
+        val twoPersian = SmsAddressUtils.calculateSegmentInfo(persian.repeat(71))
+
+        // Assert
+        assertEquals(SmsSegmentInfo(0, 160, 1, false), empty)
+        assertEquals(1, oneLatin.segmentCount)
         assertEquals(2, twoLatin.segmentCount)
         assertEquals(306, twoLatin.maxPerSegment)
-        val persian = SmsAddressUtils.calculateSegmentInfo("س".repeat(70))
-        assertTrue(persian.isUnicode)
-        assertEquals(70, persian.maxPerSegment)
-        assertEquals(2, SmsAddressUtils.calculateSegmentInfo("س".repeat(71)).segmentCount)
+        assertTrue(onePersian.isUnicode)
+        assertEquals(70, onePersian.maxPerSegment)
+        assertEquals(2, twoPersian.segmentCount)
     }
 }

@@ -10,9 +10,8 @@ jobs:
       JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     steps:
       # This job doesn't use the prod environment, so any signing secret it sees is a repository or
-      # organization secret, which every branch can read. Runs even if the build failed.
+      # organization secret, which every branch can read.
       - name: Check that only main can use the signing keys
-        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}

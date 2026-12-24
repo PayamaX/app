@@ -55,7 +55,8 @@ class PayamakReportServiceTest {
     }
 
     @Test
-    fun `privacy settings enforce null body on partial usable reporting`() = runBlocking {
+    fun `when a useful message is shared partially, then its body is left out`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -84,14 +85,14 @@ class PayamakReportServiceTest {
             userComment = "A useful message"
         )
 
-        // Submit with PARTIAL info
+        // Act
         val result = service.submitBatchReport(
             items = listOf(item),
             allowAllSpamInfo = true,
             usableInfoSharingOption = UsableInfoSharingOption.PARTIAL
         )
 
-        // Local DB check
+        // Assert
         val records = database.payamakReportQueries.list().executeAsList()
         assertEquals(1, records.size)
         val record = records.first()
@@ -109,7 +110,8 @@ class PayamakReportServiceTest {
     }
 
     @Test
-    fun `privacy settings allow full body on spam when allowAllSpamInfo is true`() = runBlocking {
+    fun `when all spam info may be shared, then the body of spam is stored`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -138,13 +140,14 @@ class PayamakReportServiceTest {
             userComment = "Spam report"
         )
 
-        // Submit with allowAllSpamInfo = true
+        // Act
         service.submitBatchReport(
             items = listOf(item),
             allowAllSpamInfo = true,
             usableInfoSharingOption = UsableInfoSharingOption.PARTIAL
         )
 
+        // Assert
         val records = database.payamakReportQueries.list().executeAsList()
         assertEquals(1, records.size)
         val record = records.first()
@@ -155,7 +158,8 @@ class PayamakReportServiceTest {
     }
 
     @Test
-    fun `latest report for a payamak is the one reloaded`() = runBlocking {
+    fun `when a message is reported twice, then the latest report is reloaded`() = runBlocking {
+        // Arrange
         val service = PayamakReportService(
             reportQueries = database.payamakReportQueries,
             rankedOriginContract = rankedOriginContract,
@@ -177,6 +181,7 @@ class PayamakReportServiceTest {
             selected = true
         )
 
+        // Act
         service.submitBatchReport(
             items = listOf(PayamakReportSubmissionItem(message, PayamakUsabilityClass.Spam, "first")),
             allowAllSpamInfo = false,
@@ -189,6 +194,8 @@ class PayamakReportServiceTest {
         )
 
         val saved = service.savedReportsByPayamakId()
+
+        // Assert
         assertEquals(1, saved.size)
         assertEquals("second", saved[5L]?.userComment)
         assertEquals(PayamakUsabilityClass.Important, saved[5L]?.userOpinion)

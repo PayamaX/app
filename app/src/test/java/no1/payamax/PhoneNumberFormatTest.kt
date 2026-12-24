@@ -8,44 +8,89 @@ class PhoneNumberFormatTest {
     private fun shown(text: String) = formatPhoneForDisplay(text).replace(' ', ' ')
 
     @Test
-    fun `iranian mobile with country code puts the code in parentheses`() {
-        assertEquals("(+98) 912 345 6789", shown("+989123456789"))
+    fun `when an Iranian mobile number has a country code, then the code is in parentheses`() {
+        // Arrange
+        val number = "+989123456789"
+
+        // Act
+        val text = shown(number)
+
+        // Assert
+        assertEquals("(+98) 912 345 6789", text)
     }
 
     @Test
-    fun `iranian landline with country code is grouped by area code`() {
-        assertEquals("(+98) 21 1234 5678", shown("+982112345678"))
+    fun `when an Iranian landline has a country code, then it is grouped by area code`() {
+        // Arrange
+        val number = "+982112345678"
+
+        // Act
+        val text = shown(number)
+
+        // Assert
+        assertEquals("(+98) 21 1234 5678", text)
     }
 
     @Test
-    fun `national numbers are grouped without parentheses`() {
-        assertEquals("0912 345 6789", shown("09123456789"))
-        assertEquals("912 345 6789", shown("9123456789"))
-        assertEquals("021 1234 5678", shown("02112345678"))
+    fun `when a number has no country code, then it is grouped without parentheses`() {
+        // Arrange
+        val numbers = listOf("09123456789", "9123456789", "02112345678")
+
+        // Act
+        val texts = numbers.map { shown(it) }
+
+        // Assert
+        assertEquals(listOf("0912 345 6789", "912 345 6789", "021 1234 5678"), texts)
     }
 
     @Test
-    fun `service numbers are grouped in fours and other countries get their code in parentheses`() {
-        assertEquals("3000 1234 56", shown("300012345"+"6"))
-        assertEquals("(+44) 791 112 3456", shown("+447911123456"))
+    fun `when a number is a service number, then it is grouped in fours`() {
+        // Arrange
+        val number = "3000123456"
+
+        // Act
+        val text = shown(number)
+
+        // Assert
+        assertEquals("3000 1234 56", text)
     }
 
     @Test
-    fun `names and short codes are left unchanged`() {
-        assertEquals("Bank Melli", shown("Bank Melli"))
-        assertEquals("بانک ملت", shown("بانک ملت"))
-        assertEquals("10004", shown("10004"))
+    fun `when the sender is a name or short code, then it is left unchanged`() {
+        // Arrange
+        val senders = listOf("Bank Melli", "بانک ملت", "10004")
+
+        // Act
+        val texts = senders.map { shown(it) }
+
+        // Assert
+        assertEquals(senders, texts)
     }
 
     @Test
-    fun `groups never break across lines`() {
-        assertEquals(false, formatPhoneForDisplay("+989123456789").contains(' '))
+    fun `when a number is grouped, then its groups can't break across lines`() {
+        // Arrange
+        val number = "+989123456789"
+
+        // Act
+        val text = formatPhoneForDisplay(number)
+
+        // Assert
+        assertEquals(false, text.contains(' '))
     }
 
     @Test
-    fun `german numbers get their country code in parentheses`() {
-        assertEquals("(+49) 170 123 4567", shown("+491701234567"))
-        assertEquals("(+49) 151 1234 5678", shown("+4915112345678"))
-        assertEquals("(+1) 415 555 2671", shown("+14155552671"))
+    fun `when a number is from another country, then its country code is in parentheses`() {
+        // Arrange
+        val numbers = listOf("+491701234567", "+4915112345678", "+14155552671", "+447911123456")
+
+        // Act
+        val texts = numbers.map { shown(it) }
+
+        // Assert
+        assertEquals(
+            listOf("(+49) 170 123 4567", "(+49) 151 1234 5678", "(+1) 415 555 2671", "(+44) 791 112 3456"),
+            texts
+        )
     }
 }

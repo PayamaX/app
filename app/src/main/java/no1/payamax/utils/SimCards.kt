@@ -6,9 +6,6 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.Log
 
-/** A SIM in the phone: its slot (0 for SIM 1) and carrier. */
-data class SimCard(val slotIndex: Int, val carrier: String?)
-
 /**
  * Looks up the phone's SIMs by subscription id, the `sub_id` stored with each message, using only
  * what Android tells apps without the phone permission. Results are kept, so create one per screen.
@@ -63,6 +60,9 @@ class SimCards(private val context: Context) {
         }
         return given ?: of(subId)?.carrier
     }
+
+    /** The operator that issued the SIM, such as Irancell; null if unknown or the SIM is no longer in the phone. */
+    fun operatorOf(subId: Int): String? = of(subId)?.carrier
 
     /** The SIM's own number, if Android tells it to PaX; usually only with the phone numbers permission. */
     fun numberOf(subId: Int): String? = synchronized(numbers) { numbers.getOrPut(subId) { lookUpNumber(subId) } }

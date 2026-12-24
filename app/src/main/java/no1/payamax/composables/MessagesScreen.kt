@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import no1.payamax.R
-import no1.payamax.vm.HomeListViewModel
+import no1.payamax.vm.HomeViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,11 +34,11 @@ fun MessagesScreen(
         val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
         LaunchedEffect(Unit) { payamakStore.startSync() }
         // The list belongs to its ViewModel, so it survives opening a message.
-        val homeList: HomeListViewModel = viewModel { HomeListViewModel(payamakStore) }
+        val homeList: HomeViewModel = viewModel { HomeViewModel(payamakStore) }
         run {
             ExitOnDoubleBack()
             FilteredPayamaksComposable(
-                homeList = homeList,
+                homeViewModel = homeList,
                 payamakStore = payamakStore,
                 deleteController = remember { KoinJavaComponent.get(ThreadDeleteController::class.java) },
                 reportController = remember { KoinJavaComponent.get(ThreadReportController::class.java) },

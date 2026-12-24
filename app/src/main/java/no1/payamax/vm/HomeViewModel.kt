@@ -19,6 +19,8 @@ import no1.payamax.model.PayamakThread
 import no1.payamax.model.PayamaksFilter
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Holds the home list while the user is on another screen (a conversation, a message's detection
@@ -26,21 +28,28 @@ import no1.payamax.modules.payamak.SyncState
  * be rebuilt from the top on return and the scroll position would be lost.
  *
  * The conversations are read from the stored messages (`PayamakEntity`) with the current
- * [PayamaksFilter] and search, and follow every change to that table. The list never reads the SMS
+ * [PayamaksFilter], which includes the search, and follow every change to that table. The list never reads the SMS
  * provider or classifies messages itself: [store] syncs the provider into the table.
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class HomeListViewModel(private val store: PayamakStoreContract) : ViewModel() {
+class HomeViewModel(private val store: PayamakStoreContract) : ViewModel() {
     private val filter = MutableStateFlow<PayamaksFilter?>(null)
-    private val search = MutableStateFlow("")
+
+    /** The searched text of the conversations being shown. */
+    private var shownQuery = ""
 
     /** Conversations deleted here that the store still has until its next sync. */
     private val deletedKeys = MutableStateFlow(emptySet<String>())
 
     /** The conversations to show, newest first; null until they were first read. */
     val threads: StateFlow<List<PayamakThread>?> =
-        combine(filter.filterNotNull(), search.debounce(SEARCH_DEBOUNCE_MILLIS)) { f, s -> f to s }
-            .flatMapLatest { (f, s) -> store.conversations(f, s) }
+        filter.filterNotNull()
+            // Waits for a pause in typing, but shows another category at once.
+            .debounce { if (it.bodyQuery == shownQuery) Duration.ZERO else SEARCH_DEBOUNCE_MILLIS.milliseconds }
+            .flatMapLatest {
+                shownQuery = it.bodyQuery
+                store.conversations(it)
+            }
             .combine(deletedKeys) { threads, deleted ->
                 if (deleted.isEmpty()) threads else threads.filter { it.key !in deleted }
             }
@@ -60,10 +69,6 @@ class HomeListViewModel(private val store: PayamakStoreContract) : ViewModel() {
 
     fun setFilter(value: PayamaksFilter) {
         filter.value = value
-    }
-
-    fun setSearch(query: String) {
-        search.value = query
     }
 
     /** Brings the table up to date after returning to the list, such as after re-ranking a sender. */

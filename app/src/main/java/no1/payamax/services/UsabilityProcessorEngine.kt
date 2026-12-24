@@ -9,7 +9,7 @@ import no1.payamax.contracts.UsabilityRate
 import no1.payamax.hasValue
 import no1.payamax.model.ProcessResult
 
-open class UsabilityProcessorEngine(private val rules: List<PayamakUsabilityRuleContract>) :
+class UsabilityProcessorEngine(private val rules: List<PayamakUsabilityRuleContract>) :
     PayamakUsabilityProcessorContract {
     override fun detect(payamak: Payamak): Usability {
         if (rules.isEmpty()) return Usability(PayamakUsabilityClass.Unknown, UsabilityRate(0.0), listOf())

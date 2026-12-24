@@ -14,9 +14,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ExampleInstrumentedTest {
     @Test
-    fun useAppContext() {
-        // Context of the app under test.
-        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("no1.payamax", appContext.packageName)
+    fun whenTheAppRuns_thenItsPackageIsTheBuildTypesOne() {
+        // Arrange
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+        // Act
+        val appContext = instrumentation.targetContext
+
+        // Assert
+        // Differs by build type: debug builds end in ".debug".
+        assertEquals(BuildConfig.APPLICATION_ID, appContext.packageName)
     }
 }

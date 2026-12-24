@@ -30,27 +30,21 @@ data class PayamakThread(
     }
 }
 
-/** Groups messages of one conversation: by contact, else by number, else by sender title. */
-fun threadKeyOf(payamak: Payamak): String {
-    val origin = payamak.origin
-    if (origin.contact != null) {
-        return "contact_${origin.contact.id}"
-    }
-    val numberStr = origin.number?.displayable() ?: ""
-    val digits = (numberStr.ifEmpty { (origin.title ?: "") }).filter { it.isDigit() }
-    if (digits.length >= 7) {
-        return "num_${digits.takeLast(10)}"
-    }
-    val title = origin.title ?: origin.displayable()
-    if (title.isNotBlank()) {
-        return "title_${title.trim().lowercase()}"
-    }
-    return "addr_${payamak.id}"
-}
+/**
+ * The conversation [payamak] belongs to by itself. The stored messages know better, see
+ * [no1.payamax.modules.payamak.PayamakStoreContract]: there, a number without a country code is matched with the others.
+ */
+fun ownConversationOf(payamak: Payamak): ConversationId =
+    payamak.origin.number?.conversationId()
+        ?: conversationIdOf(payamak.origin.title.orEmpty()).takeIf { it.key.isNotEmpty() }
+        ?: ConversationId("$UNKNOWN_CONVERSATION_PREFIX${payamak.id}", null)
+
+/** Starts the key of a message without a sender, which is a conversation of its own. */
+const val UNKNOWN_CONVERSATION_PREFIX = "unknown_"
 
 fun threadOf(
     message: ReviewableProcessedPayamak,
-    key: String = threadKeyOf(message.pp.payamak),
+    key: String = ownConversationOf(message.pp.payamak).key,
     lastSent: Payamak? = null,
 ): PayamakThread {
     val origin = message.pp.payamak.origin

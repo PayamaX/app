@@ -24,9 +24,6 @@ enum class AppStore(val installerPackage: String) {
     }
 }
 
-/** One way to open a page: an intent action on [uri], optionally only in the app [packageName]. */
-data class LinkTarget(val action: String, val uri: String, val packageName: String? = null)
-
 /**
  * Where to rate and review PaX, best first: the store app's own rating page, then the store's
  * web page. With no known store, the website, which links to all of them.

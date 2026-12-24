@@ -131,7 +131,8 @@ fun ThreadConversationScreen(
     navController: NavHostController,
     address: String,
     title: String,
-    autoFocusInput: Boolean = false
+    autoFocusInput: Boolean = false,
+    conversationKey: String? = null
 ) {
     val rankedOriginRepo = remember { KoinJavaComponent.get<RankedOriginContract>(RankedOriginContract::class.java) }
     val rankedOriginProcessor = remember { KoinJavaComponent.get<RankedOriginProcessor>(RankedOriginProcessor::class.java) }
@@ -279,7 +280,7 @@ fun ThreadConversationScreen(
 
     EnsurePermissions {
         LaunchedEffect(address, title) {
-            viewModel.loadThread(contentResolver, address, title, payamakStore)
+            viewModel.loadThread(contentResolver, address, conversationKey, payamakStore)
         }
     }
 
@@ -310,7 +311,7 @@ fun ThreadConversationScreen(
             snapshotFlow { viewModel.isLoading }.first { !it }
             contentResolver.smsChanges().collect {
                 val newest = viewModel.messages.firstOrNull()?.pp?.id
-                val changed = viewModel.refresh(contentResolver, address, title, payamakStore)
+                val changed = viewModel.refresh(contentResolver, address, conversationKey, payamakStore)
                 // The list keeps its position, which would leave a new message hidden below it.
                 val wasAtNewest = listState.firstVisibleItemIndex == 0
                 if (changed && wasAtNewest && viewModel.messages.firstOrNull()?.pp?.id != newest) {
@@ -395,7 +396,7 @@ fun ThreadConversationScreen(
         val deleted = viewModel.deleteMessages(contentResolver, deleteController.selectedKeys.keys.toSet())
         if (deleted && viewModel.messages.isEmpty()) {
             // Only the loaded pages are gone; older messages may be left.
-            viewModel.refresh(contentResolver, address, title, payamakStore)
+            viewModel.refresh(contentResolver, address, conversationKey, payamakStore)
             if (viewModel.messages.isEmpty()) navController.navigateUp()
         }
         deleted
@@ -824,7 +825,7 @@ fun ThreadConversationScreen(
                                 for (clazz in PayamakUsabilityClass.entries) {
                                     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(clazz)
                                     val isCurrent = activeSenderCategory == clazz
-                                    val categoryLabel = getUsabilityPersianTitle(clazz)
+                                    val categoryLabel = getUsabilityTitle(clazz)
 
                                     DropdownMenuItem(
                                         text = {
@@ -1094,8 +1095,8 @@ fun ThreadConversationScreen(
                     !hasExistingUserOverride
 
                 if (shouldShowFeedbackBanner) {
-                    val spamCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Spam)
-                    val usableCategoryLabel = getUsabilityPersianTitle(PayamakUsabilityClass.Usable)
+                    val spamCategoryLabel = getUsabilityTitle(PayamakUsabilityClass.Spam)
+                    val usableCategoryLabel = getUsabilityTitle(PayamakUsabilityClass.Usable)
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -1263,7 +1264,7 @@ fun ThreadConversationScreen(
                             // The SIM as stored with the message, else as the phone tells it now.
                             val subId = msg.pp.payamak.subId
                             val sim = payamakStore.simOf(msgId)
-                                ?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId)) else null
+                                ?: if (subId >= 0) StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId), simCards.operatorOf(subId)) else null
                             ConversationBubbleComposable(
                                 simLabel = sim?.let { storedSimLabel(it, simCards.of(it.id)) },
                                 message = msg,
@@ -1312,7 +1313,7 @@ fun ThreadConversationScreen(
                 isLoading = viewModel.isPageLoading
             ) {
                 if (viewModel.hasMore) {
-                    viewModel.loadNextPage(contentResolver, address, title, payamakStore)
+                    viewModel.loadNextPage(contentResolver, address, conversationKey, payamakStore)
                 }
             }
         }

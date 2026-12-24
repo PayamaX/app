@@ -296,7 +296,7 @@ fun ThreadComposable(
                             FilterChip(
                                 selected = isChipSelected,
                                 onClick = { onUserOpinionChanged?.invoke(clazz) },
-                                label = { Text(getUsabilityPersianTitle(clazz)) },
+                                label = { Text(getUsabilityTitle(clazz)) },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = chipBg,

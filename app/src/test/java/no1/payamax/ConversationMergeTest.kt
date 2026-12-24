@@ -31,41 +31,72 @@ class ConversationMergeTest {
     private val sent = Payamak.MESSAGE_TYPE_SENT
 
     @Test
-    fun `new messages are added and deleted ones dropped`() {
+    fun `when messages arrived and others were deleted, then the new ones are added and the deleted ones dropped`() {
+        // Arrange
         val current = listOf(message(3, 300), message(2, 200), message(1, 100))
         val stored = listOf(message(4, 400), message(3, 300), message(1, 100))
-        assertEquals(listOf(4L, 3L, 1L), mergeConversation(current, stored).ids())
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
+        assertEquals(listOf(4L, 3L, 1L), merged.ids())
     }
 
     @Test
-    fun `pages loaded meanwhile are kept`() {
+    fun `when older pages were loaded meanwhile, then they are kept`() {
+        // Arrange
         val current = listOf(message(3, 300), message(2, 200), message(1, 100))
-        assertEquals(listOf(4L, 3L, 2L, 1L), mergeConversation(current, listOf(message(4, 400), message(3, 300))).ids())
+        val stored = listOf(message(4, 400), message(3, 300))
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
+        assertEquals(listOf(4L, 3L, 2L, 1L), merged.ids())
     }
 
     @Test
-    fun `the stored copy replaces the message sent here`() {
+    fun `when a message sent here is stored, then the stored copy replaces it`() {
+        // Arrange
         val current = listOf(
             message(-2, 10_000, Payamak.MESSAGE_TYPE_OUTBOX, "ok", SmsSendStatus.SENDING),
             message(-1, 9_000, sent, "ok", SmsSendStatus.SENT),
             message(1, 100),
         )
         val stored = listOf(message(2, 9_500, sent, "ok", SmsSendStatus.SENT), message(1, 100))
-        assertEquals("one copy replaces one message", 3, mergeConversation(current, stored).size)
-        assertEquals(1, mergeConversation(current, stored).count { it.pp.id < 0 })
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
+        assertEquals("one copy replaces one message", 3, merged.size)
+        assertEquals(1, merged.count { it.pp.id < 0 })
     }
 
     @Test
-    fun `an older message with the same text is not a copy`() {
+    fun `when an older message has the same text, then it is not taken for the stored copy`() {
+        // Arrange
         val current = listOf(message(-1, 10_000, Payamak.MESSAGE_TYPE_OUTBOX, "ok", SmsSendStatus.SENDING), message(5, 100, sent, "ok"))
-        assertEquals(listOf(-1L, 5L), mergeConversation(current, listOf(message(5, 100, sent, "ok"))).ids())
+        val stored = listOf(message(5, 100, sent, "ok"))
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
+        assertEquals(listOf(-1L, 5L), merged.ids())
     }
 
     @Test
-    fun `a message being sent again stays in progress`() {
-        val failed = Payamak.MESSAGE_TYPE_FAILED
+    fun `when a failed message is being sent again, then it stays in progress`() {
+        // Arrange
         val current = listOf(message(1, 100, Payamak.MESSAGE_TYPE_OUTBOX, status = SmsSendStatus.SENDING))
-        val merged = mergeConversation(current, listOf(message(1, 100, failed, status = SmsSendStatus.FAILED)))
+        val stored = listOf(message(1, 100, Payamak.MESSAGE_TYPE_FAILED, status = SmsSendStatus.FAILED))
+
+        // Act
+        val merged = mergeConversation(current, stored)
+
+        // Assert
         assertEquals(SmsSendStatus.SENDING, merged.single().sendStatus)
     }
 

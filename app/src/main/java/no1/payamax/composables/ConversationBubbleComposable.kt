@@ -47,7 +47,6 @@ import no1.payamax.cleanCompose.core.presentation.ui.theme.OnOutgoingBubbleLight
 import no1.payamax.cleanCompose.core.presentation.ui.theme.OutgoingBubbleDark
 import no1.payamax.cleanCompose.core.presentation.ui.theme.OutgoingBubbleLight
 import no1.payamax.utils.CalendarType
-import no1.payamax.utils.toFormattedDateString
 import no1.payamax.utils.toFormattedTimeString
 
 @Composable
@@ -127,7 +126,7 @@ fun ConversationBubbleComposable(
                         modifier = Modifier.padding(bottom = 6.dp)
                     ) {
                         Text(
-                            text = getUsabilityPersianTitle(usabilityClass),
+                            text = getUsabilityTitle(usabilityClass),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = strokeColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -164,7 +163,7 @@ fun ConversationBubbleComposable(
                     }
                     val language = currentAppLanguage()
                     Text(
-                        text = "${message.pp.payamak.received.toFormattedDateString(calendarType, language)}  ${message.pp.payamak.received.toFormattedTimeString(language)}",
+                        text = "${formattedDateString(message.pp.payamak.received, calendarType)}  ${message.pp.payamak.received.toFormattedTimeString(language)}",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = textColor.copy(alpha = 0.7f)
                     )

@@ -42,43 +42,75 @@ class RankedOriginProcessorTest {
     }
 
     @Test
-    fun `titles are matched ignoring case`() {
+    fun `when a title is ranked, then it matches ignoring case`() {
+        // Arrange
         val p = processor(entry("Bank", 0.9, OriginRankSource.PayamaX))
-        assertEquals(0.9, p.guess(fromTitle("BANK"))!!.probability, 0.0)
-        assertNull(p.guess(fromTitle("SHOP")))
+
+        // Act
+        val sameTitle = p.guess(fromTitle("BANK"))
+        val otherTitle = p.guess(fromTitle("SHOP"))
+
+        // Assert
+        assertEquals(0.9, sameTitle!!.probability, 0.0)
+        assertNull(otherTitle)
     }
 
     @Test
-    fun `numbers are matched by their ending, whatever prefix is stored`() {
+    fun `when a number is ranked with a country code, then it matches by its ending`() {
+        // Arrange
         val p = processor(entry("+989123456789", 0.2, OriginRankSource.PayamaX))
-        assertEquals(0.2, p.guess(fromNumber("09123456789"))!!.probability, 0.0)
+
+        // Act
+        val rate = p.guess(fromNumber("09123456789"))
+
+        // Assert
+        assertEquals(0.2, rate!!.probability, 0.0)
     }
 
     @Test
-    fun `the user's latest correction wins over shared ranks`() {
+    fun `when the user corrected a sender, then their latest correction wins over shared ranks`() {
+        // Arrange
         val p = processor(
             entry("bank", 0.0, OriginRankSource.PayamaX),
             entry("BANK", 0.3, OriginRankSource.User, synced = 1),
             entry("Bank", 1.0, OriginRankSource.User, synced = 2),
         )
-        assertEquals(1.0, p.guess(fromTitle("bank"))!!.probability, 0.0)
-        assertTrue(p.hasUserOverride(fromTitle("bank")))
+
+        // Act
+        val rate = p.guess(fromTitle("bank"))
+        val overridden = p.hasUserOverride(fromTitle("bank"))
+
+        // Assert
+        assertEquals(1.0, rate!!.probability, 0.0)
+        assertTrue(overridden)
     }
 
     @Test
-    fun `shared ranks are averaged`() {
+    fun `when a sender has several shared ranks, then they are averaged`() {
+        // Arrange
         val p = processor(entry("shop", 0.2, OriginRankSource.PayamaX), entry("SHOP", 0.6, OriginRankSource.PayamaX))
-        assertEquals(0.4, p.guess(fromTitle("shop"))!!.probability, 1e-9)
-        assertFalse(p.hasUserOverride(fromTitle("shop")))
+
+        // Act
+        val rate = p.guess(fromTitle("shop"))
+        val overridden = p.hasUserOverride(fromTitle("shop"))
+
+        // Assert
+        assertEquals(0.4, rate!!.probability, 1e-9)
+        assertFalse(overridden)
     }
 
     @Test
-    fun `the fingerprint changes with the ranks`() {
+    fun `when the ranks change, then the fingerprint changes`() {
+        // Arrange
         val p = processor(entry("shop", 0.2, OriginRankSource.PayamaX))
         val before = p.rulesFingerprint
-        assertNotNull(before)
+
+        // Act
         entries = listOf(entry("shop", 0.3, OriginRankSource.User))
         runBlocking { p.ensureLoaded() }
+
+        // Assert
+        assertNotNull(before)
         assertNotEquals(before, p.rulesFingerprint)
     }
 }

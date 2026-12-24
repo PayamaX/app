@@ -7,22 +7,37 @@ import org.junit.Test
 /** Solar Hijri dates, including the turn of the year. Months are zero-based both ways (0 is Farvardin, January). */
 class PersianCalendarRoundTripTest {
     @Test
-    fun `Nowruz and back`() {
+    fun `when a date is around Nowruz, then it converts to the right Persian year and back`() {
+        // Arrange
         val calendar = PersianCalendar()
-        assertEquals(Triple(1405, 0, 1), calendar.gregorianToPersian(2026, 2, 21))
-        assertEquals(Triple(2026, 2, 21), calendar.persianToGregorian(1405, 0, 1))
-        assertEquals(Triple(1404, 11, 29), calendar.gregorianToPersian(2026, 2, 20))
-        assertEquals(Triple(1405, 8, 29), calendar.gregorianToPersian(2026, 11, 20))
+
+        // Act
+        val nowruz = calendar.gregorianToPersian(2026, 2, 21)
+        val nowruzBack = calendar.persianToGregorian(1405, 0, 1)
+        val dayBefore = calendar.gregorianToPersian(2026, 2, 20)
+        val december = calendar.gregorianToPersian(2026, 11, 20)
+
+        // Assert
+        assertEquals(Triple(1405, 0, 1), nowruz)
+        assertEquals(Triple(2026, 2, 21), nowruzBack)
+        assertEquals(Triple(1404, 11, 29), dayBefore)
+        assertEquals(Triple(1405, 8, 29), december)
     }
 
     @Test
-    fun `every day of a year converts back to itself`() {
+    fun `when any day of two years is converted, then it converts back to itself`() {
+        // Arrange
         val calendar = PersianCalendar()
         val start = java.time.LocalDate.of(2025, 1, 1)
-        for (offset in 0L until 730L) {
-            val day = start.plusDays(offset)
-            val (y, m, d) = calendar.gregorianToPersian(day.year, day.monthValue - 1, day.dayOfMonth)
-            assertEquals(day.toString(), Triple(day.year, day.monthValue - 1, day.dayOfMonth), calendar.persianToGregorian(y, m, d))
+        val days = (0L until 730L).map { start.plusDays(it) }.map { Triple(it.year, it.monthValue - 1, it.dayOfMonth) }
+
+        // Act
+        val converted = days.map { (year, month, day) ->
+            val (y, m, d) = calendar.gregorianToPersian(year, month, day)
+            calendar.persianToGregorian(y, m, d)
         }
+
+        // Assert
+        assertEquals(days, converted)
     }
 }

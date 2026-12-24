@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
 import no1.payamax.model.PayamakThread
+import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
 import no1.payamax.utils.SmsDeleteHelper
@@ -108,12 +109,14 @@ open class DeleteController<K : Any> {
 /** Deletes whole conversations, selected by their thread key. */
 class ThreadDeleteController(
     private val contentResolver: ContentResolver,
+    private val store: PayamakStoreContract,
 ) : DeleteController<String>() {
 
     /** Deletes the selected conversations; the result has no messages if it failed. */
     suspend fun delete(loadedThreads: List<PayamakThread>): SmsDeleteResult =
         SmsDeleteHelper.deleteSelectedThreads(
             contentResolver = contentResolver,
+            store = store,
             threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
         )
 }

@@ -48,6 +48,7 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
         rulesFingerprint = fingerprintOf(list)
     }
 
+	// TODO: remove this fucking idea!
     private fun fingerprintOf(list: List<RankedOriginEntity>): String {
         val digest = MessageDigest.getInstance("SHA-1")
         for (entry in list) {

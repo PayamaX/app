@@ -71,19 +71,45 @@
 	<!-- Message Details & Debug Strings -->
 	<string name="unknown_number">شماره نامشخص</string>
 
-	<!-- Gregorian Month Names -->
-	<string name="month_january">ژانویه</string>
-	<string name="month_february">فوریه</string>
-	<string name="month_march">مارس</string>
-	<string name="month_april">آوریل</string>
-	<string name="month_may">می</string>
-	<string name="month_june">ژوئن</string>
-	<string name="month_july">ژوئیه</string>
-	<string name="month_august">اوت</string>
-	<string name="month_september">سپتامبر</string>
-	<string name="month_october">اکتبر</string>
-	<string name="month_november">نوامبر</string>
-	<string name="month_december">دسامبر</string>
+	<!-- Month and Weekday Names -->
+	<string-array name="gregorian_months">
+		<item>ژانویه</item>
+		<item>فوریه</item>
+		<item>مارس</item>
+		<item>آوریل</item>
+		<item>می</item>
+		<item>ژوئن</item>
+		<item>ژوئیه</item>
+		<item>اوت</item>
+		<item>سپتامبر</item>
+		<item>اکتبر</item>
+		<item>نوامبر</item>
+		<item>دسامبر</item>
+	</string-array>
+	<string-array name="persian_months">
+		<item>فروردین</item>
+		<item>اردیبهشت</item>
+		<item>خرداد</item>
+		<item>تیر</item>
+		<item>مرداد</item>
+		<item>شهریور</item>
+		<item>مهر</item>
+		<item>آبان</item>
+		<item>آذر</item>
+		<item>دی</item>
+		<item>بهمن</item>
+		<item>اسفند</item>
+	</string-array>
+	<!-- Saturday first -->
+	<string-array name="weekdays">
+		<item>شنبه</item>
+		<item>یک‌شنبه</item>
+		<item>دوشنبه</item>
+		<item>سه‌شنبه</item>
+		<item>چهارشنبه</item>
+		<item>پنج‌شنبه</item>
+		<item>جمعه</item>
+	</string-array>
 
 	<!-- Export Strings -->
 	<string name="export_excel">اکسپورت اکسل</string>

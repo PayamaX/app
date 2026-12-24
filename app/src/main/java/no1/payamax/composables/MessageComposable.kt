@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,7 +38,6 @@ import no1.payamax.contracts.InstantProvider
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.utils.CalendarType
-import no1.payamax.utils.UserPreferences
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -47,9 +45,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import no1.payamax.utils.toFormattedDateString
 import no1.payamax.utils.toFormattedTimeString
-import org.koin.java.KoinJavaComponent.inject
 
 @Composable
 fun MessageComposable(
@@ -214,7 +210,7 @@ fun MessageComposable(
                     ) {
                         val percent = (msgValue.pp.usability.rate.probability * 100).toInt()
                         Text(
-                            text = "${getUsabilityPersianTitle(systemClass)} ($percent%)",
+                            text = "${getUsabilityTitle(systemClass)} ($percent%)",
                             modifier = Modifier.padding(horizontal = spacing.small + 2.dp, vertical = spacing.extraSmall - 1.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = sysText
@@ -248,7 +244,7 @@ fun MessageComposable(
                             FilterChip(
                                 selected = isChipSelected,
                                 onClick = { onUserOpinionChanged?.invoke(clazz) },
-                                label = { Text(getUsabilityPersianTitle(clazz)) },
+                                label = { Text(getUsabilityTitle(clazz)) },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = chipBg,
@@ -317,7 +313,7 @@ fun PersianDateTimeChips(
                     fontSize = 11.sp
                 )
                 Text(
-                    text = timeInMillis.toFormattedDateString(calendarType, language),
+                    text = formattedDateString(timeInMillis, calendarType),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -366,7 +362,7 @@ fun UsabilityPill(
 ) {
     val (bgColor, textColor, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
-    val label = getUsabilityPersianTitle(usabilityClass)
+    val label = getUsabilityTitle(usabilityClass)
     val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier.padding(
@@ -413,7 +409,7 @@ fun UsabilityPill(
 }
 
 @Composable
-fun getUsabilityPersianTitle(clazz: PayamakUsabilityClass): String {
+fun getUsabilityTitle(clazz: PayamakUsabilityClass): String {
     return when (clazz) {
         PayamakUsabilityClass.Important -> stringResource(R.string.usability_important)
         PayamakUsabilityClass.Usable -> stringResource(R.string.usability_usable)

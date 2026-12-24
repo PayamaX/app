@@ -1,6 +1,5 @@
 package no1.payamax.services
 
-import no1.payamax.contracts.cellNumberOrNull
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ContentValues
@@ -14,13 +13,13 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Contact
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.contracts.cellNumber
 import no1.payamax.utils.ContactCache
+import no1.payamax.utils.originOf
 import org.koin.java.KoinJavaComponent
 
 /**
@@ -218,18 +217,16 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 /** A message that just arrived from [address]: unread, and received on the SIM with [subId]. */
 internal fun receivedPayamak(
     id: Long, address: String, contact: Contact?, body: String, timestamp: Long, subId: Int
-): Payamak {
-    val number = address.cellNumberOrNull()
-    return Payamak(
-        id = id,
-        received = timestamp,
-        origin = Origin(number, if (number == null) address else null, contact),
-        body = body,
-        type = Payamak.MESSAGE_TYPE_INBOX,
-        read = false,
-        subId = subId
-    )
-}
+): Payamak = Payamak(
+    id = id,
+    received = timestamp,
+    origin = originOf(address, contact),
+    body = body,
+    type = Payamak.MESSAGE_TYPE_INBOX,
+    read = false,
+    subId = subId,
+    address = address
+)
 
 /**
  * The subscription id of the receiving SIM, from a delivered SMS intent's [extra]s: the subscription

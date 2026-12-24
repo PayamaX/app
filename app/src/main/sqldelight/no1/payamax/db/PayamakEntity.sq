@@ -2,6 +2,7 @@
 -- have to be re-classified on every launch. payamak_id is the SMS provider's _id.
 CREATE TABLE PayamakEntity(
     payamak_id INTEGER PRIMARY KEY NOT NULL,
+    -- The other party's address exactly as the SMS provider has it.
     origin TEXT NOT NULL,
     body TEXT NOT NULL,
     received INTEGER NOT NULL,
@@ -13,16 +14,21 @@ CREATE TABLE PayamakEntity(
     process_results TEXT NOT NULL,
     rules_fingerprint TEXT NOT NULL,
     processed_at INTEGER NOT NULL,
-    -- The SIM the message went through: subscription id, name and number; null if unknown.
+    -- The SIM the message went through: subscription id, name, number and operator; null if unknown.
     sim_id INTEGER,
     sim_name TEXT,
     sim_number TEXT,
+    sim_operator TEXT,
     -- The body as searched: Arabic ي/ك as Persian ی/ک and zero-width non-joiners as spaces.
-    queryable TEXT NOT NULL DEFAULT ''
+    queryable TEXT NOT NULL DEFAULT '',
+    -- The conversation the message is in: the number with its country code but no "+" (989123456789),
+    -- the number as it came if the country code is unknown, or the title. Empty until worked out.
+    conversation_key TEXT NOT NULL DEFAULT '',
+    country_code INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
-CREATE INDEX IF NOT EXISTS PayamakEntity_origin ON PayamakEntity(origin, type, received);
+CREATE INDEX IF NOT EXISTS PayamakEntity_conversation ON PayamakEntity(conversation_key, type, received);
 
 listAll:
 SELECT * FROM PayamakEntity;
@@ -31,14 +37,14 @@ listByIds:
 SELECT * FROM PayamakEntity WHERE payamak_id IN ?;
 
 upsert:
-INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number, queryable)
+INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number, sim_operator, queryable, conversation_key, country_code)
 VALUES ?;
 
 updateRead:
 UPDATE PayamakEntity SET read = :read WHERE payamak_id = :payamak_id;
 
 updateSim:
-UPDATE PayamakEntity SET sim_id = :sim_id, sim_name = :sim_name, sim_number = :sim_number WHERE payamak_id = :payamak_id;
+UPDATE PayamakEntity SET sim_id = :sim_id, sim_name = :sim_name, sim_number = :sim_number, sim_operator = :sim_operator WHERE payamak_id = :payamak_id;
 
 deleteById:
 DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
@@ -46,17 +52,56 @@ DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
 count:
 SELECT count(*) FROM PayamakEntity;
 
--- For each sender, its newest received message and its newest outgoing one, of the conversation
+-- For each conversation, its newest received message and its newest outgoing one, of the conversation
 -- types. The home list builds its conversations from these.
-latestPerOrigin:
+latestPerConversation:
 SELECT p.* FROM PayamakEntity p
 JOIN (
-    SELECT origin, type = 'Inbox' AS is_received, max(received) AS newest
+    SELECT conversation_key, type = 'Inbox' AS is_received, max(received) AS newest
     FROM PayamakEntity
     WHERE type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
-    GROUP BY origin, type = 'Inbox'
-) m ON p.origin = m.origin AND (p.type = 'Inbox') = m.is_received AND p.received = m.newest
+    GROUP BY conversation_key, type = 'Inbox'
+) m ON p.conversation_key = m.conversation_key AND (p.type = 'Inbox') = m.is_received AND p.received = m.newest
 WHERE p.type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued');
+
+-- The conversation the message is already in, and the address it was stored with.
+conversationOfMessage:
+SELECT origin, conversation_key, country_code FROM PayamakEntity
+WHERE payamak_id = :payamak_id AND conversation_key != '';
+
+-- Senders of messages stored before conversations were.
+originsWithoutConversation:
+SELECT DISTINCT origin FROM PayamakEntity WHERE conversation_key = '';
+
+setConversationOfOrigin:
+UPDATE PayamakEntity SET conversation_key = :conversation_key, country_code = :country_code
+WHERE origin = :origin AND conversation_key = '';
+
+-- Messages without a sender aren't grouped.
+separateMessagesWithoutOrigin:
+UPDATE PayamakEntity SET conversation_key = 'unknown_' || payamak_id WHERE conversation_key = '';
+
+conversationsWithCountryCode:
+SELECT DISTINCT conversation_key, country_code FROM PayamakEntity WHERE country_code IS NOT NULL;
+
+-- Numbers whose country code is unknown, with the SIM of each message, oldest first.
+numbersWithoutCountryCode:
+SELECT conversation_key, sim_number FROM PayamakEntity
+WHERE country_code IS NULL AND conversation_key != '' AND conversation_key NOT GLOB '*[^0-9]*'
+ORDER BY received, payamak_id;
+
+-- Moves a number's messages to the conversation with its country code.
+setCountryCode:
+UPDATE PayamakEntity SET conversation_key = :conversation_key, country_code = :country_code
+WHERE conversation_key = :number AND country_code IS NULL;
+
+idsInConversation:
+SELECT payamak_id FROM PayamakEntity WHERE conversation_key = :conversation_key;
+
+-- Messages whose conversation is another one but ends with the same number.
+idsInSimilarConversations:
+SELECT payamak_id FROM PayamakEntity
+WHERE conversation_key != :conversation_key AND conversation_key LIKE '%' || :number;
 
 -- Messages classified under the current rules.
 countWithFingerprint:

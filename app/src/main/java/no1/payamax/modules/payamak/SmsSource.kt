@@ -56,7 +56,7 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
     }
 
     override fun simFor(subId: Int): StoredSim? =
-        if (subId < 0) null else StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId))
+        if (subId < 0) null else StoredSim(subId, simCards.nameOf(subId), simCards.numberOf(subId), simCards.operatorOf(subId))
 }
 
 /** The rules a verdict depends on; see [no1.payamax.services.RankedOriginProcessor]. */

@@ -27,10 +27,14 @@ interface PayamakStoreContract {
     suspend fun preload(ids: Collection<Long>)
 
     /**
-     * The conversations passing [filter] and, when [search] is set, whose other party or last
-     * messages contain it; newest first. Follows every change to the stored messages.
+     * The conversations passing [filter], newest first. Follows every change to the stored messages.
      */
-    fun conversations(filter: PayamaksFilter, search: String = ""): Flow<List<PayamakThread>>
+    fun conversations(filter: PayamaksFilter): Flow<List<PayamakThread>>
+
+    /**
+     * The conversation with [key] or, if there is none (any more), the one messages of [address] are in.
+     */
+    suspend fun conversationOf(address: String, key: String? = null): StoredConversation
 
     /** Stores [ids] as read, as when their conversation was opened. */
     fun markRead(ids: Collection<Long>)

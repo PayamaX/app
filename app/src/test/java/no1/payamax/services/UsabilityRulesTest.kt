@@ -14,82 +14,129 @@ class UsabilityRulesTest {
     private val context = ContextWrapper(null)
 
     @Test
-    fun `a line like -code 1234- marks a message important`() {
+    fun `when a line is like -code 1234-, then the message is important`() {
+        // Arrange
         val rule = CodeUsabilityProcessor(context)
-        assertEquals(1.0, rule.guess(fromTitle("BANK", "Your login\ncode: 48213"))!!.probability, 0.0)
-        assertEquals(1.0, rule.guess(fromTitle("BANK", "OTP : 12345"))!!.probability, 0.0)
-        assertNull(rule.guess(fromTitle("BANK", "Your code is 48213")))
-        assertNull(rule.guess(fromTitle("BANK", "")))
+        val bodies = listOf("Your login\ncode: 48213", "OTP : 12345", "Your code is 48213", "")
+
+        // Act
+        val rates = bodies.map { rule.guess(fromTitle("BANK", it))?.probability }
+
+        // Assert
+        assertEquals(listOf(1.0, 1.0, null, null), rates)
     }
 
     @Test
-    fun `an unsubscribe line ending with 11 marks a message as advertising`() {
+    fun `when the last line unsubscribes with 11, then the message is advertising`() {
+        // Arrange
         val rule = CancelableUsabilityProcessor(context)
-        assertEquals(0.1, rule.guess(fromTitle("SHOP", "حراج بزرگ\nلغو ۱۱"))!!.probability, 0.0)
-        assertEquals(0.1, rule.guess(fromTitle("SHOP", "Sale\nلغو 11"))!!.probability, 0.0)
-        assertEquals(0.1, rule.guess(fromTitle("SHOP", "Sale\nلغو١١"))!!.probability, 0.0)
+        val advertising = listOf("حراج بزرگ\nلغو ۱۱", "Sale\nلغو 11", "Sale\nلغو١١")
         // Only the last line counts.
-        assertNull(rule.guess(fromTitle("SHOP", "لغو 11\nSee you")))
-        assertNull(rule.guess(fromTitle("SHOP", "لغو سفارش")))
+        val others = listOf("لغو 11\nSee you", "لغو سفارش")
+
+        // Act
+        val advertisingRates = advertising.map { rule.guess(fromTitle("SHOP", it))?.probability }
+        val otherRates = others.map { rule.guess(fromTitle("SHOP", it))?.probability }
+
+        // Assert
+        assertEquals(listOf(0.1, 0.1, 0.1), advertisingRates)
+        assertEquals(listOf(null, null), otherRates)
     }
 
     @Test
-    fun `decorative emojis mark a message as spam`() {
+    fun `when a message has decorative emojis, then it is spam`() {
+        // Arrange
         val rule = EmojiUsabilityProcessor(context)
-        assertEquals(0.0, rule.guess(fromTitle("SHOP", "🔴 50% off"))!!.probability, 0.0)
-        assertEquals(0.0, rule.guess(fromTitle("SHOP", "Prize 1️⃣"))!!.probability, 0.0)
-        assertNull(rule.guess(fromTitle("FRIEND", "See you 😊")))
-        assertNull(rule.guess(fromTitle("FRIEND", " ")))
+        val bodies = listOf("🔴 50% off", "Prize 1️⃣", "See you 😊", " ")
+
+        // Act
+        val rates = bodies.map { rule.guess(fromTitle("SHOP", it))?.probability }
+
+        // Assert
+        assertEquals(listOf(0.0, 0.0, null, null), rates)
     }
 
     @Test
-    fun `bulk sender numbers starting with a thousand are advertising`() {
+    fun `when a number starts with a thousand, then it is a bulk sender`() {
+        // Arrange
         val rule = ThousandPrefixedOriginUsabilityProcessor(context)
-        for (prefix in listOf("1000", "2000", "3000", "4000", "5000", "6000", "9000")) {
-            assertEquals(prefix, 0.0, rule.guess(fromNumber("${prefix}12345"))!!.probability, 0.0)
-        }
-        assertNull(rule.guess(fromNumber("700012345")))
-        assertNull(rule.guess(fromTitle("SHOP")))
+        val prefixes = listOf("1000", "2000", "3000", "4000", "5000", "6000", "9000")
+
+        // Act
+        val bulkRates = prefixes.associateWith { rule.guess(fromNumber("${it}12345"))?.probability }
+        val otherNumber = rule.guess(fromNumber("700012345"))
+        val title = rule.guess(fromTitle("SHOP"))
+
+        // Assert
+        assertEquals(prefixes.associateWith { 0.0 }, bulkRates)
+        assertNull(otherNumber)
+        assertNull(title)
     }
 
     @Test
-    fun `short operator numbers are broadcasts`() {
+    fun `when a number is a short operator number, then it is a broadcast`() {
+        // Arrange
         val rule = OperatorOriginUsabilityProcessor(context)
-        assertEquals(0.0, rule.guess(fromNumber("700"))!!.probability, 0.0)
-        assertEquals(0.0, rule.guess(fromNumber("30001234"))!!.probability, 0.0)
-        assertNull(rule.guess(fromNumber("09123456789")))
-        assertNull(rule.guess(fromTitle("IRANCELL")))
+        val messages = listOf(fromNumber("700"), fromNumber("30001234"), fromNumber("09123456789"), fromTitle("IRANCELL"))
+
+        // Act
+        val rates = messages.map { rule.guess(it)?.probability }
+
+        // Assert
+        assertEquals(listOf(0.0, 0.0, null, null), rates)
     }
 
     @Test
-    fun `Tehran and Karaj landlines are not personal`() {
+    fun `when a number is a Tehran or Karaj landline, then it is not personal`() {
+        // Arrange
         val rule = LandlineOriginUsabilityProcessor(context)
-        assertEquals(0.0, rule.guess(fromNumber("02188776655"))!!.probability, 0.0)
-        assertEquals(0.0, rule.guess(fromNumber("02632221111"))!!.probability, 0.0)
-        assertNull(rule.guess(fromNumber("03132221111")))
-        assertNull(rule.guess(fromTitle("BANK")))
+        val messages = listOf(fromNumber("02188776655"), fromNumber("02632221111"), fromNumber("03132221111"), fromTitle("BANK"))
+
+        // Act
+        val rates = messages.map { rule.guess(it)?.probability }
+
+        // Assert
+        assertEquals(listOf(0.0, 0.0, null, null), rates)
     }
 
     @Test
-    fun `Iranian mobile numbers are likely personal`() {
+    fun `when a number is an Iranian mobile, then it is likely personal`() {
+        // Arrange
         val rule = PersonalOriginUsabilityProcessor(context)
-        assertEquals(0.8, rule.guess(fromNumber("09123456789"))!!.probability, 0.0)
-        assertEquals(0.8, rule.guess(fromNumber("+989123456789"))!!.probability, 0.0)
-        assertNull(rule.guess(fromNumber("02188776655")))
-        assertNull(rule.guess(fromTitle("BANK")))
+        val messages = listOf(fromNumber("09123456789"), fromNumber("+989123456789"), fromNumber("02188776655"), fromTitle("BANK"))
+
+        // Act
+        val rates = messages.map { rule.guess(it)?.probability }
+
+        // Assert
+        assertEquals(listOf(0.8, 0.8, null, null), rates)
     }
 
     @Test
-    fun `senders with a title are neutral`() {
+    fun `when a sender has a title, then it is neutral`() {
+        // Arrange
         val rule = TitledOriginUsabilityProcessor(context)
-        assertEquals(0.5, rule.guess(fromTitle("BANK"))!!.probability, 0.0)
-        assertNull(rule.guess(fromNumber("09123456789")))
+
+        // Act
+        val title = rule.guess(fromTitle("BANK"))
+        val number = rule.guess(fromNumber("09123456789"))
+
+        // Assert
+        assertEquals(0.5, title!!.probability, 0.0)
+        assertNull(number)
     }
 
     @Test
-    fun `senders in the phonebook are important`() {
+    fun `when a sender is in the phonebook, then it is important`() {
+        // Arrange
         val rule = PhonebookOriginUsabilityProcessor(context)
-        assertEquals(1.0, rule.guess(fromContact("Ali", "09123456789"))!!.probability, 0.0)
-        assertNull(rule.guess(fromNumber("09123456789")))
+
+        // Act
+        val contact = rule.guess(fromContact("Ali", "09123456789"))
+        val stranger = rule.guess(fromNumber("09123456789"))
+
+        // Assert
+        assertEquals(1.0, contact!!.probability, 0.0)
+        assertNull(stranger)
     }
 }
