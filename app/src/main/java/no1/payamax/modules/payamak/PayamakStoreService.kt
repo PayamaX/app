@@ -22,7 +22,6 @@ import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.model.sendStatusOf
 import no1.payamax.model.conversationIdOf
 import no1.payamax.model.conversationsOf
-import no1.payamax.model.ownConversationOf
 import no1.payamax.model.resolveConversations
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -75,7 +74,6 @@ class PayamakStoreService(
 	private val smsSource: SmsSource,
 	private val queries: PayamakEntityQueries,
 	private val engine: PayamakUsabilityProcessorContract,
-	private val rules: VerdictRules,
 	private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : PayamakStoreContract {
 
@@ -100,13 +98,12 @@ class PayamakStoreService(
 	}
 
 	override suspend fun add(payamak: Payamak) = withContext(Dispatchers.IO) {
-		if (!rules.isLoaded) rules.ensureLoaded()
 		store(payamak, engine.detect(payamak))
 	}
 
 	override fun save(payamak: Payamak, usability: Usability) {
 		// Classified without all rules, so not worth keeping; the next sync classifies and stores it.
-		if (rules.isLoaded && payamak.id > 0) store(payamak, usability)
+		store(payamak, usability)
 	}
 
 	/** Looks the SIMs up again, as after the phone permission was granted, and stores them anew. */
@@ -143,7 +140,6 @@ class PayamakStoreService(
 		try {
 			if (!smsSource.hasPermission()) return
 			val startedAt = System.currentTimeMillis()
-			rules.ensureLoaded()
 
 			// Messages still to be written or deleted would make the counts and the rows wrong.
 			awaitWrites()
@@ -380,7 +376,7 @@ class PayamakStoreService(
 	private fun store(payamak: Payamak, usability: Usability, storedSim: SimCard? = null, status: Int? = null) {
 		// Keep the SIM already stored when this copy of the message doesn't say which it was.
 		val sim = smsSource.simFor(payamak.subId)?.completedBy(storedSim) ?: storedSim
-		val conversation = ownConversationOf(payamak)
+		val conversationId = conversationIdOf(payamak)
 		enqueue(
 			PayamakStoreWriteAction.Upsert(
 				PayamakEntity(
@@ -400,8 +396,8 @@ class PayamakStoreService(
 					sim_number = sim?.number,
 					sim_operator = sim?.operator,
 					queryable = payamak.body.toQueryable(),
-					conversation_key = conversation.key,
-					country_code = conversation.countryCode?.toLong(),
+					conversation_key = conversationId.key,
+					country_code = conversationId.countryCode?.toLong(),
 				)
 			)
 		)

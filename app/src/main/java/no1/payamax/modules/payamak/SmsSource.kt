@@ -103,11 +103,3 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
 
     override fun simFor(subId: Int): SimCard? = simCards.of(subId)
 }
-
-/** The rules a verdict depends on; see [no1.payamax.services.RankedOriginProcessor]. */
-interface VerdictRules {
-    /** Whether the rules can be used; verdicts computed before that are not stored. */
-    val isLoaded: Boolean
-
-    suspend fun ensureLoaded()
-}

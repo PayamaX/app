@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** Grouping messages into conversations. */
 class ConversationTest {
-    private fun keyOf(payamak: Payamak) = ownConversationOf(payamak).key
+    private fun keyOf(payamak: Payamak) = conversationIdOf(payamak).key
 
     @Test
     fun `when a number has its country code, then the key has it without the plus`() {

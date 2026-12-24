@@ -57,7 +57,7 @@
 
         <!-- BroadcastReceiver for receiving SMS (Required for Default SMS App) -->
         <receiver
-            android:name=".services.SmsDeliverReceiver"
+            android:name=".services.PayamaksReceiver"
             android:permission="android.permission.BROADCAST_SMS"
             android:exported="true">
             <intent-filter>

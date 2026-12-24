@@ -328,7 +328,6 @@ fun ConversationScreen(
 	LaunchedEffect(conversationKey, latestIncoming != null) {
 		val msg = latestIncoming
 		if (msg != null) {
-			rankedOriginProcessor.ensureLoaded()
 			hasExistingUserOverride = rankedOriginProcessor.hasUserOverride(msg.pp.payamak)
 			isOverrideChecked = true
 		}
@@ -349,7 +348,6 @@ fun ConversationScreen(
 
 		scope.launch {
 			rankedOriginRepo.upsert(targetOrigin, rank, OriginRankSource.User)
-			rankedOriginProcessor.ensureLoaded()
 			viewModel.clearExpectedCategories()
 			Toast.makeText(
 				context,

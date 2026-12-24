@@ -227,3 +227,8 @@ fun String.toPersianDigits(): String {
 	}
 	return result
 }
+
+
+fun String?.isUsable(): Boolean {
+	return !isNullOrBlank()
+}

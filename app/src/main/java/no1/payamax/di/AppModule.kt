@@ -79,7 +79,6 @@ val appModule = module {
             smsSource = AndroidSmsSource(get()),
             queries = get(),
             engine = get(),
-            rules = get<RankedOriginProcessor>(),
         )
     }
 }

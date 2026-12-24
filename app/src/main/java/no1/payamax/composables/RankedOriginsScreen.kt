@@ -116,8 +116,6 @@ fun RankedOriginsScreen(
                     toRemove = null
                     scope.launch {
                         repo.remove(entry.id)
-                        // Classify that sender's new messages without the user's ranking from now on.
-                        processor.ensureLoaded()
                     }
                 }) {
                     Text(

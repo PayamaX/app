@@ -62,8 +62,8 @@ fun Conversation.originatorMatches(query: String): Boolean {
  * Conversations of [messages], newest first; [keyOf] tells which one each is in.
  */
 fun conversationsOf(
-    messages: List<ProcessedPayamakModel>,
-    keyOf: (ProcessedPayamakModel) -> String = { ownConversationOf(it.payamak).key },
+	messages: List<ProcessedPayamakModel>,
+	keyOf: (ProcessedPayamakModel) -> String = { conversationIdOf(it.payamak).key },
 ): List<Conversation> =
     messages.groupBy(keyOf).map { (key, group) ->
         conversationOf(ReviewableProcessedPayamak(group.maxWith(newestFirst), false), key)

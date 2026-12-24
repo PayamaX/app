@@ -13,21 +13,16 @@ import no1.payamax.contracts.UsabilityRate
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.enums.OriginRankSource
 import no1.payamax.hasValue
-import no1.payamax.modules.payamak.VerdictRules
 import no1.payamax.modules.rankedorigin.RankedOriginContract
+import no1.payamax.utils.isUsable
 
 class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContract, private val context: Context) :
-    PayamakUsabilityRuleContract, VerdictRules {
+    PayamakUsabilityRuleContract {
     override val name: String
         get() = context.getString(R.string.rankedorigin)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val origins = MutableStateFlow<List<RankedOriginEntity>>(emptyList())
-
-    /** False until the ranked origins have been read from SQLite. */
-    @Volatile
-    override var isLoaded: Boolean = false
-        private set
 
     init {
         scope.launch {
@@ -39,16 +34,6 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
 
     private fun publish(list: List<RankedOriginEntity>) {
         origins.value = list
-        isLoaded = true
-    }
-
-    /**
-     * Synchronously reloads the in-memory ranked origins cache from SQLite.
-     * Ensures background receivers (cold start) and messages that arrive right after a ranking
-     * always evaluate against the latest user overrides.
-     */
-    override suspend fun ensureLoaded() {
-        publish(rankedOriginProvider.cachedEntries())
     }
 
     fun hasUserOverride(payamak: Payamak): Boolean {
@@ -59,10 +44,10 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
     private fun findRelatedOrigins(payamak: Payamak): List<RankedOriginEntity> {
         val title = payamak.origin.title
         val number = payamak.origin.number
-        return if (title.hasValue && title != null) {
+        return if (title.isUsable()) {
             origins.value.filter { title.equals(it.origin, ignoreCase = true) }
-        } else if (number.hasValue && number != null) {
-            origins.value.filter { it.origin.endsWith(number.main.toString()) }
+		} else if (number.hasValue) {
+            origins.value.filter { it.origin.endsWith(number!!.main.toString()) }
         } else {
             listOf()
         }

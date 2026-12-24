@@ -16,7 +16,7 @@ data class Conversation(
  * The conversation [payamak] belongs to by itself. The stored messages know better, see
  * [no1.payamax.modules.payamak.PayamakStoreContract]: there, a number without a country code is matched with the others.
  */
-fun ownConversationOf(payamak: Payamak): ConversationId =
+fun conversationIdOf(payamak: Payamak): ConversationId =
     payamak.origin.number?.conversationId()
         ?: conversationIdOf(payamak.origin.title.orEmpty()).takeIf { it.key.isNotEmpty() }
         ?: ConversationId("$UNKNOWN_CONVERSATION_PREFIX${payamak.id}", null)
@@ -25,6 +25,6 @@ fun ownConversationOf(payamak: Payamak): ConversationId =
 const val UNKNOWN_CONVERSATION_PREFIX = "unknown_"
 
 fun conversationOf(
-    message: ReviewableProcessedPayamak,
-    key: String = ownConversationOf(message.pp.payamak).key,
+	message: ReviewableProcessedPayamak,
+	key: String = conversationIdOf(message.pp.payamak).key,
 ): Conversation = Conversation(key, message)
