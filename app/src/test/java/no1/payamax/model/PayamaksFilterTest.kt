@@ -9,7 +9,6 @@ import no1.payamax.contracts.Usability
 import no1.payamax.contracts.UsabilityRate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,45 +23,42 @@ class PayamaksFilterTest {
     private val usable = PayamaksFilter(types = listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable))
 
     @Test
-    fun `when a reply is newer than the received message, then it is the conversation's last sent`() {
+    fun `when a reply is newer than the received message, then it is the conversation's last message`() {
         // Arrange
         val received = processed(fromNumber("09123456789", "hi", id = 1, received = 1000))
         val reply = processed(sent("09123456789", "hello", id = 2, received = 2000))
 
         // Act
-        val threads = conversationsOf(listOf(received, reply))
+        val conversations = conversationsOf(listOf(received, reply))
 
         // Assert
-        val thread = threads.single()
-        assertEquals(1L, thread.latestMessage.pp.id)
-        assertEquals(2L, thread.lastSent?.id)
+        val conversation = conversations.single()
+        assertEquals(2L, conversation.lastPayamak.pp.id)
     }
 
     @Test
-    fun `when the sent message is older, then the conversation has no last sent`() {
+    fun `when the sent message is older, then the received one is the conversation's last message`() {
         // Arrange
         val earlier = processed(sent("09123456789", "hello", id = 1, received = 1000))
         val received = processed(fromNumber("09123456789", "hi", id = 2, received = 2000))
 
         // Act
-        val thread = conversationsOf(listOf(earlier, received)).single()
+        val conversation = conversationsOf(listOf(earlier, received)).single()
 
         // Assert
-        assertEquals(2L, thread.latestMessage.pp.id)
-        assertNull(thread.lastSent)
+        assertEquals(2L, conversation.lastPayamak.pp.id)
     }
 
     @Test
-    fun `when nothing was received, then the sent message is the conversation's latest`() {
+    fun `when nothing was received, then the sent message is the conversation's last message`() {
         // Arrange
         val only = processed(sent("09123456789", "hello", id = 1, received = 1000))
 
         // Act
-        val thread = conversationsOf(listOf(only)).single()
+        val conversation = conversationsOf(listOf(only)).single()
 
         // Assert
-        assertEquals(1L, thread.latestMessage.pp.id)
-        assertNull(thread.lastSent)
+        assertEquals(1L, conversation.lastPayamak.pp.id)
     }
 
     @Test
@@ -72,11 +68,11 @@ class PayamaksFilterTest {
         val mobile = processed(fromContact("Ali", "09123456789", "from mobile", id = 2, contactId = 7))
 
         // Act
-        val threads = conversationsOf(listOf(home, mobile))
+        val conversations = conversationsOf(listOf(home, mobile))
 
         // Assert
-        assertEquals(listOf(2L, 1L), threads.map { it.latestMessage.pp.id })
-        assertEquals(listOf("9123456789", "2188776655"), threads.map { it.address })
+        assertEquals(listOf(2L, 1L), conversations.map { it.lastPayamak.pp.id })
+        assertEquals(listOf("9123456789", "2188776655"), conversations.map { it.key })
     }
 
     @Test
@@ -87,10 +83,10 @@ class PayamaksFilterTest {
         val friend = processed(fromNumber("09123456789", "hi", id = 3, received = 2000))
 
         // Act
-        val threads = conversationsOf(listOf(bank, shop, friend))
+        val conversations = conversationsOf(listOf(bank, shop, friend))
 
         // Assert
-        assertEquals(listOf(2L, 3L, 1L), threads.map { it.newest.id })
+        assertEquals(listOf(2L, 3L, 1L), conversations.map { it.lastPayamak.pp.id })
     }
 
     @Test
@@ -124,9 +120,21 @@ class PayamaksFilterTest {
     }
 
     @Test
-    fun `when the body query is set, then only conversations whose last messages matched are accepted`() {
+    fun `when a number is searched with its country code, then it matches with and without a plus`() {
         // Arrange
-        val thread = conversationsOf(
+        val conversation = conversationsOf(listOf(processed(fromNumber("+989123456789", "hi")))).single()
+
+        // Act
+        val results = listOf("+98912", "98912", "+49").map { conversation.originatorMatches(it) }
+
+        // Assert
+        assertEquals(listOf(true, true, false), results)
+    }
+
+    @Test
+    fun `when the body query is set, then only conversations with a matching message are accepted`() {
+        // Arrange
+        val conversation = conversationsOf(
             listOf(
                 processed(fromNumber("09123456789", "hi", id = 1, received = 1000)),
                 processed(sent("09123456789", "hello", id = 2, received = 2000)),
@@ -135,28 +143,28 @@ class PayamaksFilterTest {
         val filter = usable.copy(bodyQuery = "hello")
 
         // Act
-        val sentMatched = filter.accepts(thread, setOf(2L))
-        val otherMatched = filter.accepts(thread, setOf(99L))
+        val matched = filter.accepts(conversation, setOf(conversation.key))
+        val otherMatched = filter.accepts(conversation, setOf("989121111111"))
 
         // Assert
-        assertTrue(sentMatched)
+        assertTrue(matched)
         assertFalse(otherMatched)
     }
 
     @Test
     fun `when the originator and body queries are both set, then a match of either is enough`() {
         // Arrange
-        val thread = conversationsOf(listOf(processed(fromTitle("BANK", "code", id = 1)))).single()
+        val conversation = conversationsOf(listOf(processed(fromTitle("BANK", "code", id = 1)))).single()
         val bySender = usable.copy(bodyQuery = "bank", incomingPayamakOriginatorQuery = "bank")
         val byBody = usable.copy(bodyQuery = "code", incomingPayamakOriginatorQuery = "code")
         val otherCategory = bySender.copy(types = listOf(PayamakUsabilityClass.Spam))
 
         // Act
         val results = listOf(
-            bySender.accepts(thread, emptySet()),
-            byBody.accepts(thread, setOf(1L)),
-            byBody.accepts(thread, emptySet()),
-            otherCategory.accepts(thread, setOf(1L)),
+            bySender.accepts(conversation, emptySet()),
+            byBody.accepts(conversation, setOf(conversation.key)),
+            byBody.accepts(conversation, emptySet()),
+            otherCategory.accepts(conversation, setOf(conversation.key)),
         )
 
         // Assert
@@ -166,7 +174,7 @@ class PayamaksFilterTest {
     @Test
     fun `when unsupported filters are set, then they are ignored`() {
         // Arrange
-        val thread = conversationsOf(listOf(processed(fromTitle("BANK", "code")))).single()
+        val conversation = conversationsOf(listOf(processed(fromTitle("BANK", "code")))).single()
         val filter = usable.copy(
             incomingPayamakOriginatorContact = true,
             outcomingSimLabel = "Irancell",
@@ -175,7 +183,7 @@ class PayamaksFilterTest {
         )
 
         // Act
-        val accepted = filter.accepts(thread, emptySet())
+        val accepted = filter.accepts(conversation, emptySet())
 
         // Assert
         assertTrue(accepted)

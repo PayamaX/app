@@ -41,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.modules.rankedorigin.RankedOriginContract
@@ -65,7 +65,7 @@ fun RankedOriginsScreen(
     val spacing = MaterialTheme.spacing
     var toRemove by remember { mutableStateOf<RankedOriginEntity?>(null) }
 
-    PayamaxScaffold(
+    PaxScaffold(
         title = stringResource(R.string.ranked_origins_title),
         navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
         onNavigationIconClick = onBack,
@@ -116,7 +116,7 @@ fun RankedOriginsScreen(
                     toRemove = null
                     scope.launch {
                         repo.remove(entry.id)
-                        // Classify that sender's messages without the user's ranking from now on.
+                        // Classify that sender's new messages without the user's ranking from now on.
                         processor.ensureLoaded()
                     }
                 }) {

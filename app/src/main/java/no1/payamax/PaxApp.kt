@@ -33,7 +33,7 @@ class PaxApp : Application() {
 
         SyncWorker.schedule(this)
 
-        // Classify and store every message up front so lists open from cached verdicts.
+        // Classify and store every message up front so lists can be read from the database.
         // Without SMS permission yet, the messages screen starts it once access is granted.
         payamakStore.startSync()
     }

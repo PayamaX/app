@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.BrandBlue
+import no1.payamax.theme.BrandBlue
 import no1.payamax.utils.DefaultSmsHelper
 
 /**

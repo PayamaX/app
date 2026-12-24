@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.spacing
 
 /**
  * What to know before making PayamaX the default SMS app; shown wherever the app asks for that.

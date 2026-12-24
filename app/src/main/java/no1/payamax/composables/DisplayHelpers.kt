@@ -44,9 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import no1.payamax.R
 import no1.payamax.contracts.Origin
-import no1.payamax.cleanCompose.core.presentation.ui.theme.IncomingMessageFont
-import no1.payamax.cleanCompose.core.presentation.ui.theme.OutgoingMessageFont
-import no1.payamax.cleanCompose.core.presentation.ui.theme.PersianFont
+import no1.payamax.theme.IncomingMessageFont
+import no1.payamax.theme.OutgoingMessageFont
+import no1.payamax.theme.PersianFont
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.CalendarType
 import no1.payamax.utils.formatPhoneForDisplay

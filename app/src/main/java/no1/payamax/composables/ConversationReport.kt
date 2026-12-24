@@ -46,9 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.model.PayamakThread
+import no1.payamax.model.Conversation
 import no1.payamax.modules.report.PayamakReportContract
 import no1.payamax.modules.report.PayamakReportSubmissionItem
 import no1.payamax.modules.report.ReportSubmissionResult
@@ -58,9 +58,9 @@ import no1.payamax.modules.report.describeReportFailure
 
 /**
  * Reports conversations to the server in a batch. Holds the selection and the user's opinions in
- * report mode; [ThreadReportTopBar] and [ThreadReportDialog] are its UI.
+ * report mode; [ConversationReportTopBar] and [ConversationReportDialog] are its UI.
  */
-class ThreadReportController(private val reportService: PayamakReportContract) {
+class ConversationReportController(private val reportService: PayamakReportContract) {
     var isActive by mutableStateOf(false)
         private set
     val selectedKeys = mutableStateMapOf<String, Boolean>()
@@ -111,12 +111,12 @@ class ThreadReportController(private val reportService: PayamakReportContract) {
         }
     }
 
-    /** Submits the selected ones of [threads] and leaves report mode unless that failed. */
-    suspend fun submit(threads: List<PayamakThread>): ReportSubmissionResult {
+    /** Submits the selected ones of [conversations] and leaves report mode unless that failed. */
+    suspend fun submit(conversations: List<Conversation>): ReportSubmissionResult {
         isSubmitting = true
         try {
-            val items = threads.filter { it.key in selectedKeys }.map { thread ->
-                val message = thread.latestMessage
+            val items = conversations.filter { it.key in selectedKeys }.map { conversation ->
+                val message = conversation.lastPayamak
                 PayamakReportSubmissionItem(
                     message = message,
                     userOpinion = opinions[message.pp.id] ?: message.pp.activeUsabilityClass,
@@ -142,10 +142,10 @@ class ThreadReportController(private val reportService: PayamakReportContract) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThreadReportTopBar(controller: ThreadReportController, visibleThreads: List<PayamakThread>) {
+fun ConversationReportTopBar(controller: ConversationReportController, visibleConversations: List<Conversation>) {
     val context = LocalContext.current
     val noSelectionMessage = stringResource(R.string.report_no_selection_toast)
-    val allSelected = visibleThreads.isNotEmpty() && controller.selectedKeys.size == visibleThreads.size
+    val allSelected = visibleConversations.isNotEmpty() && controller.selectedKeys.size == visibleConversations.size
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
@@ -177,7 +177,7 @@ fun ThreadReportTopBar(controller: ThreadReportController, visibleThreads: List<
         },
         actions = {
             IconButton(onClick = {
-                controller.selectOnly(if (allSelected) emptyList() else visibleThreads.map { it.key })
+                controller.selectOnly(if (allSelected) emptyList() else visibleConversations.map { it.key })
             }) {
                 Icon(
                     imageVector = if (allSelected) Icons.Default.Deselect else Icons.Default.SelectAll,
@@ -205,7 +205,7 @@ fun ThreadReportTopBar(controller: ThreadReportController, visibleThreads: List<
 
 /** Asks what may be shared, then submits the selected conversations. */
 @Composable
-fun ThreadReportDialog(controller: ThreadReportController, threads: List<PayamakThread>) {
+fun ConversationReportDialog(controller: ConversationReportController, conversations: List<Conversation>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val spacing = MaterialTheme.spacing
@@ -370,7 +370,7 @@ fun ThreadReportDialog(controller: ThreadReportController, threads: List<Payamak
                     Button(
                         onClick = {
                             scope.launch {
-                                val message = when (val result = controller.submit(threads)) {
+                                val message = when (val result = controller.submit(conversations)) {
                                     is ReportSubmissionResult.Success -> successMessage
                                     is ReportSubmissionResult.SavedLocallyOnly ->
                                         "$savedOfflineMessage\n${result.throwable.describeReportFailure()}"

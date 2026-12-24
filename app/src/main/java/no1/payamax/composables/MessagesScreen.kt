@@ -40,8 +40,8 @@ fun MessagesScreen(
             FilteredPayamaksComposable(
                 homeViewModel = homeList,
                 payamakStore = payamakStore,
-                deleteController = remember { KoinJavaComponent.get(ThreadDeleteController::class.java) },
-                reportController = remember { KoinJavaComponent.get(ThreadReportController::class.java) },
+                deleteController = remember { KoinJavaComponent.get(ConversationDeleteController::class.java) },
+                reportController = remember { KoinJavaComponent.get(ConversationReportController::class.java) },
                 contentResolver = contentResolver,
                 navController = navController,
                 filter = PayamaksFilter(types = types),

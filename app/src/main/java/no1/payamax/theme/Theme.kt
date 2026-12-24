@@ -1,4 +1,4 @@
-package no1.payamax.cleanCompose.core.presentation.ui.theme
+package no1.payamax.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme

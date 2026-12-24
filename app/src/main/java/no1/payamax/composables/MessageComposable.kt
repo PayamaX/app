@@ -32,8 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.ColorSchemeExtension
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.InstantProvider
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.ReviewableProcessedPayamak

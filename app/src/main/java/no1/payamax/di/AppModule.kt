@@ -5,8 +5,8 @@ import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import no1.payamax.composables.ThreadDeleteController
-import no1.payamax.composables.ThreadReportController
+import no1.payamax.composables.ConversationDeleteController
+import no1.payamax.composables.ConversationReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.modules.payamak.AndroidSmsSource
@@ -21,7 +21,7 @@ import no1.payamax.modules.report.PayamakReportContract
 import no1.payamax.modules.report.PayamakReportService
 import no1.payamax.services.*
 import no1.payamax.utils.UserPreferences
-import no1.payamax.vm.ThreadConversationViewModel
+import no1.payamax.vm.ConversationViewModel
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
@@ -70,9 +70,9 @@ val appModule = module {
     factoryOf(::PhonebookOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ThousandPrefixedOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::TitledOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
-    factoryOf(::ThreadConversationViewModel)
-    factory { ThreadDeleteController(get<Context>().contentResolver, get()) }
-    factoryOf(::ThreadReportController)
+    factoryOf(::ConversationViewModel)
+    factoryOf(::ConversationDeleteController)
+    factoryOf(::ConversationReportController)
     single { UsabilityProcessorEngine(getAll()) } bind PayamakUsabilityProcessorContract::class
     single<PayamakStoreContract> {
         PayamakStoreService(

@@ -1,6 +1,5 @@
 package no1.payamax.composables
 
-import android.content.ContentResolver
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,13 +45,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
-import no1.payamax.model.PayamakThread
+import no1.payamax.theme.spacing
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
-import no1.payamax.utils.SmsDeleteHelper
-import no1.payamax.utils.SmsDeleteResult
 
 /**
  * The selection of delete mode and the state of its confirmation; [DeleteTopBar] and [DeleteDialog]
@@ -106,19 +102,11 @@ open class DeleteController<K : Any> {
     }
 }
 
-/** Deletes whole conversations, selected by their thread key. */
-class ThreadDeleteController(
-    private val contentResolver: ContentResolver,
-    private val store: PayamakStoreContract,
-) : DeleteController<String>() {
+/** Deletes whole conversations, selected by their key. */
+class ConversationDeleteController(private val store: PayamakStoreContract) : DeleteController<String>() {
 
-    /** Deletes the selected conversations; the result has no messages if it failed. */
-    suspend fun delete(loadedThreads: List<PayamakThread>): SmsDeleteResult =
-        SmsDeleteHelper.deleteSelectedThreads(
-            contentResolver = contentResolver,
-            store = store,
-            threadsToDelete = loadedThreads.filter { it.key in selectedKeys }
-        )
+    /** Deletes the selected conversations; returns how many messages were deleted, 0 if it failed. */
+    suspend fun delete(): Int = store.deleteConversations(selectedKeys.keys.toList())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,20 +170,6 @@ fun <K : Any> DeleteTopBar(controller: DeleteController<K>, visibleKeys: List<K>
             }
         }
     )
-}
-
-@Composable
-fun ThreadDeleteDialog(
-    controller: ThreadDeleteController,
-    threads: List<PayamakThread>,
-    onDeleted: (SmsDeleteResult) -> Unit,
-) {
-    DeleteDialog(controller) {
-        val result = controller.delete(threads.toList())
-        val deleted = result.deletedSmsCount > 0
-        if (deleted) onDeleted(result)
-        deleted
-    }
 }
 
 /**

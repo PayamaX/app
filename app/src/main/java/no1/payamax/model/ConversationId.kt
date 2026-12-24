@@ -9,21 +9,11 @@ import no1.payamax.utils.SmsAddressUtils
  * "+" ("989123456789") if [countryCode] is known; otherwise the number as it came, or the title.
  */
 data class ConversationId(val key: String, val countryCode: Int?) {
-    /** The number without its country code. */
-    private val main: String get() = if (countryCode == null) key else key.removePrefix(countryCode.toString())
-
     /**
-     * Whether messages of [address] can be in this conversation: it is the same number or title, or
-     * the number without a country code. The latter may also be in another conversation.
+     * The number to write to. Without a country code that is [written], an address of the conversation
+     * as someone wrote it, because the key lacks its leading 0.
      */
-    fun mayHave(address: String): Boolean {
-        val own = conversationIdOf(address)
-        return own == this || isNumberOf(own)
-    }
-
-    /** Whether [other] is this number, just without the country code. */
-    fun isNumberOf(other: ConversationId): Boolean =
-        countryCode != null && other.countryCode == null && main == other.key
+    fun numberToDial(written: String?): String = if (countryCode != null) "+$key" else written ?: key
 }
 
 private val numericAddress = Regex("""\+?\d+""")

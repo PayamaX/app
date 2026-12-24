@@ -12,8 +12,9 @@ CREATE TABLE PayamakEntity(
     usability_class TEXT AS no1.payamax.contracts.PayamakUsabilityClass NOT NULL,
     rate REAL NOT NULL,
     process_results TEXT NOT NULL,
-    rules_fingerprint TEXT NOT NULL,
     processed_at INTEGER NOT NULL,
+    -- Delivery status of a sent message, as Telephony.Sms.STATUS_*; null if there is none.
+    status INTEGER,
     -- The SIM the message went through: subscription id, name, number and operator; null if unknown.
     sim_id INTEGER,
     sim_name TEXT,
@@ -33,15 +34,15 @@ CREATE INDEX IF NOT EXISTS PayamakEntity_conversation ON PayamakEntity(conversat
 listAll:
 SELECT * FROM PayamakEntity;
 
-listByIds:
-SELECT * FROM PayamakEntity WHERE payamak_id IN ?;
-
 upsert:
-INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, rules_fingerprint, processed_at, sim_id, sim_name, sim_number, sim_operator, queryable, conversation_key, country_code)
+INSERT OR REPLACE INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, process_results, processed_at, status, sim_id, sim_name, sim_number, sim_operator, queryable, conversation_key, country_code)
 VALUES ?;
 
 updateRead:
 UPDATE PayamakEntity SET read = :read WHERE payamak_id = :payamak_id;
+
+updateStatus:
+UPDATE PayamakEntity SET status = :status WHERE payamak_id = :payamak_id;
 
 updateSim:
 UPDATE PayamakEntity SET sim_id = :sim_id, sim_name = :sim_name, sim_number = :sim_number, sim_operator = :sim_operator WHERE payamak_id = :payamak_id;
@@ -52,16 +53,15 @@ DELETE FROM PayamakEntity WHERE payamak_id = :payamak_id;
 count:
 SELECT count(*) FROM PayamakEntity;
 
--- For each conversation, its newest received message and its newest outgoing one, of the conversation
--- types. The home list builds its conversations from these.
+-- The newest message of each conversation, received or sent, for the home list.
 latestPerConversation:
 SELECT p.* FROM PayamakEntity p
 JOIN (
-    SELECT conversation_key, type = 'Inbox' AS is_received, max(received) AS newest
+    SELECT conversation_key, max(received) AS newest
     FROM PayamakEntity
     WHERE type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
-    GROUP BY conversation_key, type = 'Inbox'
-) m ON p.conversation_key = m.conversation_key AND (p.type = 'Inbox') = m.is_received AND p.received = m.newest
+    GROUP BY conversation_key
+) m ON p.conversation_key = m.conversation_key AND p.received = m.newest
 WHERE p.type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued');
 
 -- The conversation the message is already in, and the address it was stored with.
@@ -98,15 +98,28 @@ WHERE conversation_key = :number AND country_code IS NULL;
 idsInConversation:
 SELECT payamak_id FROM PayamakEntity WHERE conversation_key = :conversation_key;
 
--- Messages whose conversation is another one but ends with the same number.
-idsInSimilarConversations:
-SELECT payamak_id FROM PayamakEntity
-WHERE conversation_key != :conversation_key AND conversation_key LIKE '%' || :number;
+-- A page of a conversation, newest first, without drafts.
+messagesInConversation:
+SELECT * FROM PayamakEntity
+WHERE conversation_key = :conversation_key AND type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
+ORDER BY received DESC, payamak_id DESC LIMIT :count OFFSET :skip;
 
--- Messages classified under the current rules.
-countWithFingerprint:
-SELECT count(*) FROM PayamakEntity WHERE rules_fingerprint = :fingerprint;
+messagesInConversationSince:
+SELECT * FROM PayamakEntity
+WHERE conversation_key = :conversation_key AND type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
+AND received >= :received
+ORDER BY received DESC, payamak_id DESC;
 
--- Ids of the messages whose queryable text contains :query, already normalized and LIKE-escaped with \.
-searchQueryable:
-SELECT payamak_id FROM PayamakEntity WHERE queryable LIKE '%' || :query || '%' ESCAPE '\';
+unreadInConversation:
+SELECT payamak_id FROM PayamakEntity WHERE conversation_key = :conversation_key AND type = 'Inbox' AND read = 0;
+
+-- How many messages were sent to the number ending with :number.
+countSentTo:
+SELECT count(*) FROM PayamakEntity WHERE type = 'Sent' AND conversation_key LIKE '%' || :number;
+
+-- Conversations with a message, old or new, whose queryable text contains :query, already normalized
+-- and LIKE-escaped with \.
+conversationsContaining:
+SELECT DISTINCT conversation_key FROM PayamakEntity
+WHERE type IN ('Inbox', 'Sent', 'Outbox', 'Failed', 'Queued')
+AND queryable LIKE '%' || :query || '%' ESCAPE '\';

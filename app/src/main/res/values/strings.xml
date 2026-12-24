@@ -10,7 +10,6 @@
 	<string name="nav_search">جستجو</string>
 	<string name="nav_clear">پاک کردن</string>
 	<string name="press_back_again_to_exit">برای خروج یک بار دیگر بزنید</string>
-	<string name="message_count_format">%1$d پیام</string>
 	<string name="profile_settings_title">پروفایل و تنظیمات</string>
 
 	<!-- Permissions Strings -->
@@ -188,7 +187,7 @@
 	<string name="compose_invalid_number">شماره تلفن معتبر وارد کنید</string>
 	<string name="compose_empty_conversation">هنوز پیامی در این گفتگو وجود ندارد. اولین پیام خود را بنویسید!</string>
 	<string name="sms_sending">در حال ارسال…</string>
-	<string name="thread_sent_by_you">شما:</string>
+	<string name="conversation_sent_by_you">شما:</string>
 	<string name="sms_sent">ارسال شد</string>
 	<string name="sms_failed">ارسال ناموفق — برای تلاش مجدد لمس کنید</string>
 	<string name="sms_status_sending">در حال ارسال</string>
@@ -297,7 +296,7 @@
 	<string name="ranked_origins_empty">هنوز فرستنده‌ای را دسته‌بندی نکرده‌اید. برای دسته‌بندی، در یک گفتگو دسته‌ی فرستنده را انتخاب کنید.</string>
 	<string name="ranked_origins_remove">حذف دسته‌بندی</string>
 	<string name="ranked_origins_remove_title">دسته‌بندی این فرستنده حذف شود؟</string>
-	<string name="ranked_origins_remove_text">پیامک‌های %1$s دوباره به‌طور خودکار دسته‌بندی می‌شوند.</string>
+	<string name="ranked_origins_remove_text">پیامک‌های جدید %1$s دوباره به‌طور خودکار دسته‌بندی می‌شوند.</string>
     <string name="section_messages">پیامک‌ها</string>
     <string name="resync_messages_title">همگام‌سازی دوباره پیامک‌ها</string>
     <string name="resync_messages_started">همگام‌سازی پیامک‌ها شروع شد</string>

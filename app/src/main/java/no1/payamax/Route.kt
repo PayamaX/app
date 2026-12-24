@@ -15,12 +15,12 @@ sealed class AppRoute {
     data class MessagesRoute(val messagesClass: List<PayamakUsabilityClass>) : AppRoute()
 
     @Serializable
-    data class ThreadConversationRoute(
-        val address: String,
+    data class ConversationRoute(
+        val key: String,
         val title: String,
         val autoFocusInput: Boolean = false,
-        /** The stored conversation to open; if null, the one of [address]. */
-        val conversationKey: String? = null
+        /** The number as it was typed or received, for a conversation that may have no stored messages yet. */
+        val number: String? = null
     ) : AppRoute()
 
     @Serializable

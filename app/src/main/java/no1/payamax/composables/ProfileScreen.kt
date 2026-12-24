@@ -62,7 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.spacing
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.CalendarType
 import no1.payamax.utils.ThemeMode
@@ -91,7 +91,7 @@ fun ProfileScreen(
     val context = LocalContext.current
     val resyncStarted = stringResource(R.string.resync_messages_started)
 
-    PayamaxScaffold(
+    PaxScaffold(
         title = stringResource(R.string.profile_settings_title),
         modifier = modifier,
         navigationIcon = if (onBack != null) Icons.AutoMirrored.Filled.ArrowBack else null,

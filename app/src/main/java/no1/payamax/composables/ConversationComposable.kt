@@ -41,21 +41,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.ui.theme.ColorSchemeExtension
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.ColorSchemeExtension
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.model.PayamakThread
-import no1.payamax.utils.localizedDigits
+import no1.payamax.model.Conversation
 
 @Composable
-fun ThreadComposable(
-    thread: PayamakThread,
-    onThreadClicked: (PayamakThread) -> Unit,
+fun ConversationComposable(
+    conversation: Conversation,
+    onConversationClicked: (Conversation) -> Unit,
     isReportMode: Boolean = false,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    onThreadLongClicked: ((PayamakThread) -> Unit)? = null,
-    onThreadDoubleClicked: ((PayamakThread) -> Unit)? = null,
+    onConversationLongClicked: ((Conversation) -> Unit)? = null,
+    onConversationDoubleClicked: ((Conversation) -> Unit)? = null,
     onSelectedToggle: ((Boolean) -> Unit)? = null,
     userOpinion: PayamakUsabilityClass? = null,
     onUserOpinionChanged: ((PayamakUsabilityClass) -> Unit)? = null,
@@ -64,17 +63,16 @@ fun ThreadComposable(
     isReported: Boolean = false,
     now: Long = System.currentTimeMillis(),
     calendarType: CalendarType = CalendarType.PERSIAN,
-    onDetectionReportClicked: ((PayamakThread) -> Unit)? = null,
+    onDetectionReportClicked: ((Conversation) -> Unit)? = null,
 ) {
-    val isUnread = thread.latestMessage.pp.payamak.let { !it.read && !it.isOutgoing }
-    // Reports are about the received message, so report mode shows that one.
-    val shownMessage = if (isReportMode) thread.latestMessage.pp.payamak else thread.newest
+    val isUnread = conversation.lastPayamak.pp.payamak.let { !it.read && !it.isOutgoing }
+    val shownMessage = conversation.lastPayamak.pp.payamak
     val inSelectionMode = isReportMode || isSelectionMode
-    val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else thread.latestMessage.pp.activeUsabilityClass
+    val usabilityClass = if (isReportMode && userOpinion != null) userOpinion else conversation.lastPayamak.pp.activeUsabilityClass
     val (_, _, strokeColor) = ColorSchemeExtension.getUsabilityColors(usabilityClass)
     val spacing = MaterialTheme.spacing
     val unreadLabel = stringResource(R.string.unread_indicator)
-    val photoUri = thread.origin.contact?.photoUri
+    val photoUri = conversation.origin.contact?.photoUri
     val activeBorderColor = if (isSelectionMode && !isReportMode) {
         MaterialTheme.colorScheme.error
     } else {
@@ -90,15 +88,15 @@ fun ThreadComposable(
                     if (inSelectionMode) {
                         onSelectedToggle?.invoke(!isSelected)
                     } else {
-                        onThreadClicked(thread)
+                        onConversationClicked(conversation)
                     }
                 },
                 onLongClick = {
-                    onThreadLongClicked?.invoke(thread)
+                    onConversationLongClicked?.invoke(conversation)
                 },
                 // Off while selecting, so quick taps on a row toggle it without a delay.
-                onDoubleClick = if (!inSelectionMode && onThreadDoubleClicked != null) {
-                    { onThreadDoubleClicked(thread) }
+                onDoubleClick = if (!inSelectionMode && onConversationDoubleClicked != null) {
+                    { onConversationDoubleClicked(conversation) }
                 } else null
             ),
         shape = RoundedCornerShape(18.dp),
@@ -143,7 +141,7 @@ fun ThreadComposable(
                     if (!photoUri.isNullOrEmpty()) {
                         AsyncImage(
                             model = photoUri,
-                            contentDescription = thread.origin.displayable(),
+                            contentDescription = conversation.origin.displayable(),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(44.dp)
@@ -178,32 +176,16 @@ fun ThreadComposable(
                                 )
                             }
                             OriginText(
-                                text = thread.origin.displayable(),
+                                text = conversation.origin.displayable(),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = if (isUnread) FontWeight.ExtraBold else FontWeight.SemiBold
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-
-                            // Message Count Badge
-                            if (thread.messageCount > 1) {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.message_count_format, thread.messageCount)
-                                            .localizedDigits(currentAppLanguage()),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
                         }
 
-                        val secondaryNumber = thread.origin.secondaryNumber()
+                        val secondaryNumber = conversation.origin.secondaryNumber()
                         if (secondaryNumber != null) {
                             OriginText(
                                 text = secondaryNumber,
@@ -238,7 +220,7 @@ fun ThreadComposable(
                     UsabilityPill(
                         usabilityClass = usabilityClass,
                         onClick = if (!inSelectionMode && onDetectionReportClicked != null) {
-                            { onDetectionReportClicked(thread) }
+                            { onDetectionReportClicked(conversation) }
                         } else null
                     )
                 }
@@ -249,7 +231,7 @@ fun ThreadComposable(
             // Latest message, shown in full and in its own direction
             if (shownMessage.isOutgoing) {
                 Text(
-                    text = stringResource(R.string.thread_sent_by_you),
+                    text = stringResource(R.string.conversation_sent_by_you),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -284,7 +266,7 @@ fun ThreadComposable(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
-                        val activeOpinion = userOpinion ?: thread.latestMessage.pp.activeUsabilityClass
+                        val activeOpinion = userOpinion ?: conversation.lastPayamak.pp.activeUsabilityClass
                         val opinionOptions = listOf(
                             PayamakUsabilityClass.Important,
                             PayamakUsabilityClass.Usable,

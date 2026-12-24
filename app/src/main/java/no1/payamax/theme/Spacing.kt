@@ -1,4 +1,4 @@
-package no1.payamax.cleanCompose.core.presentation.ui.theme
+package no1.payamax.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable

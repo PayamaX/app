@@ -16,7 +16,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -64,7 +63,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -121,10 +119,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
-import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
-import no1.payamax.cleanCompose.core.presentation.ui.theme.BrandBlue
-import no1.payamax.cleanCompose.core.presentation.ui.theme.PersianFont
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.theme.PayamaxTheme
+import no1.payamax.theme.BrandBlue
+import no1.payamax.theme.PersianFont
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.DefaultSmsHelper
@@ -135,7 +133,6 @@ import no1.payamax.utils.UserPreferences
 import no1.payamax.utils.toPersianDigits
 import org.koin.java.KoinJavaComponent
 import kotlin.math.absoluteValue
-import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
 // PaX reads and sends SMS only as the default SMS app, so it asks to become it before anything

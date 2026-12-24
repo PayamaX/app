@@ -76,24 +76,31 @@ class SchemaUpgradeTest {
         assertEquals(newInstall().structure(), driver.structure())
     }
 
+    private fun JdbcSqliteDriver.insertMessage(id: Int, received: Int, type: String = "Inbox") = execute(
+        null,
+        "INSERT INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, " +
+            "process_results, rules_fingerprint, processed_at) " +
+            "VALUES ($id, '9123456789', 'hi', $received, '$type', 1, 'Usable', 0.8, '[]', '24-abc', 1)",
+        0
+    )
+
     @Test
-    fun `when messages were stored with normalized addresses, then the upgrade has them read again`() {
+    fun `when an older version stored messages, then the oldest received one is left out so that all are read again`() {
         // Arrange
         val driver = database(RANKED_ORIGINS)
-        schema.migrate(driver, 1, 7)
-        driver.execute(
-            null,
-            "INSERT INTO PayamakEntity (payamak_id, origin, body, received, type, read, usability_class, rate, " +
-                "process_results, rules_fingerprint, processed_at) " +
-                "VALUES (1, '9123456789', 'hi', 1, 'Sent', 1, 'Usable', 0.8, '[]', '24-abc', 1)",
-            0
-        )
+        schema.migrate(driver, 1, 8)
+        driver.insertMessage(id = 1, received = 3000)
+        driver.insertMessage(id = 2, received = 1000)
+        driver.insertMessage(id = 3, received = 500, type = "Sent")
 
         // Act
-        schema.migrate(driver, 7, schema.version)
+        schema.migrate(driver, 8, schema.version)
 
         // Assert
-        assertEquals(listOf("9123456789||"), driver.strings("SELECT origin || '|' || rules_fingerprint || '|' FROM PayamakEntity"))
+        assertEquals(
+            listOf("1|9123456789|Usable", "3|9123456789|Usable"),
+            driver.strings("SELECT payamak_id || '|' || origin || '|' || usability_class FROM PayamakEntity ORDER BY payamak_id")
+        )
     }
 
     private companion object {

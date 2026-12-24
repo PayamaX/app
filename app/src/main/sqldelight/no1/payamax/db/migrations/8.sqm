@@ -1,0 +1,34 @@
+-- Verdicts are no longer tied to the rules they were computed under, so rules_fingerprint goes.
+-- SQLite can't drop a column on older Android versions, so the table is copied.
+CREATE TABLE PayamakEntity_new(
+    payamak_id INTEGER PRIMARY KEY NOT NULL,
+    origin TEXT NOT NULL,
+    body TEXT NOT NULL,
+    received INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    read INTEGER NOT NULL,
+    usability_class TEXT NOT NULL,
+    rate REAL NOT NULL,
+    process_results TEXT NOT NULL,
+    processed_at INTEGER NOT NULL,
+    sim_id INTEGER,
+    sim_name TEXT,
+    sim_number TEXT,
+    sim_operator TEXT,
+    queryable TEXT NOT NULL DEFAULT '',
+    conversation_key TEXT NOT NULL DEFAULT '',
+    country_code INTEGER
+);
+
+INSERT INTO PayamakEntity_new (payamak_id, origin, body, received, type, read, usability_class, rate,
+    process_results, processed_at, sim_id, sim_name, sim_number, sim_operator, queryable, conversation_key, country_code)
+SELECT payamak_id, origin, body, received, type, read, usability_class, rate,
+    process_results, processed_at, sim_id, sim_name, sim_number, sim_operator, queryable, conversation_key, country_code
+FROM PayamakEntity;
+
+DROP TABLE PayamakEntity;
+
+ALTER TABLE PayamakEntity_new RENAME TO PayamakEntity;
+
+CREATE INDEX IF NOT EXISTS PayamakEntity_received ON PayamakEntity(received);
+CREATE INDEX IF NOT EXISTS PayamakEntity_conversation ON PayamakEntity(conversation_key, type, received);

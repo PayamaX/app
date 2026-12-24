@@ -12,8 +12,6 @@ import no1.payamax.enums.OriginRankSource
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,17 +98,17 @@ class RankedOriginProcessorTest {
     }
 
     @Test
-    fun `when the ranks change, then the fingerprint changes`() {
+    fun `when the ranks change, then new guesses use them once loaded`() {
         // Arrange
         val p = processor(entry("shop", 0.2, OriginRankSource.PayamaX))
-        val before = p.rulesFingerprint
+        val before = p.guess(fromTitle("shop"))
 
         // Act
         entries = listOf(entry("shop", 0.3, OriginRankSource.User))
         runBlocking { p.ensureLoaded() }
 
         // Assert
-        assertNotNull(before)
-        assertNotEquals(before, p.rulesFingerprint)
+        assertEquals(0.2, before!!.probability, 1e-9)
+        assertEquals(0.3, p.guess(fromTitle("shop"))!!.probability, 1e-9)
     }
 }

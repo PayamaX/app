@@ -1,7 +1,6 @@
 package no1.payamax.model
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -95,15 +94,16 @@ class ConversationIdTest {
     }
 
     @Test
-    fun `when an address has another country code, then it can't be in the conversation`() {
+    fun `when the country code is known, then the number to dial has it, else it is as written`() {
         // Arrange
-        val addresses = listOf("+989123456789", "09123456789", "+499123456789", "BANK")
+        val german = conversationIdOf("+491701234567")
+        val withoutCode = conversationIdOf("01701234567")
+        val written = "01701234567"
 
         // Act
-        val possible = addresses.filter { iranian.mayHave(it) }
+        val numbers = listOf(german.numberToDial(written), withoutCode.numberToDial(written), withoutCode.numberToDial(null))
 
         // Assert
-        assertEquals(listOf("+989123456789", "09123456789"), possible)
-        assertFalse(ConversationId("9123456789", null).mayHave("+989123456789"))
+        assertEquals(listOf("+491701234567", "01701234567", "1701234567"), numbers)
     }
 }

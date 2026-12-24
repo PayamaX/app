@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.model.PayamakThread
+import no1.payamax.model.Conversation
 import no1.payamax.model.ReviewableProcessedPayamak
 import no1.payamax.services.InstantProviderService
 import no1.payamax.utils.UserPreferences
@@ -117,10 +117,10 @@ fun InfiniteList(
 }
 
 @Composable
-fun ThreadInfiniteList(
-    threads: List<PayamakThread>,
+fun ConversationInfiniteList(
+    conversations: List<Conversation>,
     onLoadMore: () -> Unit,
-    onThreadClicked: (PayamakThread) -> Unit,
+    onConversationClicked: (Conversation) -> Unit,
     paddings: PaddingValues = PaddingValues(0.dp),
     listState: LazyListState = rememberLazyListState(),
     bottomContentPadding: Dp = 0.dp,
@@ -128,15 +128,15 @@ fun ThreadInfiniteList(
     isReportMode: Boolean = false,
     isSelectionMode: Boolean = false,
     selectedKeys: Set<String> = emptySet(),
-    onThreadLongClicked: ((PayamakThread) -> Unit)? = null,
-    onThreadDoubleClicked: ((PayamakThread) -> Unit)? = null,
-    onThreadSelectToggle: ((String, Boolean) -> Unit)? = null,
+    onConversationLongClicked: ((Conversation) -> Unit)? = null,
+    onConversationDoubleClicked: ((Conversation) -> Unit)? = null,
+    onConversationSelectToggle: ((String, Boolean) -> Unit)? = null,
     userOpinions: Map<Long, PayamakUsabilityClass> = emptyMap(),
     onUserOpinionChanged: ((Long, PayamakUsabilityClass) -> Unit)? = null,
     userComments: Map<Long, String> = emptyMap(),
     onUserCommentChanged: ((Long, String) -> Unit)? = null,
     reportedPayamakIds: Set<Long> = emptySet(),
-    onDetectionReportClicked: ((PayamakThread) -> Unit)? = null,
+    onDetectionReportClicked: ((Conversation) -> Unit)? = null,
 ) {
     val userPreferences by inject<UserPreferences>(UserPreferences::class.java)
     val calendarType by userPreferences.calendarType.collectAsState()
@@ -148,21 +148,21 @@ fun ThreadInfiniteList(
         contentPadding = PaddingValues(bottom = bottomContentPadding),
     ) {
         items(
-            items = threads,
+            items = conversations,
             key = { it.key },
-            contentType = { "thread" }
-        ) { thread ->
-            val msgId = thread.latestMessage.pp.id
-            ThreadComposable(
-                thread = thread,
-                onThreadClicked = onThreadClicked,
+            contentType = { "conversation" }
+        ) { conversation ->
+            val msgId = conversation.lastPayamak.pp.id
+            ConversationComposable(
+                conversation = conversation,
+                onConversationClicked = onConversationClicked,
                 isReportMode = isReportMode,
                 isSelectionMode = isSelectionMode,
-                isSelected = selectedKeys.contains(thread.key),
-                onThreadLongClicked = onThreadLongClicked,
-                onThreadDoubleClicked = onThreadDoubleClicked,
+                isSelected = selectedKeys.contains(conversation.key),
+                onConversationLongClicked = onConversationLongClicked,
+                onConversationDoubleClicked = onConversationDoubleClicked,
                 onSelectedToggle = { isChecked ->
-                    onThreadSelectToggle?.invoke(thread.key, isChecked)
+                    onConversationSelectToggle?.invoke(conversation.key, isChecked)
                 },
                 userOpinion = userOpinions[msgId],
                 onUserOpinionChanged = { opinion ->

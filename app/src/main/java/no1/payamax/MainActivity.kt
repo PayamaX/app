@@ -1,6 +1,5 @@
 package no1.payamax.cleanCompose.core
 
-import no1.payamax.composables.RankedOriginsScreen
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -9,6 +8,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,23 +29,22 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import no1.payamax.BuildConfig
+import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ComposeMessageRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRoute
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
-import no1.payamax.composables.ProfileScreen
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.SplashRoute
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
-import no1.payamax.cleanCompose.core.presentation.ui.theme.PayamaxTheme
+import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ConversationRoute
+import no1.payamax.model.conversationIdOf
+import no1.payamax.theme.PayamaxTheme
 import no1.payamax.cleanCompose.featureSplash.presentation.SplashScreen
 import no1.payamax.composables.ComposeMessageScreen
 import no1.payamax.composables.MessagesScreen
 import no1.payamax.composables.OnboardingScreen
-import no1.payamax.composables.ThreadConversationScreen
+import no1.payamax.composables.ProfileScreen
+import no1.payamax.composables.RankedOriginsScreen
+import no1.payamax.composables.ConversationScreen
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.UserPreferences
@@ -148,9 +149,10 @@ class MainActivity : ComponentActivity() {
                         if (!currentRoute.contains("SplashRoute") && !currentRoute.contains("OnboardingRoute")) {
                             pendingNotificationTarget = null
                             navController.navigate(
-                                ThreadConversationRoute(
-                                    address = target.first,
-                                    title = target.second
+                                ConversationRoute(
+                                    key = conversationIdOf(target.first).key,
+                                    title = target.second,
+                                    number = target.first
                                 )
                             )
                         }
@@ -182,15 +184,15 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        composable<ThreadConversationRoute> { entry ->
-                            val route = entry.toRoute<ThreadConversationRoute>()
-                            ThreadConversationScreen(
+                        composable<ConversationRoute> { entry ->
+                            val route = entry.toRoute<ConversationRoute>()
+                            ConversationScreen(
                                 contentResolver,
                                 navController,
-                                route.address,
+                                route.key,
                                 route.title,
                                 route.autoFocusInput,
-                                route.conversationKey
+								route.number,
                             )
                         }
 

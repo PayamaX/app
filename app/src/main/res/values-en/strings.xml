@@ -10,7 +10,6 @@
     <string name="nav_search">Search</string>
     <string name="nav_clear">Clear</string>
     <string name="press_back_again_to_exit">Press back again to exit</string>
-    <string name="message_count_format">%1$d messages</string>
     <string name="profile_settings_title">Profile &amp; Settings</string>
 
     <!-- Permissions Strings -->
@@ -171,7 +170,7 @@
     <string name="report_sender_action">Report and give feedback on this sender</string>
     <string name="report_sheet_desc">Your feedback helps improve PayamaX intelligent engine.</string>
     <string name="report_target_mode_single">Only selected message</string>
-    <string name="report_target_mode_all">All messages in thread (%1$d)</string>
+    <string name="report_target_mode_all">All messages in conversation (%1$d)</string>
     <string name="report_message_indicator">Message %1$d of %2$d</string>
     <string name="report_prev_message">Previous message</string>
     <string name="report_next_message">Next message</string>
@@ -188,7 +187,7 @@
     <string name="compose_invalid_number">Please enter a valid phone number</string>
     <string name="compose_empty_conversation">No messages yet. Type a message to start the conversation!</string>
     <string name="sms_sending">Sending…</string>
-    <string name="thread_sent_by_you">You:</string>
+    <string name="conversation_sent_by_you">You:</string>
     <string name="sms_sent">Sent</string>
     <string name="sms_failed">Failed — tap to retry</string>
     <string name="sms_status_sending">Sending</string>
@@ -292,7 +291,7 @@
     <string name="ranked_origins_empty">You haven\'t ranked any sender yet. To rank one, choose its sender\'s category in a conversation.</string>
     <string name="ranked_origins_remove">Remove ranking</string>
     <string name="ranked_origins_remove_title">Remove this sender\'s ranking?</string>
-    <string name="ranked_origins_remove_text">Messages from %1$s will be classified automatically again.</string>
+    <string name="ranked_origins_remove_text">New messages from %1$s will be classified automatically again.</string>
     <string name="section_messages">Messages</string>
     <string name="resync_messages_title">Resync messages</string>
     <string name="resync_messages_started">Resyncing messages</string>

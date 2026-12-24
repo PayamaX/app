@@ -13,7 +13,15 @@ import android.os.Looper
 import android.telephony.SmsManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import no1.payamax.modules.payamak.PayamakStoreContract
+import no1.payamax.utils.ContactCache
 import no1.payamax.utils.SmsAddressUtils
+import no1.payamax.utils.originOf
+import org.koin.java.KoinJavaComponent
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -23,6 +31,7 @@ object SmsSenderService {
     private const val TAG = "SmsSenderService"
     private const val SEND_TIMEOUT_MS = 30_000L
     private val requestCounter = AtomicInteger(1000)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun sendSms(
         context: Context,
@@ -180,29 +189,37 @@ object SmsSenderService {
 
     /** Stores the sent message; with a [trackingId], also its delivery status, which reports update later. */
     private fun persistSentSms(context: Context, destination: String, body: String, subId: Int, trackingId: String?) {
-        try {
-            val values = android.content.ContentValues().apply {
-                put(android.provider.Telephony.Sms.ADDRESS, destination)
-                put(android.provider.Telephony.Sms.BODY, body)
-                put(android.provider.Telephony.Sms.DATE, System.currentTimeMillis())
-                put(android.provider.Telephony.Sms.READ, 1)
-                put(android.provider.Telephony.Sms.SEEN, 1)
-                put(android.provider.Telephony.Sms.TYPE, android.provider.Telephony.Sms.MESSAGE_TYPE_SENT)
-                if (subId >= 0) put(android.provider.Telephony.Sms.SUBSCRIPTION_ID, subId)
-            }
-            val uri = context.contentResolver.insert(android.provider.Telephony.Sms.Sent.CONTENT_URI, values)
-            if (trackingId != null) {
-                if (uri == null) {
-                    stopTracking(context, true, trackingId)
-                } else {
+        scope.launch {
+            try {
+                val sentAt = System.currentTimeMillis()
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.Telephony.Sms.ADDRESS, destination)
+                    put(android.provider.Telephony.Sms.BODY, body)
+                    put(android.provider.Telephony.Sms.DATE, sentAt)
+                    put(android.provider.Telephony.Sms.READ, 1)
+                    put(android.provider.Telephony.Sms.SEEN, 1)
+                    put(android.provider.Telephony.Sms.TYPE, android.provider.Telephony.Sms.MESSAGE_TYPE_SENT)
+                    if (subId >= 0) put(android.provider.Telephony.Sms.SUBSCRIPTION_ID, subId)
+                }
+                val uri = context.contentResolver.insert(android.provider.Telephony.Sms.Sent.CONTENT_URI, values)
+                val id = uri?.lastPathSegment?.toLongOrNull()
+                if (id == null) {
+                    if (trackingId != null) stopTracking(context, true, trackingId)
+                    return@launch
+                }
+                val store = KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java)
+                val origin = originOf(destination, ContactCache.getContact(destination, context.contentResolver))
+                store.add(Payamak(id, sentAt, origin, body, Payamak.MESSAGE_TYPE_SENT, true, subId, destination))
+                if (trackingId != null) {
+                    // Reports only have an effect from here on, when there is a message to store them with.
                     val status = synchronized(SmsDeliveryReportReceiver.LOCK) {
                         PreferencesDeliveryStore.of(context).stored(trackingId, uri.toString())
                     }
-                    SmsDeliveryReportReceiver.setDeliveryStatus(context, uri.toString(), status)
+                    store.setDeliveryStatus(id, status)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to store sent SMS", e)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to persist sent SMS to Sent provider", e)
         }
     }
 

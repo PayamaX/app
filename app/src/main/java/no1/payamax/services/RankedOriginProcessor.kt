@@ -6,9 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import no1.payamax.BuildConfig
 import no1.payamax.R
-import java.security.MessageDigest
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.contracts.UsabilityRate
@@ -26,13 +24,9 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val origins = MutableStateFlow<List<RankedOriginEntity>>(emptyList())
 
-    /**
-     * Identifies the ranked origins (and app version) the current verdicts are based on. It is
-     * null until the origins have been loaded from SQLite; any change to the origins changes it,
-     * which makes verdicts cached under an older fingerprint stale.
-     */
+    /** False until the ranked origins have been read from SQLite. */
     @Volatile
-    override var rulesFingerprint: String? = null
+    override var isLoaded: Boolean = false
         private set
 
     init {
@@ -45,22 +39,12 @@ class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContra
 
     private fun publish(list: List<RankedOriginEntity>) {
         origins.value = list
-        rulesFingerprint = fingerprintOf(list)
-    }
-
-	// TODO: remove this fucking idea!
-    private fun fingerprintOf(list: List<RankedOriginEntity>): String {
-        val digest = MessageDigest.getInstance("SHA-1")
-        for (entry in list) {
-            digest.update("${entry.origin}|${entry.rank}|${entry.source}\n".toByteArray())
-        }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        return "${BuildConfig.VERSION_CODE}-$hash"
+        isLoaded = true
     }
 
     /**
      * Synchronously reloads the in-memory ranked origins cache from SQLite.
-     * Ensures background receivers (cold start) and immediate post-upsert UI re-detection
+     * Ensures background receivers (cold start) and messages that arrive right after a ranking
      * always evaluate against the latest user overrides.
      */
     override suspend fun ensureLoaded() {

@@ -21,7 +21,7 @@ import no1.payamax.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PayamaxScaffold(
+fun PaxScaffold(
     title: String,
     modifier: Modifier = Modifier,
     navigationIcon: ImageVector? = null,

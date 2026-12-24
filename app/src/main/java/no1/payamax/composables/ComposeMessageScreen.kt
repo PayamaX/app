@@ -8,11 +8,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import no1.payamax.utils.toEnglishDigits
 import no1.payamax.utils.toPersianLetters
 import android.content.ContentResolver
-import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,8 +65,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no1.payamax.R
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ThreadConversationRoute
-import no1.payamax.cleanCompose.core.presentation.ui.theme.spacing
+import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ConversationRoute
+import no1.payamax.model.conversationIdOf
+import no1.payamax.theme.spacing
 import no1.payamax.contracts.Contact
 import no1.payamax.utils.ContactNameOrder
 import no1.payamax.utils.SmsAddressUtils
@@ -183,7 +181,7 @@ fun ComposeMessageScreen(
         SmsAddressUtils.canReplyToAddress(cleaned)
     }
 
-    PayamaxScaffold(
+    PaxScaffold(
         title = stringResource(R.string.compose_new_message),
         navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
         navigationIconContentDescription = stringResource(R.string.nav_back),
@@ -266,8 +264,9 @@ fun ComposeMessageScreen(
                         .clickable {
                             val directNum = SmsAddressUtils.normalizeSmsDestination(searchQuery.trim().toEnglishDigits())
                             navController.navigate(
-                                ThreadConversationRoute(
-                                    address = directNum,
+                                ConversationRoute(
+                                    key = conversationIdOf(directNum).key,
+                                    number = directNum,
                                     title = directNum,
                                     autoFocusInput = true
                                 )
@@ -365,8 +364,9 @@ fun ComposeMessageScreen(
                                 .clickable {
                                     val destination = SmsAddressUtils.normalizeSmsDestination(entry.phoneNumber)
                                     navController.navigate(
-                                        ThreadConversationRoute(
-                                            address = destination,
+                                        ConversationRoute(
+                                            key = conversationIdOf(destination).key,
+                                            number = destination,
                                             title = entry.contact.name,
                                             autoFocusInput = true
                                         )
