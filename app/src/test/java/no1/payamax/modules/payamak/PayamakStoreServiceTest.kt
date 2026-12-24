@@ -65,11 +65,6 @@ class PayamakStoreServiceTest {
         }
     }
 
-    private val rules = object : VerdictRules {
-        override var isLoaded = true
-        override suspend fun ensureLoaded() {}
-    }
-
     private val inbox = mutableListOf<Row>()
 
     /** How many times the messages were read, not just counted. */
@@ -132,7 +127,7 @@ class PayamakStoreServiceTest {
         }
     }
 
-    private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, rules, scope)
+    private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, scope)
 
     private suspend fun rows(store: PayamakStoreService): List<PayamakEntity> {
         withTimeout(5_000) { store.awaitWrites() }
@@ -582,24 +577,10 @@ class PayamakStoreServiceTest {
         }
 
         // Act
-        PayamakStoreService(smsSource, database.payamakEntityQueries, asking, rules, scope).sync()
+        PayamakStoreService(smsSource, database.payamakEntityQueries, asking,  scope).sync()
 
         // Assert
         assertEquals(true, writtenTo)
-    }
-
-    @Test
-    fun `when a message was classified before the rules were loaded, then it is not saved`() = runBlocking {
-        // Arrange
-        val payamak = Row(1, 1000, "BANK", "code 1234", read = true).toPayamak()
-        val store = newStore()
-        rules.isLoaded = false
-
-        // Act
-        store.save(payamak, engine.detect(payamak))
-
-        // Assert
-        assertEquals(0, rows(store).size)
     }
 
     @Test
@@ -632,7 +613,7 @@ class PayamakStoreServiceTest {
         newStore().let { it.sync(); rows(it) }
         val held = HeldDispatcher()
         val store = PayamakStoreService(
-            smsSource, database.payamakEntityQueries, engine, rules, CoroutineScope(scope.coroutineContext + held)
+            smsSource, database.payamakEntityQueries, engine, CoroutineScope(scope.coroutineContext + held)
         )
         inbox += Row(2, 2000, "BANK", "code 1234", read = true)
         store.sync()
