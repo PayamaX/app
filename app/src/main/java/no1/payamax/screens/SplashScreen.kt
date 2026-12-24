@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import no1.payamax.R
-import no1.payamax.theme.BrandBlue
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.OnboardingRoute
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -93,7 +93,7 @@ fun SplashScreen(navController: NavHostController) {
             Surface(
                 modifier = Modifier.size(180.dp),
                 shape = CircleShape,
-                color = BrandBlue,
+                color = colorResource(R.color.launcher_background),
                 shadowElevation = 12.dp
             ) {
                 Box(
