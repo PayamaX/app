@@ -114,7 +114,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
-          tag=$(printf 'V%07d@%s' "$version" "$(date -u '+%y%m%d-%H%M')")  # For example V0000023@261222-1209, in UTC.
+          tag="$version"  # For example 25.
+          # Stop here, or the clean-up below would delete the tag of the existing release.
+          if [[ -n "$(git ls-remote origin "refs/tags/$tag")" ]]; then
+            echo "::error file=app/build.gradle.kts::Version $tag is already released. Raise versionCode."
+            exit 1
+          fi
 
           # Short names for downloads, without the build time and key fingerprint Gradle puts in them.
           mkdir dist
