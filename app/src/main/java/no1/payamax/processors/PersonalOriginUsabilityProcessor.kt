@@ -1,4 +1,4 @@
-package no1.payamax.services
+package no1.payamax.processors
 
 import android.content.Context
 import no1.payamax.R
@@ -15,7 +15,12 @@ class PersonalOriginUsabilityProcessor(private val context: Context) : PayamakUs
             return null
         val textual = payamak.origin.number.main.toString()
         val matches: Boolean = textual.matches(cellPattern)
-        return if (matches) UsabilityRate(0.8) else null
+		return if (matches) {
+			if (textual.startsWith("999") || textual.startsWith("998"))
+				UsabilityRate(0.0)
+			else
+				UsabilityRate(0.8)
+		} else null
     }
 
     val cellPattern = Regex("9\\d{9}")
