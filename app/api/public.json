@@ -1,1 +1,702 @@
-{"openapi":"3.1.0","info":{"title":"OpenAPI definition","version":"v0"},"servers":[{"url":"https://macapi.gymbo.ir","description":"Generated server url"}],"security":[{"oauth2":["openid","profile","email"]}],"paths":{"/v1/public/payamak-report":{"post":{"tags":["payamak-reports-public-v-1-controller"],"operationId":"postPublicPayamakReport","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayamakReportPostPublicInput"}}},"required":true},"responses":{"200":{"description":"OK","content":{}}}}},"/v1/public/ranked-origins/changes":{"get":{"tags":["ranked-origins-public-v-1-controller"],"operationId":"getPublicRankedOriginChanges","parameters":[{"name":"lastSynced","in":"query","required":true,"schema":{"type":"string","description":"Epoch seconds, a dot, then the remaining nanoseconds.","example":"1795637282.173391429","pattern":"^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"}},{"name":"cursorInstant","in":"query","required":false,"schema":{"type":"string","description":"Epoch seconds, a dot, then the remaining nanoseconds.","example":"1795637282.173391429","pattern":"^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"}},{"name":"cursorIdentifier","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/RankedOriginPublicPortable"}}}}}}}}},"components":{"schemas":{"PayamakReportPutProtectedInput":{"type":"object","properties":{"decidedDiagnostics":{"type":"string","enum":["Important","Useful","Spam"]},"reviewerComment":{"type":["string","null"]}}},"PayamakReportProtectedPortable":{"type":"object","properties":{"identifier":{"type":["integer","null"],"format":"int64"},"globalId":{"type":"string","format":"uuid"},"state":{"type":"string","enum":["PENDING","REVIEWED","POSTPONED"]},"origin":{"type":"string"},"body":{"type":["string","null"]},"sha512":{"type":["string","null"]},"reporterUserGlobalId":{"type":["string","null"],"format":"uuid"},"reporterComment":{"type":["string","null"]},"reviewerComment":{"type":["string","null"]},"flagged":{"type":"boolean"},"detectedDiagnostics":{"type":"string","enum":["Important","Useful","Spam"]},"expectedDiagnostics":{"type":["string","null"],"enum":["Important","Useful","Spam"]},"decidedDiagnostics":{"type":["string","null"],"enum":["Important","Useful","Spam"]}}},"PayamakReportPostPublicInput":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/PayamakReportPublicInput"},"maxItems":100,"minItems":1}}},"PayamakReportPublicInput":{"type":"object","properties":{"origin":{"type":"string"},"body":{"type":["string","null"]},"sha512":{"type":["string","null"]},"moment":{"type":"string","description":"Epoch seconds, a dot, then the remaining nanoseconds.","example":"1795637282.173391429","pattern":"^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"},"reporterUserGlobalId":{"type":["string","null"],"format":"uuid"},"reporterComment":{"type":["string","null"]},"calcedRank":{"type":"number","format":"float","maximum":1.0,"minimum":0.0},"detectedDiagnostics":{"type":"string","enum":["Important","Useful","Spam"]},"expectedDiagnostics":{"type":["string","null"],"enum":["Important","Useful","Spam"]},"processorsReports":{"type":"array","items":{"$ref":"#/components/schemas/PayamakReportRuleProcessResultPublicInput"},"minItems":1}},"required":["detectedDiagnostics","expectedDiagnostics","moment","origin","processorsReports","reporterComment"]},"PayamakReportRuleProcessResultPublicInput":{"type":"object","properties":{"processorName":{"type":"string"},"processorVersion":{"type":"integer","format":"int32"},"generalRank":{"type":"number","format":"float"},"userOverrideRank":{"type":["number","null"],"format":"float"},"processorProvidedComment":{"type":"string"},"position":{"type":"integer","format":"int32"}}},"RankedOriginProtectedInput":{"type":"object","properties":{"globalId":{"type":["string","null"],"format":"uuid"},"origin":{"type":"string"},"rank":{"type":"number","format":"float"},"ownerGlobalId":{"type":["string","null"],"format":"uuid"},"position":{"type":"integer","format":"int32"},"comment":{"type":["string","null"]}}},"RankedOriginProtectedPortable":{"type":"object","properties":{"localId":{"type":"integer","format":"int64"},"globalId":{"type":"string","format":"uuid"},"origin":{"type":"string"},"rank":{"type":"number","format":"float"},"ownerGlobalId":{"type":["string","null"],"format":"uuid"},"position":{"type":"integer","format":"int32"},"comment":{"type":["string","null"]}}},"RankedOriginPublicPortable":{"type":"object","properties":{"identifier":{"type":"integer","format":"int64"},"globalId":{"type":"string","format":"uuid"},"updated":{"type":"string","description":"Epoch seconds, a dot, then the remaining nanoseconds.","example":"1795637282.173391429","pattern":"^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"},"deleted":{"type":["string","null"],"description":"Epoch seconds, a dot, then the remaining nanoseconds.","example":"1795637282.173391429","pattern":"^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"},"origin":{"type":"string"},"rank":{"type":"number","format":"float"},"position":{"type":"integer","format":"int32"},"comment":{"type":["string","null"]}}},"Pageable":{"type":"object","properties":{"page":{"type":"integer","format":"int32","minimum":0},"size":{"type":"integer","format":"int32","minimum":1},"sort":{"type":"array","items":{"type":"string"}}}},"PageMetadata":{"type":"object","properties":{"size":{"type":"integer","format":"int64"},"number":{"type":"integer","format":"int64"},"totalElements":{"type":"integer","format":"int64"},"totalPages":{"type":"integer","format":"int64"}},"required":["number","size","totalElements","totalPages"]},"PagedModelRankedOriginProtectedPortable":{"type":"object","properties":{"content":{"type":"array","items":{"$ref":"#/components/schemas/RankedOriginProtectedPortable"}},"page":{"$ref":"#/components/schemas/PageMetadata"}},"required":["content","page"]},"PagedModelPayamakReportProtectedPortable":{"type":"object","properties":{"content":{"type":"array","items":{"$ref":"#/components/schemas/PayamakReportProtectedPortable"}},"page":{"$ref":"#/components/schemas/PageMetadata"}},"required":["content","page"]},"PayamakReportRuleProcessResultProtectedPortable":{"type":"object","properties":{"identifier":{"type":"integer","format":"int64"},"globalId":{"type":"string","format":"uuid"},"reportId":{"type":["integer","null"],"format":"int64"},"processorName":{"type":"string"},"processorVersion":{"type":"integer","format":"int32"},"generalRank":{"type":"number","format":"float"},"userOverrideRank":{"type":["number","null"],"format":"float"},"processorProvidedComment":{"type":["string","null"]},"position":{"type":"integer","format":"int32"}}}},"securitySchemes":{"oauth2":{"type":"oauth2","flows":{"authorizationCode":{"authorizationUrl":"https://macauth.gymbo.ir/realms/pax/protocol/openid-connect/auth","tokenUrl":"https://macauth.gymbo.ir/realms/pax/protocol/openid-connect/token","scopes":{"openid":"OpenID Connect","profile":"User Profile","email":"Email Address"}}}}}}}
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "OpenAPI definition",
+		"version": "v0"
+	},
+	"servers": [
+		{
+			"url": "https://winapi.gymbo.ir",
+			"description": "Generated server url"
+		}
+	],
+	"security": [
+		{
+			"oauth2": [
+				"openid",
+				"profile",
+				"email"
+			]
+		}
+	],
+	"paths": {
+		"/v1/public/payamak-report": {
+			"post": {
+				"tags": [
+					"payamak-reports-public-v-1-controller"
+				],
+				"operationId": "postPublicPayamakReport",
+				"parameters": [
+					{
+						"name": "client",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"default": "SWAGGER#1"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PayamakReportPostPublicInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {}
+					}
+				}
+			}
+		},
+		"/v1/public/ranked-origins/changes": {
+			"get": {
+				"tags": [
+					"ranked-origins-public-v-1-controller"
+				],
+				"operationId": "getPublicRankedOriginChanges",
+				"parameters": [
+					{
+						"name": "lastSynced",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+							"example": "1798227589.946162705",
+							"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+						}
+					},
+					{
+						"name": "cursorInstant",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+							"example": "1798227589.946162705",
+							"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+						}
+					},
+					{
+						"name": "cursorIdentifier",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64"
+						}
+					},
+					{
+						"name": "client",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"default": "SWAGGER#1"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"*/*": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/RankedOriginPublicPortable"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"PayamakReportBatchPutProtectedInput": {
+				"type": "object",
+				"properties": {
+					"globalIds": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						},
+						"maxItems": 999,
+						"minItems": 1
+					},
+					"decidedDiagnostics": {
+						"type": "string",
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"reviewerComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				}
+			},
+			"PayamakReportProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"identifier": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"format": "int64"
+					},
+					"globalId": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"state": {
+						"type": "string",
+						"enum": [
+							"PENDING",
+							"REVIEWED",
+							"POSTPONED"
+						]
+					},
+					"origin": {
+						"type": "string"
+					},
+					"body": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"sha512": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"reporterUserGlobalId": {
+						"type": [
+							"string",
+							"null"
+						],
+						"format": "uuid"
+					},
+					"reporterComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"reviewerComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"flagged": {
+						"type": "boolean"
+					},
+					"detectedDiagnostics": {
+						"type": "string",
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"expectedDiagnostics": {
+						"type": [
+							"string",
+							"null"
+						],
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"decidedDiagnostics": {
+						"type": [
+							"string",
+							"null"
+						],
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					}
+				}
+			},
+			"PayamakReportPutProtectedInput": {
+				"type": "object",
+				"properties": {
+					"decidedDiagnostics": {
+						"type": "string",
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"reviewerComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				}
+			},
+			"PayamakReportPostPublicInput": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PayamakReportPublicInput"
+						},
+						"maxItems": 100,
+						"minItems": 1
+					}
+				}
+			},
+			"PayamakReportPublicInput": {
+				"type": "object",
+				"properties": {
+					"origin": {
+						"type": "string"
+					},
+					"body": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"sha512": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"moment": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+						"example": "1798227589.946162705",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"reporterComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"calcedRank": {
+						"type": "number",
+						"format": "float",
+						"maximum": 1.0,
+						"minimum": 0.0
+					},
+					"detectedDiagnostics": {
+						"type": "string",
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"expectedDiagnostics": {
+						"type": [
+							"string",
+							"null"
+						],
+						"enum": [
+							"Important",
+							"Useful",
+							"Unknown",
+							"Spam"
+						]
+					},
+					"processorsReports": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PayamakReportRuleProcessResultPublicInput"
+						},
+						"minItems": 1
+					}
+				},
+				"required": [
+					"detectedDiagnostics",
+					"expectedDiagnostics",
+					"moment",
+					"origin",
+					"processorsReports",
+					"reporterComment"
+				]
+			},
+			"PayamakReportRuleProcessResultPublicInput": {
+				"type": "object",
+				"properties": {
+					"processorName": {
+						"type": "string"
+					},
+					"processorVersion": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"generalRank": {
+						"type": [
+							"number",
+							"null"
+						],
+						"format": "float"
+					},
+					"userOverrideRank": {
+						"type": [
+							"number",
+							"null"
+						],
+						"format": "float"
+					},
+					"processorProvidedComment": {
+						"type": "string"
+					},
+					"position": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			},
+			"RankedOriginBatchProtectedInput": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RankedOriginProtectedInput"
+						},
+						"maxItems": 999,
+						"minItems": 1
+					}
+				}
+			},
+			"RankedOriginProtectedInput": {
+				"type": "object",
+				"properties": {
+					"origin": {
+						"type": "string"
+					},
+					"rank": {
+						"type": "number",
+						"format": "float"
+					},
+					"ownerGlobalId": {
+						"type": [
+							"string",
+							"null"
+						],
+						"format": "uuid"
+					},
+					"position": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"comment": {
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				}
+			},
+			"RankedOriginProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"localId": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"globalId": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"origin": {
+						"type": "string"
+					},
+					"rank": {
+						"type": "number",
+						"format": "float"
+					},
+					"ownerGlobalId": {
+						"type": [
+							"string",
+							"null"
+						],
+						"format": "uuid"
+					},
+					"position": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"comment": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"deleted": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+						"example": "1798227589.946162705",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					}
+				}
+			},
+			"RankedOriginPublicPortable": {
+				"type": "object",
+				"properties": {
+					"identifier": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"globalId": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"updated": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+						"example": "1798227589.946162705",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"deleted": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
+						"example": "1798227589.946162705",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"origin": {
+						"type": "string"
+					},
+					"rank": {
+						"type": "number",
+						"format": "float"
+					},
+					"position": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"comment": {
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				}
+			},
+			"PageMetadata": {
+				"type": "object",
+				"properties": {
+					"size": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"number": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"totalElements": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"totalPages": {
+						"type": "integer",
+						"format": "int64"
+					}
+				},
+				"required": [
+					"number",
+					"size",
+					"totalElements",
+					"totalPages"
+				]
+			},
+			"PagedModelRankedOriginProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"content": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RankedOriginProtectedPortable"
+						}
+					},
+					"page": {
+						"$ref": "#/components/schemas/PageMetadata"
+					}
+				},
+				"required": [
+					"content",
+					"page"
+				]
+			},
+			"PagedModelPayamakReportProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"content": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PayamakReportProtectedPortable"
+						}
+					},
+					"page": {
+						"$ref": "#/components/schemas/PageMetadata"
+					}
+				},
+				"required": [
+					"content",
+					"page"
+				]
+			},
+			"PagedModelPayamakReportOriginProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"content": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PayamakReportOriginProtectedPortable"
+						}
+					},
+					"page": {
+						"$ref": "#/components/schemas/PageMetadata"
+					}
+				},
+				"required": [
+					"content",
+					"page"
+				]
+			},
+			"PayamakReportOriginProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"origin": {
+						"type": "string"
+					},
+					"spamCount": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"usefulCount": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"importantCount": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"rankedOrigin": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/RankedOriginProtectedPortable"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"PayamakReportRuleProcessResultProtectedPortable": {
+				"type": "object",
+				"properties": {
+					"identifier": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"globalId": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"reportId": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"format": "int64"
+					},
+					"processorName": {
+						"type": "string"
+					},
+					"processorVersion": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"generalRank": {
+						"type": [
+							"number",
+							"null"
+						],
+						"format": "float"
+					},
+					"userOverrideRank": {
+						"type": [
+							"number",
+							"null"
+						],
+						"format": "float"
+					},
+					"processorProvidedComment": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"position": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			}
+		},
+		"securitySchemes": {
+			"oauth2": {
+				"type": "oauth2",
+				"flows": {
+					"authorizationCode": {
+						"authorizationUrl": "http://localhost:18413/realms/pax/protocol/openid-connect/auth",
+						"tokenUrl": "http://localhost:18413/realms/pax/protocol/openid-connect/token",
+						"scopes": {
+							"openid": "OpenID Connect",
+							"profile": "User Profile",
+							"email": "Email Address"
+						}
+					}
+				}
+			}
+		}
+	}
+}
