@@ -20,7 +20,6 @@ import kotlinx.coroutines.yield
 import no1.payamax.contracts.Contact
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
-import no1.payamax.contracts.PayamakType
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
@@ -32,7 +31,7 @@ import no1.payamax.model.ConversationId
 import no1.payamax.model.conversationIdOf
 import no1.payamax.model.PayamaksFilter
 import no1.payamax.model.SmsSendStatus
-import no1.payamax.services.ConversionalUsabilityProcessor
+import no1.payamax.processors.ConversionalUsabilityProcessor
 import no1.payamax.utils.SimCard
 import no1.payamax.utils.originOf
 import no1.payamax.model.ProcessResult

@@ -1,4 +1,4 @@
-package no1.payamax.services
+package no1.payamax.processors
 
 import android.content.Context
 import no1.payamax.R

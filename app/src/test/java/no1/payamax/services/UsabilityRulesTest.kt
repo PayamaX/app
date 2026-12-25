@@ -4,6 +4,15 @@ import android.content.ContextWrapper
 import no1.payamax.TestMessages.fromContact
 import no1.payamax.TestMessages.fromNumber
 import no1.payamax.TestMessages.fromTitle
+import no1.payamax.processors.CancelableUsabilityProcessor
+import no1.payamax.processors.CodeUsabilityProcessor
+import no1.payamax.processors.EmojiUsabilityProcessor
+import no1.payamax.processors.LandlineOriginUsabilityProcessor
+import no1.payamax.processors.OperatorOriginUsabilityProcessor
+import no1.payamax.processors.PersonalOriginUsabilityProcessor
+import no1.payamax.processors.PhonebookOriginUsabilityProcessor
+import no1.payamax.processors.ThousandPrefixedOriginUsabilityProcessor
+import no1.payamax.processors.TitledOriginUsabilityProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -44,16 +53,34 @@ class UsabilityRulesTest {
     }
 
     @Test
-    fun `when a message has decorative emojis, then it is spam`() {
+    fun `when a message has any emoji but a human face, then it is spam`() {
         // Arrange
         val rule = EmojiUsabilityProcessor(context)
-        val bodies = listOf("🔴 50% off", "Prize 1️⃣", "See you 😊", " ")
+        val bodies = listOf(
+            "🔴 50% off", "Prize 1️⃣", "Love ❤️", "OK 👍", "🇮🇷", "⭐", "Cat 😺", "Robot 🤖", "Work 👨\u200D💻", "Hi 😊 🎁",
+        )
 
         // Act
-        val rates = bodies.map { rule.guess(fromTitle("SHOP", it))?.probability }
+        val rates = bodies.associateWith { rule.guess(fromTitle("SHOP", it))?.probability }
 
         // Assert
-        assertEquals(listOf(0.0, 0.0, null, null), rates)
+        assertEquals(bodies.associateWith { 0.0 }, rates)
+    }
+
+    @Test
+    fun `when a message has no emoji but human faces, then the emoji rule has no opinion`() {
+        // Arrange
+        val rule = EmojiUsabilityProcessor(context)
+        val bodies = listOf(
+            "See you 😊", "😂😂🤣", "☺️", "😮\u200D💨", "😶\u200D🌫️", "🙂\u200D↔️", "👩🏽", "👨🏻\u200D🦰", "🧔\u200D♂️",
+            "سلام، کد ۱۲۳ # * 45", "© 2025 ✔", " ",
+        )
+
+        // Act
+        val rates = bodies.associateWith { rule.guess(fromTitle("SHOP", it))?.probability }
+
+        // Assert
+        assertEquals(bodies.associateWith { null }, rates)
     }
 
     @Test

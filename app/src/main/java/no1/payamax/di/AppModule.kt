@@ -19,6 +19,16 @@ import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.modules.rankedorigin.RankedOriginService
 import no1.payamax.modules.report.PayamakReportContract
 import no1.payamax.modules.report.PayamakReportService
+import no1.payamax.processors.CancelableUsabilityProcessor
+import no1.payamax.processors.CodeUsabilityProcessor
+import no1.payamax.processors.ConversionalUsabilityProcessor
+import no1.payamax.processors.EmojiUsabilityProcessor
+import no1.payamax.processors.LandlineOriginUsabilityProcessor
+import no1.payamax.processors.OperatorOriginUsabilityProcessor
+import no1.payamax.processors.PersonalOriginUsabilityProcessor
+import no1.payamax.processors.PhonebookOriginUsabilityProcessor
+import no1.payamax.processors.ThousandPrefixedOriginUsabilityProcessor
+import no1.payamax.processors.TitledOriginUsabilityProcessor
 import no1.payamax.services.*
 import no1.payamax.utils.UserPreferences
 import no1.payamax.vm.ConversationViewModel
