@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Behind the launcher icon of the debug build: amber, so debug installs are easy to tell apart. -->
-    <color name="launcher_background">#FFFFC107</color>
+    <!-- Behind the launcher icon of the debug build and on its splash screen: orange, so debug installs are easy to tell apart. -->
+    <color name="launcher_background">#FFFF9800</color>
 </resources>

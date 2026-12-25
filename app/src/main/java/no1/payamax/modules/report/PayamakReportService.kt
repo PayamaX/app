@@ -13,6 +13,7 @@ import no1.payamax.api.infrastructure.ServerException
 import no1.payamax.api.models.PayamakReportPostPublicInput
 import no1.payamax.api.models.PayamakReportPublicInput
 import no1.payamax.api.models.PayamakReportRuleProcessResultPublicInput
+import no1.payamax.config.PaxConfig
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.db.PayamakReportQueries
 import no1.payamax.enums.OriginRankSource
@@ -163,7 +164,10 @@ class PayamakReportService(
                 val itemChunks = apiItems.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 val idChunks = insertedIds.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 for ((itemChunk, idChunk) in itemChunks.zip(idChunks)) {
-                    api.postPublicPayamakReport(PayamakReportPostPublicInput(items = itemChunk))
+                    api.postPublicPayamakReport(
+                        client = PaxConfig.API_CLIENT,
+                        payamakReportPostPublicInput = PayamakReportPostPublicInput(items = itemChunk),
+                    )
                     for (id in idChunk) {
                         reportQueries.markAsSynced(id)
                     }

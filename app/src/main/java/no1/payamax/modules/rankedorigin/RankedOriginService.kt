@@ -67,7 +67,12 @@ class RankedOriginService(
         var cursorId: Long? = null
         do {
             val apiItems = withContext(Dispatchers.IO) {
-                RankedOriginsPublicV1ControllerApi(BuildConfig.PAX_API_URL).getPublicRankedOriginChanges(lastSyncedText, cursorInstant, cursorId)
+                RankedOriginsPublicV1ControllerApi(BuildConfig.PAX_API_URL).getPublicRankedOriginChanges(
+                    lastSynced = lastSyncedText,
+                    client = PaxConfig.API_CLIENT,
+                    cursorInstant = cursorInstant,
+                    cursorIdentifier = cursorId,
+                )
             }
             if (apiItems.isEmpty()) {
                 break
