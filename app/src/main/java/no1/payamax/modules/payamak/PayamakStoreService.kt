@@ -152,6 +152,7 @@ class PayamakStoreService(
 			}
 			var showProgress = force || onPhone - stored > PROGRESS_MIN_UNCLASSIFIED
 			val rows = queries.listAll().awaitAsList().associateBy { it.payamak_id }
+			val keepsRead = !smsSource.canChange()
 
             val seen = HashSet<Long>()
             var classified = 0
@@ -174,7 +175,8 @@ class PayamakStoreService(
                         val row = rows[payamak.id]
                         val storedSim = row?.sim()
                         if (row != null && row.isCopyOf(payamak)) {
-                            if ((row.read != 0L) != payamak.read) {
+                            val readOnlyHere = keepsRead && row.read != 0L
+                            if ((row.read != 0L) != payamak.read && !readOnlyHere) {
                                 enqueue(PayamakStoreWriteAction.UpdateRead(payamak.id, payamak.read))
                             }
                             if (row.status?.toInt() != status) {

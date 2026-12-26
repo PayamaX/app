@@ -118,6 +118,7 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no1.payamax.R
+import no1.payamax.access.smsAccess
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.theme.PayamaxTheme
 import no1.payamax.theme.BrandBlue
@@ -125,7 +126,6 @@ import no1.payamax.theme.PersianFont
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.services.SmsNotificationManager
-import no1.payamax.utils.DefaultSmsHelper
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
 import no1.payamax.utils.AppLanguage
@@ -135,11 +135,11 @@ import org.koin.java.KoinJavaComponent
 import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.milliseconds
 
-// PaX reads and sends SMS only as the default SMS app, so it asks to become it before anything
-// else and never asks for the SMS permissions on their own; the pages after it need it.
+// PaX is of no use without access to SMS, so it asks for that before anything else, in the way
+// the build does (see SmsAccess); the pages after it need it.
 private const val PAGE_LANGUAGE = 0
 private const val PAGE_WELCOME = 1
-private const val PAGE_DEFAULT_SMS = 2
+private const val PAGE_SMS_ACCESS = 2
 private const val PAGE_CONTACTS = 3
 private const val PAGE_SIM = 4
 private const val ONBOARDING_PAGE_COUNT = 5
@@ -184,7 +184,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
-    var isDefaultSmsApp by remember { mutableStateOf(DefaultSmsHelper.isDefaultSmsApp(context)) }
+    var hasSmsAccess by remember { mutableStateOf(smsAccess.isGranted(context)) }
     var hasSimPermission by remember { mutableStateOf(checkSimGranted()) }
 
     var contactsRequestCount by remember { mutableIntStateOf(0) }
@@ -193,9 +193,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     fun refreshAllStatuses() {
         hasContactsPermission = checkContactsGranted()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
-        isDefaultSmsApp = DefaultSmsHelper.isDefaultSmsApp(context)
+        hasSmsAccess = smsAccess.isGranted(context)
         hasSimPermission = checkSimGranted()
-        if (isDefaultSmsApp && !isInspectionMode) {
+        if (hasSmsAccess && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -259,7 +259,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         }
     }
 
-    // Asked right after becoming the default SMS app, which is what new messages are shown for.
+    // Asked right after getting access to SMS, which is what new messages are shown for.
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
@@ -270,11 +270,9 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         }
     }
 
-    val defaultSmsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
+    val smsAccessRequest = smsAccess.rememberRequest {
         refreshAllStatuses()
-        if (DefaultSmsHelper.isDefaultSmsApp(context)) {
+        if (hasSmsAccess) {
             if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
@@ -424,14 +422,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage in PAGE_WELCOME until PAGE_DEFAULT_SMS,
+                        visible = pagerState.currentPage in PAGE_WELCOME until PAGE_SMS_ACCESS,
                         enter = fadeIn(tween(220)),
                         exit = fadeOut(tween(160))
                     ) {
                         TextButton(
                             onClick = {
                                 scope.launch {
-                                    animateToPageSmoothly(PAGE_DEFAULT_SMS)
+                                    animateToPageSmoothly(PAGE_SMS_ACCESS)
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -449,8 +447,8 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             // Animated Horizontal Pager
             HorizontalPager(
                 state = pagerState,
-                // No swiping past the default SMS app page until PaX is the default SMS app.
-                userScrollEnabled = isDefaultSmsApp || pagerState.currentPage < PAGE_DEFAULT_SMS,
+                // No swiping past the SMS access page until PaX has it.
+                userScrollEnabled = hasSmsAccess || pagerState.currentPage < PAGE_SMS_ACCESS,
                 beyondViewportPageCount = 0,
                 modifier = Modifier
                     .weight(1f)
@@ -502,8 +500,8 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                                 parallaxProvider = parallaxProvider
                             )
 
-                            PAGE_DEFAULT_SMS -> DefaultSmsOnboardingPage(
-                                isDefaultSms = isDefaultSmsApp,
+                            PAGE_SMS_ACCESS -> smsAccess.OnboardingPage(
+                                isGranted = hasSmsAccess,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
@@ -580,10 +578,10 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                         contactsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
                         else -> stringResource(R.string.onboarding_contacts_action)
                     }
-                    PAGE_DEFAULT_SMS -> if (isDefaultSmsApp) {
+                    PAGE_SMS_ACCESS -> if (hasSmsAccess) {
                         stringResource(R.string.onboarding_next)
                     } else {
-                        stringResource(R.string.onboarding_default_action)
+                        smsAccessRequest.label
                     }
                     else -> when {
                         hasSimPermission -> stringResource(R.string.onboarding_enter_app)
@@ -613,15 +611,11 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                                 }
                             }
 
-                            PAGE_DEFAULT_SMS -> {
-                                val intent = if (isDefaultSmsApp) null else DefaultSmsHelper.createRequestDefaultSmsIntent(context)
-                                if (intent != null) {
-                                    try {
-                                        defaultSmsLauncher.launch(intent)
-                                    } catch (_: Exception) {
-                                    }
-                                } else {
+                            PAGE_SMS_ACCESS -> {
+                                if (hasSmsAccess) {
                                     scope.launch { animateToPageSmoothly(PAGE_CONTACTS) }
+                                } else {
+                                    smsAccessRequest.launch()
                                 }
                             }
 
@@ -1044,7 +1038,7 @@ private fun ContactsOnboardingPage(
 }
 
 @Composable
-private fun DefaultSmsOnboardingPage(
+internal fun DefaultSmsOnboardingPage(
     isDefaultSms: Boolean,
     haloScale: Float,
     parallaxProvider: () -> Float
@@ -1161,7 +1155,7 @@ private fun SimOnboardingPage(
 }
 
 @Composable
-private fun OnboardingHeroIcon(
+internal fun OnboardingHeroIcon(
     icon: ImageVector,
     isGranted: Boolean,
     haloScale: Float,

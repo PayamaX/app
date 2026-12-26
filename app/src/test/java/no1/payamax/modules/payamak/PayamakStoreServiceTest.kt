@@ -69,7 +69,7 @@ class PayamakStoreServiceTest {
     /** How many times the messages were read, not just counted. */
     private var reads = 0
 
-    /** Only the default SMS app may delete messages. */
+    /** Only the default SMS app may delete messages or mark them as read. */
     private var isDefaultApp = true
 
     /** Whether Android still tells the operators of the SIMs. */
@@ -82,7 +82,10 @@ class PayamakStoreServiceTest {
             return fakeCursor(inbox.sortedByDescending { it.date })
         }
         override fun countAll(): Int = inbox.size
-        override fun markRead(ids: Collection<Long>) = inbox.replaceAll { if (it.id in ids) it.copy(read = true) else it }
+        override fun canChange() = isDefaultApp
+        override fun markRead(ids: Collection<Long>) {
+            if (isDefaultApp) inbox.replaceAll { if (it.id in ids) it.copy(read = true) else it }
+        }
         override fun setStatus(id: Long, status: Int) = inbox.replaceAll { if (it.id == id) it.copy(status = status) else it }
         override fun delete(ids: Collection<Long>): Int {
             if (!isDefaultApp) return 0
@@ -372,6 +375,22 @@ class PayamakStoreServiceTest {
 
         // Assert
         assertEquals(listOf("SHOP", "BANK"), updated.map { it.origin.displayable() })
+    }
+
+    @Test
+    fun `when Android's copy can't be marked read, then a sync keeps the message read`() = runBlocking {
+        // Arrange
+        isDefaultApp = false
+        inbox += Row(1, 1000, "BANK", "code 1234", read = false)
+        val store = newStore()
+        store.sync()
+        store.markRead(listOf(1L))
+
+        // Act
+        store.sync(force = true)
+
+        // Assert
+        assertEquals(1L, rows(store).single().read)
     }
 
     @Test

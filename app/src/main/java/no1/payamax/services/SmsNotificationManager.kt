@@ -13,9 +13,9 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import no1.payamax.R
+import no1.payamax.access.smsAccess
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.utils.DefaultSmsHelper
 
 object SmsNotificationManager {
 
@@ -81,8 +81,8 @@ object SmsNotificationManager {
         timestamp: Long,
         usabilityClass: PayamakUsabilityClass?
     ) {
-        if (!DefaultSmsHelper.isDefaultSmsApp(context)) {
-            Log.d(TAG, "Skipping notification because PayamaX is not the default SMS app")
+        if (!smsAccess.isGranted(context)) {
+            Log.d(TAG, "Skipping notification because PayamaX has no access to SMS")
             return
         }
 

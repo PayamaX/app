@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sms_permission_title">Access Your Messages</string>
+    <string name="sms_permission_text">PayamaX needs the SMS permission to show and sort your messages and to notice new ones. Your phone\'s default SMS app stays as it is.</string>
+    <string name="sms_permission_action">Allow SMS Access</string>
+    <string name="sms_permission_granted">SMS access granted</string>
+</resources>

@@ -1,5 +1,6 @@
 package no1.payamax.modules.payamak
 
+import no1.payamax.access.smsAccess
 import no1.payamax.utils.SimCard
 import no1.payamax.utils.SimCards
 import android.Manifest
@@ -37,6 +38,9 @@ interface SmsSource {
 
     // Android's copy must follow the changes made in PaX. Only the default SMS app may write to it.
 
+    /** Whether the changes below reach Android's copy; if not, what was read in PaX is only known here. */
+    fun canChange(): Boolean = true
+
     fun markRead(ids: Collection<Long>) {}
 
     /** Stores the delivery [status] (Telephony.Sms.STATUS_*) of message [id]. */
@@ -49,6 +53,8 @@ interface SmsSource {
 class AndroidSmsSource(private val context: Context) : SmsSource {
     override fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+    override fun canChange(): Boolean = smsAccess.canChangeMessages(context)
 
     override fun queryAll(): Cursor? = context.contentResolver.query(
         "content://sms".toUri(),
