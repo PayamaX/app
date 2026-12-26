@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,6 +82,8 @@ fun FilteredPayamaksComposable(
 	modifier: Modifier = Modifier,
 	onOpenSettings: () -> Unit = {},
 	onOpenRankedOrigins: () -> Unit = {},
+	/** Null where the build has no Lab. */
+	onOpenLab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
@@ -277,6 +280,27 @@ fun FilteredPayamaksComposable(
                                                 onOpenRankedOrigins()
                                             }
                                         )
+                                        if (onOpenLab != null) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = stringResource(R.string.lab_title),
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Science,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showHomeMenu = false
+                                                    onOpenLab()
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -1,15 +1,14 @@
 package no1.payamax.processors
 
-import android.content.Context
 import no1.payamax.R
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.contracts.UsabilityRate
 
 /** People chat with face emojis; any other emoji marks the message as spam. */
-class EmojiUsabilityProcessor(private val context: Context) : PayamakUsabilityRuleContract {
-    override val name: String
-        get() = context.getString(R.string.emoji)
+class EmojiUsabilityProcessor : PayamakUsabilityRuleContract {
+    override val key = "emoji"
+    override val nameRes = R.string.emoji
 
     override fun guess(payamak: Payamak): UsabilityRate? {
         if (payamak.body.isBlank()) return null

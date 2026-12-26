@@ -23,6 +23,7 @@ import androidx.navigation.NavHostController
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamaksFilter
+import no1.payamax.utils.labIntent
 
 @Composable
 fun MessagesScreen(
@@ -30,6 +31,7 @@ fun MessagesScreen(
     navController: NavHostController,
     types: List<PayamakUsabilityClass>
 ) {
+    val context = LocalContext.current
     EnsurePermissions {
         val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
         LaunchedEffect(Unit) { payamakStore.startSync() }
@@ -47,6 +49,7 @@ fun MessagesScreen(
                 filter = PayamaksFilter(types = types),
                 onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
                 onOpenRankedOrigins = { navController.navigate(AppRoute.RankedOriginsRoute) },
+                onOpenLab = labIntent(context)?.let { intent -> { context.startActivity(intent) } },
             )
         }
     }

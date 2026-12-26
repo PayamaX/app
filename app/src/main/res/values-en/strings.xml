@@ -137,7 +137,6 @@
     <string name="code">Verification Code</string>
     <string name="emoji">With Emoji</string>
     <string name="landline">Landline Phone</string>
-    <string name="broadcast">Broadcast</string>
     <string name="mobile">Mobile Number</string>
     <string name="phonebook">Phonebook</string>
     <string name="rankedorigin">Ranked Origin</string>
@@ -307,6 +306,7 @@
     <string name="time_days_ago">%1$s days ago</string>
     <string name="detection_report_open">View detection report</string>
     <string name="unread_indicator">Unread</string>
+    <string name="lab_title">Lab</string>
 <string name="ranked_origins_title">My ranked senders</string>
     <string name="ranked_origins_empty">You haven\'t ranked any sender yet. To rank one, choose its sender\'s category in a conversation.</string>
     <string name="ranked_origins_remove">Remove ranking</string>

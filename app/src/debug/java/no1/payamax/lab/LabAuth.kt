@@ -1,0 +1,80 @@
+package no1.payamax.lab
+
+import com.google.gson.JsonParser
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+
+/** The secrets of one login attempt: [state] ties the redirect to it, [verifier] the code (PKCE). */
+data class LabLogin(val state: String, val verifier: String) {
+    companion object {
+        fun create() = LabLogin(state = randomToken(), verifier = randomToken())
+    }
+}
+
+data class LabTokens(val access: String, val refresh: String?)
+
+class LabHttpException(val status: Int, detail: String) : IOException("HTTP $status $detail".trim())
+
+/** Logs the admin in on the website's login page, as the public Keycloak client `AMP`. */
+class LabAuth(realmUrl: String, private val http: OkHttpClient) {
+    private val endpoint = "${realmUrl.trimEnd('/')}/protocol/openid-connect".toHttpUrl()
+
+    fun loginUrl(login: LabLogin): HttpUrl = endpoint.newBuilder()
+        .addPathSegment("auth")
+        .addQueryParameter("client_id", CLIENT_ID)
+        .addQueryParameter("response_type", "code")
+        .addQueryParameter("redirect_uri", REDIRECT_URI)
+        .addQueryParameter("scope", "openid")
+        .addQueryParameter("state", login.state)
+        .addQueryParameter("code_challenge", challengeOf(login.verifier))
+        .addQueryParameter("code_challenge_method", "S256")
+        .build()
+
+    /** Blocking. */
+    fun exchange(code: String, login: LabLogin): LabTokens = requestTokens(
+        "grant_type" to "authorization_code",
+        "code" to code,
+        "redirect_uri" to REDIRECT_URI,
+        "code_verifier" to login.verifier,
+    )
+
+    /** Blocking. */
+    fun refresh(refreshToken: String): LabTokens = requestTokens(
+        "grant_type" to "refresh_token",
+        "refresh_token" to refreshToken,
+    )
+
+    private fun requestTokens(vararg fields: Pair<String, String>): LabTokens {
+        val form = FormBody.Builder().add("client_id", CLIENT_ID)
+        for ((name, value) in fields) form.add(name, value)
+        val request = Request.Builder().url(endpoint.newBuilder().addPathSegment("token").build()).post(form.build()).build()
+        val json = JsonParser.parseString(http.fetch(request)).asJsonObject
+        return LabTokens(json["access_token"].asString, json["refresh_token"]?.asString)
+    }
+
+    companion object {
+        const val CLIENT_ID = "AMP"
+        const val REDIRECT_URI = "payamax://auth/login"
+    }
+}
+
+/** The body of a successful response; throws [LabHttpException] for any other. */
+internal fun OkHttpClient.fetch(request: Request): String = newCall(request).execute().use { response ->
+    val body = response.body.string()
+    if (!response.isSuccessful) throw LabHttpException(response.code, body.take(300))
+    body
+}
+
+internal fun challengeOf(verifier: String): String =
+    base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+private fun randomToken(): String = base64Url(ByteArray(32).also { SecureRandom().nextBytes(it) })
+
+private fun base64Url(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_login_text">Log in to the website as an admin to see the flagged reports.</string>
+    <string name="lab_login">Log in to website</string>
+    <string name="lab_reload">Reload</string>
+    <string name="lab_load_more">Load more</string>
+    <string name="lab_empty">There are no flagged reports.</string>
+    <string name="lab_count">%1$d of %2$d reports</string>
+    <string name="lab_context_note">The rules run with this phone\'s own data: your sender rankings and the messages you have sent. Senders are not looked up in your contacts.</string>
+    <string name="lab_error_login">Login failed</string>
+    <string name="lab_error_no_browser">No browser found to log in with</string>
+    <string name="lab_error_session">Your session has ended. Log in again.</string>
+    <string name="lab_error_not_admin">This account is not an admin</string>
+    <string name="lab_error_load">Could not load the reports</string>
+    <string name="lab_body_missing">The reporter did not share the text, so rules that read it have no opinion.</string>
+    <string name="lab_section_report">Report</string>
+    <string name="lab_section_result">Rule results</string>
+    <string name="lab_state">State</string>
+    <string name="lab_detected">Detected on reporter\'s phone</string>
+    <string name="lab_expected">Reporter\'s opinion</string>
+    <string name="lab_decided">Reviewer\'s decision</string>
+    <string name="lab_reporter_comment">Reporter\'s comment</string>
+    <string name="lab_reviewer_comment">Reviewer\'s comment</string>
+    <string name="lab_report_id">ID</string>
+    <string name="lab_reporter_id">Reporter ID</string>
+    <string name="lab_verdict">Category</string>
+    <string name="lab_rate">Final rate</string>
+    <string name="lab_user_override">Your own ranking of this sender replaced the average.</string>
+    <string name="lab_match">Same as the human opinion</string>
+    <string name="lab_mismatch">Differs from the human opinion</string>
+    <string name="lab_no_opinion">No opinion</string>
+</resources>

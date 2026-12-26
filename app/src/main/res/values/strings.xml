@@ -139,7 +139,6 @@
 	<string name="code">کد تایید</string>
 	<string name="emoji">شکلک‌دار</string>
 	<string name="landline">تلفن ثابت</string>
-	<string name="broadcast">یادم رفته!</string>
 	<string name="mobile">شماره‌ی موبایل</string>
 	<string name="phonebook">دفترتلفن</string>
 	<string name="rankedorigin">ازپیش‌تعریف‌شده</string>
@@ -314,6 +313,7 @@
 	<string name="time_days_ago">%1$s روز پیش</string>
 	<string name="detection_report_open">مشاهده گزارش تشخیص</string>
 	<string name="unread_indicator">خوانده نشده</string>
+	<string name="lab_title">آزمایشگاه</string>
 	<string name="ranked_origins_title">فرستندگان دسته‌بندی‌شده‌م</string>
 	<string name="ranked_origins_empty">هنوز فرستنده‌ای را دسته‌بندی نکرده‌اید. برای دسته‌بندی، در یک گفتگو دسته‌ی فرستنده را انتخاب کنید.</string>
 	<string name="ranked_origins_remove">حذف دسته‌بندی</string>
