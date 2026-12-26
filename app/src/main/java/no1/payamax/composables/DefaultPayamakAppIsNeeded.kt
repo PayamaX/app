@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import no1.payamax.R
-import no1.payamax.theme.BrandBlue
 import no1.payamax.utils.DefaultSmsHelper
 
 /**
@@ -62,12 +62,12 @@ fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
                 modifier = Modifier.padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(modifier = Modifier.size(88.dp), shape = CircleShape, color = BrandBlue) {
+                Surface(modifier = Modifier.size(88.dp), shape = CircleShape, color = Color.Transparent) {
                     Box(contentAlignment = Alignment.Center) {
                         Image(
                             painter = painterResource(R.drawable.pax_logo),
                             contentDescription = null,
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(70.dp)
                         )
                     }
                 }

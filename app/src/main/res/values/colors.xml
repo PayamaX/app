@@ -7,6 +7,6 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <!-- Behind the logo in the launcher icon and on the splash screen; debug and staging use their own. -->
-    <color name="launcher_background">#FF800080</color>
+    <!-- Behind the logo in the launcher icon; debug and staging use their own. Must be opaque: Android draws black behind a transparent one. -->
+    <color name="launcher_background">#FFFFFFFF</color>
 </resources>
