@@ -1,5 +1,6 @@
 <resources>
-	<string name="app_name">PayamaX</string>
+	<!-- The launcher label. Only here and in the build types: a translation would win over the build type's own name. -->
+	<string name="app_name" translatable="false">PayamaX | پیامکص</string>
 	<string name="app_title">پیامکص</string>
 	<string name="app_title_full">پیامکص</string>
 	<string name="app_subtitle">فیلتر و مدیریت هوشمند پیامک‌ها</string>
@@ -50,6 +51,19 @@
 	<string name="third_party_usage_vazirmatn">قلم برنامه و پیامک‌های دریافتی</string>
 	<string name="third_party_usage_dastkhat">پیامک‌های ارسالی</string>
 	<string name="about_feature_4">• بازطبقه‌بندی دستی پیامک‌ها و یادگیری موتور</string>
+	<string name="about_identity_title">مشخصات برنامه</string>
+	<string name="about_package_name">نام بسته</string>
+	<string name="about_version">نسخه</string>
+	<string name="about_installed_from">نصب‌شده از</string>
+	<string name="store_google_play">گوگل‌پلی</string>
+	<string name="store_bazaar">بازار</string>
+	<string name="about_installed_from_unknown">نامشخص</string>
+	<string name="about_ranked_title">فرستندگان دسته‌بندی‌شده</string>
+	<string name="about_ranked_by_user">توسط شما</string>
+	<string name="about_ranked_by_pax">توسط پیامکص</string>
+	<string name="about_ranked_last_update">آخرین به‌روزرسانی</string>
+	<string name="about_ranked_last_update_value">%1$s، %2$s</string>
+	<string name="about_ranked_never_updated">هنوز انجام نشده</string>
 	<string name="about_share">معرفی به دوستان</string>
 	<string name="about_share_message">پیامکص پیامک‌های مهم را جلوی چشم نگه می‌دارد و هرزپیامک‌ها را بی‌صدا می‌کند. از اینجا دریافتش کنید: %1$s</string>
 	<string name="about_rate">امتیاز و نظر</string>

@@ -312,6 +312,18 @@ fun ProfileScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Spacer(modifier = Modifier.height(spacing.mediumSmall))
 
+                    AppIdentity()
+
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+
+                    RankedOriginsSummary(currentCalendarType)
+
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(spacing.mediumSmall))
+
                     ShareAndRateButtons()
                 }
             }

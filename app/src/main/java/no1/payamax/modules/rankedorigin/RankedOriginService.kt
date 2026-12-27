@@ -3,9 +3,12 @@ package no1.payamax.modules.rankedorigin
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.coroutines.asFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,8 +30,8 @@ import no1.payamax.modules.auth.HTTP_UNAUTHORIZED
 import no1.payamax.modules.auth.SignInRequiredException
 import no1.payamax.modules.auth.authorized
 import no1.payamax.utils.InstantUtility.fromCompact
+import no1.payamax.utils.Jinstant
 import no1.payamax.utils.toCompact
-import java.time.Instant
 
 class RankedOriginService(
     private val queries: RankedOriginQueries,
@@ -36,6 +39,8 @@ class RankedOriginService(
     private val accessTokens: AccessTokens,
     private val apiUrl: String = BuildConfig.PAX_API_URL,
 ) : RankedOriginContract {
+
+    private val lastSyncedState by lazy { MutableStateFlow(loadLastSynced()) }
 
     override fun itemsFlow(): Flow<List<RankedOriginEntity>> = queries.list().asFlow().map { it.awaitAsList() }
 
@@ -49,7 +54,7 @@ class RankedOriginService(
 
     override suspend fun upsert(origin: Origin, rank: Double, source: OriginRankSource) {
         mutex.withLock {
-            val now = Instant.now().toEpochMilli()
+            val now = Jinstant.now().toEpochMilli()
             queries.upsert(
                 origin.origin(),
                 rank,
@@ -63,6 +68,12 @@ class RankedOriginService(
 
     override fun userItemsFlow(): Flow<List<RankedOriginEntity>> =
         queries.listBySource(OriginRankSource.User).asFlow().map { it.awaitAsList() }
+
+    override fun countFlow(source: OriginRankSource): Flow<Long> =
+        queries.countBySource(source).asFlow().map { it.awaitAsOne() }.flowOn(Dispatchers.IO)
+
+    // The epoch stands for "never", so that the first sync asks for everything.
+    override fun lastSyncedFlow(): Flow<Jinstant?> = lastSyncedState.map { instant -> instant.takeIf { it != Jinstant.EPOCH } }
 
     override suspend fun remove(id: Long) {
         mutex.withLock { queries.deleteById(id) }
@@ -90,7 +101,7 @@ class RankedOriginService(
             cursorId = apiItems.last().identifier
         } while (true)
 
-        persistLastSynced(Instant.now())
+        persistLastSynced(Jinstant.now())
     }
 
     /** Without a session it asks without a token, which only an API that does not require one answers. */
@@ -117,7 +128,7 @@ class RankedOriginService(
     }
 
     private suspend fun sync(apiItems: List<RankedOriginPublicPortable>) {
-        val now = Instant.now().toEpochMilli()
+        val now = Jinstant.now().toEpochMilli()
         for (item in apiItems) {
             val deleted = item.deleted?.let { fromCompact(it) }
             val apiGlobalId = item.globalId.toString()
@@ -137,20 +148,21 @@ class RankedOriginService(
     }
 
     private fun refreshNeeded(): Boolean {
-        val refreshNeeded = PaxConfig.RANKED_ORIGINS_AGE_MILLIS < Instant.now().toEpochMilli() - loadLastSynced().toEpochMilli()
+        val refreshNeeded = PaxConfig.RANKED_ORIGINS_AGE_MILLIS < Jinstant.now().toEpochMilli() - loadLastSynced().toEpochMilli()
         return refreshNeeded
     }
 
-    private fun loadLastSynced(): Instant {
+    private fun loadLastSynced(): Jinstant {
         val lastSyncedRaw = preferences.getString(RANKED_ORIGIN_LAST_SYNCED, "0.0")
         val lastSynced = fromCompact(lastSyncedRaw!!)
         return lastSynced
     }
 
-    private fun persistLastSynced(value: Instant) {
+    private fun persistLastSynced(value: Jinstant) {
         preferences.edit {
             putString(RANKED_ORIGIN_LAST_SYNCED, value.toCompact())
         }
+        lastSyncedState.value = value
     }
 }
 

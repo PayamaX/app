@@ -13,7 +13,6 @@ import no1.payamax.contracts.InstantProvider
 import no1.payamax.contracts.Origin
 import no1.payamax.contracts.Payamak
 import no1.payamax.services.PayamakColumns
-import java.time.Instant
 
 object ContactCache {
     private val cache = java.util.Collections.synchronizedMap(mutableMapOf<CellNumber, Contact?>())
@@ -170,11 +169,11 @@ fun typeName(type: Int): String {
 }
 
 fun Long.iso8691(): String {
-    return Instant.ofEpochMilli(this).toString()
+    return Jinstant.ofEpochMilli(this).toString()
 }
 
 fun Long.moment(instantProvider: InstantProvider): String {
-    return Instant.ofEpochMilli(this).toString()
+    return Jinstant.ofEpochMilli(this).toString()
 }
 
 /** What [address] means: a number, whatever separators it is written with, or else a title. */

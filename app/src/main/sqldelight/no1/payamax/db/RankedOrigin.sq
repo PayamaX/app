@@ -22,5 +22,8 @@ DELETE FROM RankedOriginEntity WHERE global_id = :global_id;
 listBySource:
 SELECT * FROM RankedOriginEntity WHERE source = :source ORDER BY last_synced DESC;
 
+countBySource:
+SELECT COUNT(*) FROM RankedOriginEntity WHERE source = :source;
+
 deleteById:
 DELETE FROM RankedOriginEntity WHERE id = :id;
