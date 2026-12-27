@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SmsNotificationPolicyTest {
+class PayamakNotificationPolicyTest {
 
     @Test
     fun `when a message is classified, then only important and usable ones notify`() {
