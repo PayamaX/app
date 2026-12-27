@@ -5,11 +5,19 @@ import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import no1.payamax.BuildConfig
 import no1.payamax.access.RequiredPermissions
 import no1.payamax.composables.ConversationDeleteController
-import no1.payamax.composables.ConversationReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
+import no1.payamax.modules.auth.AccessTokens
+import no1.payamax.modules.auth.AuthConfig
+import no1.payamax.modules.auth.AuthSession
+import no1.payamax.modules.auth.BrowserSignIn
+import no1.payamax.modules.auth.EncryptedTokenStore
+import no1.payamax.modules.auth.KeystoreTokenKey
+import no1.payamax.modules.auth.TokenEndpoint
+import no1.payamax.modules.auth.TokenStore
 import no1.payamax.modules.payamak.SystemPayamakSource
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.PayamakStoreService
@@ -37,6 +45,7 @@ import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import java.io.File
 
 val appModule = module {
     single { UserPreferences(get()) }
@@ -58,17 +67,25 @@ val appModule = module {
     single { get<PayamaxDatabase>().rankedOriginQueries }
     single { get<PayamaxDatabase>().payamakReportQueries }
     single { get<PayamaxDatabase>().payamakEntityQueries }
+    single { AuthConfig(BuildConfig.PAX_AUTH_REALM_URL) }
+    // Android never backs up this folder.
+    single<TokenStore> { EncryptedTokenStore(File(get<Context>().noBackupFilesDir, "auth_tokens"), KeystoreTokenKey()) }
+    single { TokenEndpoint(get()) }
+    single { AuthSession(get(), get()) } bind AccessTokens::class
+    single { BrowserSignIn(get(), get(), get()) }
     single<RankedOriginContract> {
         RankedOriginService(
             get(),
             get<Context>().getSharedPreferences("ranked_origins", Context.MODE_PRIVATE),
+            get(),
         )
     }
     single<PayamakReportContract> {
         PayamakReportService(
             get(),
             get(),
-            get()
+            get(),
+            get(),
         )
     }
     single { RankedOriginProcessor(get(), get()) } bind PayamakUsabilityRuleContract::class
@@ -84,7 +101,6 @@ val appModule = module {
     factoryOf(::TitledOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ConversationViewModel)
     factoryOf(::ConversationDeleteController)
-    factoryOf(::ConversationReportController)
     single { UsabilityProcessorEngine(getAll()) } bind PayamakUsabilityProcessorContract::class
     single<PayamakStoreContract> {
         PayamakStoreService(

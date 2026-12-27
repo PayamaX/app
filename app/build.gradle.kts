@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.ApplicationBuildType
 import com.android.build.api.dsl.ApkSigningConfig
 import com.android.build.gradle.internal.tasks.FinalizeBundleTask
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
@@ -55,6 +56,13 @@ fun envar(name: String, default: String): String {
         ?: default
 }
 
+/** Each build type has its own scheme, so the browser returns to the build that started the sign-in. */
+fun ApplicationBuildType.authRedirectScheme(scheme: String) {
+    // AppAuth requires a placeholder of this name. The manifest narrows it to the exact redirect.
+    manifestPlaceholders["appAuthRedirectScheme"] = scheme
+    buildConfigField("String", "AUTH_REDIRECT_SCHEME", javaStringLiteral(scheme))
+}
+
 android {
     namespace = "no1.payamax"
     compileSdk = 37
@@ -94,9 +102,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            authRedirectScheme("payamaks")
             buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "true")
         }
         release {
+            authRedirectScheme("payamax")
             buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "false")
             buildConfigField("String", "PAX_API_URL", """"https://api.pax.no1.ir:1443"""")
             buildConfigField("String", "PAX_AUTH_REALM_URL", """"https://auth.pax.no1.ir:1443/realms/pax"""")
@@ -113,6 +123,7 @@ android {
         }
         create("expert") {
             initWith(getByName("release"))
+            authRedirectScheme("pax")
             matchingFallbacks += listOf("release")
         }
     }
@@ -277,6 +288,7 @@ dependencies {
     implementation(libs.coil.compose)
     testImplementation(libs.junit)
     testImplementation(libs.sqldelight.sqlite.driver)
+    testImplementation(libs.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
@@ -287,6 +299,7 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.okhttp)
     implementation(libs.logging.interceptor)
+    implementation(libs.appauth)
 
     implementation(libs.androidx.navigation.compose)
 
@@ -311,47 +324,55 @@ dependencies {
 
 
 
-val apiSpec = layout.projectDirectory.file("api/public.json")
+val apiPublicSpec = layout.projectDirectory.file("api/public.json")
 val apiClientDir = layout.buildDirectory.dir("generated/api")
+val apiProtectedSpec = layout.projectDirectory.file("api/protected.json")
+val apiProtectedClientDir = layout.buildDirectory.dir("generated/api-protected")
 
 val apiGet = tasks.register("apiGet") {
     group = "api"
-    description = "Downloads the public OpenAPI document to api/public.json."
+    description = "Downloads the public and protected OpenAPI documents to api/."
     outputs.upToDateWhen { false }
 
     val apiUrl = providers.environmentVariable("PAX_API_URL")
         .orElse(providers.gradleProperty("PAX_API_URL"))
         .orElse(defaultPaxApiUrl)
-    val specFile = apiSpec
+    val specFiles = mapOf("public" to apiPublicSpec.asFile, "protected" to apiProtectedSpec.asFile)
     doLast {
         val base = apiUrl.get().trim().trimEnd('/')
-        val specUrl = "$base/v3/api-docs/public"
-        val destination = specFile.asFile
-        destination.parentFile.mkdirs()
-
         val client = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build()
-        val request = HttpRequest.newBuilder(URI.create(specUrl)).GET().build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() !in 200..299 || response.body().isBlank()) {
-            throw GradleException("Failed to download OpenAPI document from $specUrl (${response.statusCode()})")
+        val randomDefault = Regex(""","default":"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"""")
+        // Both are downloaded before either is written, so a failure cannot leave them out of step.
+        val documents = specFiles.map { (apiGroup, destination) ->
+            val specUrl = "$base/v3/api-docs/$apiGroup"
+            val request = HttpRequest.newBuilder(URI.create(specUrl)).GET().build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() !in 200..299 || response.body().isBlank()) {
+                throw GradleException("Failed to download OpenAPI document from $specUrl (${response.statusCode()})")
+            }
+            // The API documents a new random key as the default on each load. Generated code would
+            // send that same key from every device, so callers have to give their own.
+            destination to response.body().replace(randomDefault, "")
         }
-
-        destination.writeText(response.body())
-        logger.lifecycle("Downloaded OpenAPI document to ${destination.path}")
+        documents.forEach { (destination, document) ->
+            destination.parentFile.mkdirs()
+            destination.writeText(document)
+            logger.lifecycle("Downloaded OpenAPI document to ${destination.path}")
+        }
     }
 }
 
-val apiGen = tasks.register<GenerateTask>("apiGen") {
+fun GenerateTask.generateClient(spec: RegularFile, clientDir: Provider<Directory>, clientPackage: String) {
     group = "api"
-    description = "Generates the Kotlin API client from api/public.json."
+    description = "Generates the Kotlin API client from api/${spec.asFile.name}."
     generatorName.set("kotlin")
-    inputSpec.set(apiSpec.asFile.absolutePath)
-    outputDir.set(apiClientDir)
-    packageName.set("no1.payamax.api")
-    apiPackage.set("no1.payamax.api.apis")
-    modelPackage.set("no1.payamax.api.models")
+    inputSpec.set(spec.asFile.absolutePath)
+    outputDir.set(clientDir)
+    packageName.set(clientPackage)
+    apiPackage.set("$clientPackage.apis")
+    modelPackage.set("$clientPackage.models")
     configOptions.set(
         mapOf(
             "dateLibrary" to "java8",
@@ -368,10 +389,19 @@ val apiGen = tasks.register<GenerateTask>("apiGen") {
     mustRunAfter(apiGet)
 }
 
+val apiGen = tasks.register<GenerateTask>("apiGen") {
+    generateClient(apiPublicSpec, apiClientDir, "no1.payamax.api")
+}
+
+// A package of its own: both documents have models of the same names, but not always the same fields.
+val apiGenProtected = tasks.register<GenerateTask>("apiGenProtected") {
+    generateClient(apiProtectedSpec, apiProtectedClientDir, "no1.payamax.api.admin")
+}
+
 tasks.register("apiGent") {
     group = "api"
-    description = "Downloads the public OpenAPI document and generates the API client."
-    dependsOn(apiGet, apiGen)
+    description = "Downloads the OpenAPI documents and generates the API clients."
+    dependsOn(apiGet, apiGen, apiGenProtected)
 }
 
 // The generator writes a full project tree. AGP needs a directory that contains only the Kotlin sources.
@@ -410,8 +440,18 @@ val apiKotlinSources = tasks.register<ApiKotlinSources>("apiKotlinSources") {
     outputDir.set(layout.buildDirectory.dir("generated/api-kotlin"))
 }
 
+val apiProtectedKotlinSources = tasks.register<ApiKotlinSources>("apiProtectedKotlinSources") {
+    dependsOn(apiGenProtected)
+    inputDir.set(apiProtectedClientDir.map { it.dir("src/main/kotlin") })
+    outputDir.set(layout.buildDirectory.dir("generated/api-protected-kotlin"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.kotlin?.addGeneratedSourceDirectory(apiKotlinSources, ApiKotlinSources::outputDir)
+        // Only the Lab, which is part of debug builds alone, uses the protected endpoints.
+        if (variant.buildType == "debug") {
+            variant.sources.kotlin?.addGeneratedSourceDirectory(apiProtectedKotlinSources, ApiKotlinSources::outputDir)
+        }
     }
 }

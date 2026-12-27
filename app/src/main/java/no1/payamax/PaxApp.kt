@@ -28,6 +28,7 @@ open class PaxApp : Application() {
             ApiClient.builder.addInterceptor(
                 HttpLoggingInterceptor { message -> Log.d("HttpLogging", message) }
                     .setLevel(HttpLoggingInterceptor.Level.BODY)
+                    .apply { redactHeader("Authorization") }
             )
         }
 

@@ -39,6 +39,8 @@ fun applySavedPayamakReports(
 sealed class ReportSubmissionResult {
     data class Success(val count: Int) : ReportSubmissionResult()
     data class SavedLocallyOnly(val count: Int, val throwable: Throwable) : ReportSubmissionResult()
+    /** Nothing was saved or sent: the user has to sign in first and then submit the same report again. */
+    data object SignInRequired : ReportSubmissionResult()
     data class Failure(val throwable: Throwable) : ReportSubmissionResult()
 }
 

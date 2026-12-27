@@ -41,7 +41,7 @@ fun MessagesScreen(
                 homeViewModel = homeList,
                 payamakStore = payamakStore,
                 deleteController = remember { KoinJavaComponent.get(ConversationDeleteController::class.java) },
-                reportController = remember { KoinJavaComponent.get(ConversationReportController::class.java) },
+                reportController = conversationReportController(),
                 contentResolver = contentResolver,
                 navController = navController,
                 filter = PayamaksFilter(types = types),

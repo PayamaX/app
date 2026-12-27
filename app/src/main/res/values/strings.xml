@@ -158,6 +158,10 @@
 	<string name="report_dialog_submitting">در حال ذخیره‌سازی و ارسال به سرور…</string>
 	<string name="report_success_toast">گزارش پیامک‌ها با موفقیت ذخیره و ارسال شد</string>
 	<string name="report_saved_offline_toast">گزارش در پایگاه داده محلی ذخیره شد، اما ارسال به سرور با خطا مواجه شد</string>
+	<string name="report_dialog_signing_in">در انتظار ورود یا ثبت‌نام در مرورگر…</string>
+	<string name="report_sign_in_cancelled_toast">ورود لغو شد. گزارش ارسال نشد و نوشته‌های شما حفظ شده است</string>
+	<string name="report_sign_in_failed_toast">ورود انجام نشد. گزارش ارسال نشد و نوشته‌های شما حفظ شده است. اتصال اینترنت و مرورگر خود را بررسی کنید و دوباره تلاش کنید</string>
+	<string name="report_submit_again_toast">وارد شدید. لطفاً گزارش را بررسی و دوباره ارسال کنید</string>
 	<string name="report_no_selection_toast">لطفاً حداقل یک پیامک را برای گزارش انتخاب کنید</string>
 	<string name="report_already_reported">گزارش شده</string>
 

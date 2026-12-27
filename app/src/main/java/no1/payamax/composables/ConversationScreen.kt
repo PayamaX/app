@@ -34,16 +34,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,19 +51,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,9 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -108,12 +98,6 @@ import no1.payamax.model.defaultSendingSim
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.modules.rankedorigin.userRank
-import no1.payamax.modules.report.PayamakReportContract
-import no1.payamax.modules.report.PayamakReportSubmissionItem
-import no1.payamax.modules.report.ReportSubmissionResult
-import no1.payamax.modules.report.UsableInfoSharingOption
-import no1.payamax.modules.report.applySavedPayamakReports
-import no1.payamax.modules.report.describeReportFailure
 import no1.payamax.services.InstantProviderService
 import no1.payamax.services.RankedOriginProcessor
 import no1.payamax.utils.SmsAddressUtils
@@ -138,7 +122,7 @@ fun ConversationScreen(
 	val viewModel = remember(conversationKey) {
 		KoinJavaComponent.get<ConversationViewModel>(ConversationViewModel::class.java)
 	}
-	val reportService = remember { KoinJavaComponent.get<PayamakReportContract>(PayamakReportContract::class.java) }
+	val reportController = conversationReportController()
 	val userPreferences = remember { KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java) }
 	val calendarType by userPreferences.calendarType.collectAsState()
 	val instantProvider = remember { InstantProviderService() }
@@ -151,8 +135,6 @@ fun ConversationScreen(
 	val spacing = MaterialTheme.spacing
 	val listState = rememberLazyListState()
 
-	val reportSuccessMessage = stringResource(R.string.report_success_toast)
-	val reportSavedOfflineMessage = stringResource(R.string.report_saved_offline_toast)
 	val reportNoSelectionMessage = stringResource(R.string.report_no_selection_toast)
 	val smsSendFailedMessage = stringResource(R.string.sms_send_failed_toast)
 	val categoryUpdatedFormat = stringResource(R.string.conversation_category_updated_toast)
@@ -161,20 +143,8 @@ fun ConversationScreen(
 	var showMoreMenu by remember { mutableStateOf(false) }
 	var overriddenSenderCategory by remember(conversationKey) { mutableStateOf<PayamakUsabilityClass?>(null) }
 
-	// Batch report mode state
-	var isReportMode by remember { mutableStateOf(false) }
-	val selectedItemIds = remember { mutableStateMapOf<Long, Boolean>() }
-	val userOpinions = remember { mutableStateMapOf<Long, PayamakUsabilityClass>() }
-	val userComments = remember { mutableStateMapOf<Long, String>() }
-	val reportedPayamakIds = remember { mutableStateMapOf<Long, Boolean>() }
-
 	// Delete mode, started by a long press on a message
 	val deleteController = remember(conversationKey) { DeleteController<Long>() }
-
-	var showReportConfirmDialog by remember { mutableStateOf(false) }
-	var allowAllSpamInfo by remember { mutableStateOf(true) }
-	var usableSharingOption by remember { mutableStateOf(UsableInfoSharingOption.PARTIAL) }
-	var isSubmittingReport by remember { mutableStateOf(false) }
 
 	val bannerKey = remember(conversationKey) {
 		val cleaned = SmsAddressUtils.cleanAddress(conversationKey).trim().lowercase()
@@ -253,10 +223,7 @@ fun ConversationScreen(
 		}
 	}
 
-	BackHandler(enabled = isReportMode) {
-		isReportMode = false
-		selectedItemIds.clear()
-	}
+	BackHandler(enabled = reportController.isActive) { reportController.stop() }
 
 	BackHandler(enabled = deleteController.isActive) { deleteController.stop() }
 
@@ -278,16 +245,7 @@ fun ConversationScreen(
 			deleteController.setSelected(it, false)
 		}
 		if (reportMessageIds.isEmpty()) return@LaunchedEffect
-		val saved = reportService.savedReportsByPayamakId()
-		applySavedPayamakReports(
-			saved = saved,
-			payamakIds = reportMessageIds,
-			userComments = userComments,
-			userOpinions = userOpinions,
-		)
-		for (id in reportMessageIds) {
-			if (id in saved) reportedPayamakIds[id] = true
-		}
+		reportController.loadSavedReports(reportMessageIds)
 	}
 
 	// Show messages that arrive, are sent or are deleted while the conversation is open.
@@ -369,314 +327,20 @@ fun ConversationScreen(
 		deleted
 	}
 
-	// Confirmation dialog for batch report mode
-	if (showReportConfirmDialog) {
-		val currentLayoutDirection = LocalLayoutDirection.current
-		val currentContext = LocalContext.current
-		val currentConfiguration = LocalConfiguration.current
-
-		AlertDialog(
-			onDismissRequest = {
-				if (!isSubmittingReport) showReportConfirmDialog = false
-			},
-			title = {
-				CompositionLocalProvider(
-					LocalLayoutDirection provides currentLayoutDirection,
-					LocalContext provides currentContext,
-					LocalConfiguration provides currentConfiguration,
-				) {
-					Text(
-						text = stringResource(R.string.report_dialog_title),
-						style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-					)
-				}
-			},
-			text = {
-				CompositionLocalProvider(
-					LocalLayoutDirection provides currentLayoutDirection,
-					LocalContext provides currentContext,
-					LocalConfiguration provides currentConfiguration,
-				) {
-					Column(
-						modifier = Modifier.fillMaxWidth(),
-						verticalArrangement = Arrangement.spacedBy(spacing.medium),
-					) {
-						Text(
-							text = stringResource(R.string.report_dialog_desc, selectedItemIds.size),
-							style = MaterialTheme.typography.bodyMedium,
-							color = MaterialTheme.colorScheme.onSurface,
-						)
-
-						// Spam consent
-						Surface(
-							shape = RoundedCornerShape(12.dp),
-							color = MaterialTheme.colorScheme.surfaceContainer,
-							modifier = Modifier.fillMaxWidth(),
-						) {
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									.padding(spacing.small),
-								verticalAlignment = Alignment.CenterVertically,
-							) {
-								Checkbox(
-									checked = allowAllSpamInfo,
-									onCheckedChange = { allowAllSpamInfo = it },
-									enabled = !isSubmittingReport,
-								)
-								Spacer(modifier = Modifier.width(spacing.extraSmall))
-								Column {
-									Text(
-										text = stringResource(R.string.report_dialog_spam_consent),
-										style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-										color = MaterialTheme.colorScheme.onSurface,
-									)
-									Text(
-										text = stringResource(R.string.report_dialog_spam_consent_desc),
-										style = MaterialTheme.typography.labelSmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-									)
-								}
-							}
-						}
-
-						// Usable consent
-						Surface(
-							shape = RoundedCornerShape(12.dp),
-							color = MaterialTheme.colorScheme.surfaceContainer,
-							modifier = Modifier.fillMaxWidth(),
-						) {
-							Column(modifier = Modifier.padding(spacing.small)) {
-								Text(
-									text = stringResource(R.string.report_dialog_usable_consent),
-									style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-									color = MaterialTheme.colorScheme.onSurface,
-									modifier = Modifier.padding(horizontal = spacing.extraSmall, vertical = spacing.extraSmall),
-								)
-
-								Row(
-									verticalAlignment = Alignment.CenterVertically,
-									modifier = Modifier
-										.fillMaxWidth()
-										.clickable(enabled = !isSubmittingReport) {
-											usableSharingOption = UsableInfoSharingOption.PARTIAL
-										},
-								) {
-									RadioButton(
-										selected = usableSharingOption == UsableInfoSharingOption.PARTIAL,
-										onClick = { usableSharingOption = UsableInfoSharingOption.PARTIAL },
-										enabled = !isSubmittingReport,
-									)
-									Text(
-										text = stringResource(R.string.report_dialog_usable_partial),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurface,
-									)
-								}
-
-								Row(
-									verticalAlignment = Alignment.CenterVertically,
-									modifier = Modifier
-										.fillMaxWidth()
-										.clickable(enabled = !isSubmittingReport) {
-											usableSharingOption = UsableInfoSharingOption.FULL
-										},
-								) {
-									RadioButton(
-										selected = usableSharingOption == UsableInfoSharingOption.FULL,
-										onClick = { usableSharingOption = UsableInfoSharingOption.FULL },
-										enabled = !isSubmittingReport,
-									)
-									Text(
-										text = stringResource(R.string.report_dialog_usable_full),
-										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurface,
-									)
-								}
-							}
-						}
-
-						if (isSubmittingReport) {
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									.padding(top = spacing.small),
-								horizontalArrangement = Arrangement.Center,
-								verticalAlignment = Alignment.CenterVertically,
-							) {
-								CircularProgressIndicator(
-									modifier = Modifier.size(24.dp),
-									strokeWidth = 2.dp,
-								)
-								Spacer(modifier = Modifier.width(spacing.medium))
-								Text(
-									text = stringResource(R.string.report_dialog_submitting),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.primary,
-								)
-							}
-						}
-					}
-				}
-			},
-			confirmButton = {
-				CompositionLocalProvider(
-					LocalLayoutDirection provides currentLayoutDirection,
-					LocalContext provides currentContext,
-					LocalConfiguration provides currentConfiguration,
-				) {
-					Button(
-						onClick = {
-							isSubmittingReport = true
-							scope.launch {
-								val selectedMessages = viewModel.messages.filter { selectedItemIds.containsKey(it.pp.id) }
-								val itemsToSubmit = selectedMessages.map { msg ->
-									PayamakReportSubmissionItem(
-										message = msg,
-										userOpinion = userOpinions[msg.pp.id] ?: msg.pp.activeUsabilityClass,
-										userComment = userComments[msg.pp.id] ?: "",
-									)
-								}
-								val result = reportService.submitBatchReport(
-									items = itemsToSubmit,
-									allowAllSpamInfo = allowAllSpamInfo,
-									usableInfoSharingOption = usableSharingOption,
-								)
-								isSubmittingReport = false
-								showReportConfirmDialog = false
-								if (result is ReportSubmissionResult.Success || result is ReportSubmissionResult.SavedLocallyOnly) {
-									for (item in itemsToSubmit) {
-										reportedPayamakIds[item.message.pp.id] = true
-									}
-								}
-								when (result) {
-									is ReportSubmissionResult.Success -> {
-										Toast.makeText(context, reportSuccessMessage, Toast.LENGTH_LONG).show()
-										isReportMode = false
-										selectedItemIds.clear()
-									}
-
-									is ReportSubmissionResult.SavedLocallyOnly -> {
-										Toast.makeText(
-											context,
-											"$reportSavedOfflineMessage\n${result.throwable.describeReportFailure()}",
-											Toast.LENGTH_LONG,
-										).show()
-										isReportMode = false
-										selectedItemIds.clear()
-									}
-
-									is ReportSubmissionResult.Failure -> {
-										Toast.makeText(
-											context,
-											result.throwable.describeReportFailure(),
-											Toast.LENGTH_LONG,
-										).show()
-									}
-								}
-							}
-						},
-						enabled = !isSubmittingReport,
-					) {
-						Text(stringResource(R.string.report_dialog_confirm))
-					}
-				}
-			},
-			dismissButton = {
-				CompositionLocalProvider(
-					LocalLayoutDirection provides currentLayoutDirection,
-					LocalContext provides currentContext,
-					LocalConfiguration provides currentConfiguration,
-				) {
-					TextButton(
-						onClick = { showReportConfirmDialog = false },
-						enabled = !isSubmittingReport,
-					) {
-						Text(stringResource(R.string.export_cancel))
-					}
-				}
-			},
-		)
-	}
+	val reportCandidates = viewModel.messages.map { it.reportCandidate() }
+	ConversationReportDialog(reportController, reportCandidates.takeIf { !viewModel.isLoading })
 
 	PaxScaffold(
 		title = when {
 			deleteController.isActive -> stringResource(R.string.delete_mode_title)
-			isReportMode -> stringResource(R.string.report_mode_title)
+			reportController.isActive -> stringResource(R.string.report_mode_title)
 			else -> titleText
 		},
 		topBarHeader = {
 			if (deleteController.isActive) {
 				DeleteTopBar(deleteController, viewModel.messages.map { it.pp.id })
-			} else if (isReportMode) {
-				TopAppBar(
-					colors = TopAppBarDefaults.topAppBarColors(
-						containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-					),
-					navigationIcon = {
-						IconButton(
-							onClick = {
-								isReportMode = false
-								selectedItemIds.clear()
-							},
-						) {
-							Icon(
-								imageVector = Icons.Default.Close,
-								contentDescription = stringResource(R.string.report_mode_cancel),
-							)
-						}
-					},
-					title = {
-						Column {
-							Text(
-								text = stringResource(R.string.report_mode_title),
-								style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-								color = MaterialTheme.colorScheme.primary,
-							)
-							Text(
-								text = stringResource(R.string.report_mode_selected_count, selectedItemIds.size),
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-							)
-						}
-					},
-					actions = {
-						IconButton(
-							onClick = {
-								if (selectedItemIds.size == viewModel.messages.size && viewModel.messages.isNotEmpty()) {
-									selectedItemIds.clear()
-								} else {
-									selectedItemIds.clear()
-									viewModel.messages.forEach { selectedItemIds[it.pp.id] = true }
-								}
-							},
-						) {
-							Icon(
-								imageVector = if (selectedItemIds.size == viewModel.messages.size && viewModel.messages.isNotEmpty())
-									Icons.Default.Deselect else Icons.Default.SelectAll,
-								contentDescription = stringResource(
-									if (selectedItemIds.size == viewModel.messages.size && viewModel.messages.isNotEmpty())
-										R.string.report_mode_deselect_all else R.string.report_mode_select_all,
-								),
-							)
-						}
-						IconButton(
-							onClick = {
-								if (selectedItemIds.isEmpty()) {
-									Toast.makeText(context, reportNoSelectionMessage, Toast.LENGTH_SHORT).show()
-								} else {
-									showReportConfirmDialog = true
-								}
-							},
-						) {
-							Icon(
-								imageVector = ReportIcon,
-								contentDescription = stringResource(R.string.report_mode_submit),
-								tint = MaterialTheme.colorScheme.primary,
-							)
-						}
-					},
-				)
+			} else if (reportController.isActive) {
+				ConversationReportTopBar(reportController, reportCandidates)
 			} else {
 				TopAppBar(
 					colors = TopAppBarDefaults.topAppBarColors(
@@ -779,12 +443,7 @@ fun ConversationScreen(
 									},
 									onClick = {
 										showMoreMenu = false
-										isReportMode = true
-										selectedItemIds.clear()
-										val firstMsg = viewModel.messages.firstOrNull()
-										if (firstMsg != null) {
-											selectedItemIds[firstMsg.pp.id] = true
-										}
+										reportController.start(reportCandidates.firstOrNull()?.key)
 									},
 								)
 
@@ -840,7 +499,7 @@ fun ConversationScreen(
 			}
 		},
 		bottomBar = {
-			if (isReportMode) {
+			if (reportController.isActive) {
 				Surface(
 					tonalElevation = 6.dp,
 					color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -854,20 +513,20 @@ fun ConversationScreen(
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						Text(
-							text = stringResource(R.string.report_mode_selected_count, selectedItemIds.size),
+							text = stringResource(R.string.report_mode_selected_count, reportController.selectedKeys.size),
 							style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
 							color = MaterialTheme.colorScheme.onSurface,
 						)
 
 						Button(
 							onClick = {
-								if (selectedItemIds.isEmpty()) {
+								if (reportController.selectedKeys.isEmpty()) {
 									Toast.makeText(context, reportNoSelectionMessage, Toast.LENGTH_SHORT).show()
 								} else {
-									showReportConfirmDialog = true
+									reportController.isConfirming = true
 								}
 							},
-							enabled = selectedItemIds.isNotEmpty(),
+							enabled = reportController.selectedKeys.isNotEmpty(),
 							shape = RoundedCornerShape(12.dp),
 						) {
 							Icon(
@@ -1062,7 +721,7 @@ fun ConversationScreen(
 				val shouldShowFeedbackBanner =
 					cachedContact == null &&
 						!isBannerDismissed &&
-						!isReportMode &&
+						!reportController.isActive &&
 						!deleteController.isActive &&
 						overriddenSenderCategory == null &&
 						latestIncoming != null &&
@@ -1189,7 +848,8 @@ fun ConversationScreen(
 						key = { it.pp.id },
 					) { msg ->
 						val msgId = msg.pp.id
-						val isSelected = selectedItemIds.containsKey(msgId)
+						val reportKey = msg.reportCandidate().key
+						val isSelected = reportKey in reportController.selectedKeys
 						val isDeleteMode = deleteController.isActive
 						val isSelectedForDelete = msgId in deleteController.selectedKeys
 						val onLongPressed = {
@@ -1197,42 +857,30 @@ fun ConversationScreen(
 							else if (requiredPermissions.canChangePayamaks) deleteController.start(msgId)
 						}
 
-						if (isReportMode) {
+						if (reportController.isActive) {
 							MessageComposable(
 								msgValue = msg,
 								instantProvider = instantProvider,
-								onSelected = { isChecked ->
-									if (isChecked) {
-										selectedItemIds[msgId] = true
-									} else {
-										selectedItemIds.remove(msgId)
-									}
-								},
-								onClicked = { id ->
-									if (selectedItemIds.containsKey(id)) {
-										selectedItemIds.remove(id)
-									} else {
-										selectedItemIds[id] = true
-									}
-								},
+								onSelected = { reportController.setSelected(reportKey, it) },
+								onClicked = { reportController.setSelected(reportKey, !isSelected) },
 								onDesiredResultChanged = {},
 								isReportMode = true,
 								isSelected = isSelected,
 								onLongClicked = {
-									selectedItemIds[msgId] = !isSelected
+									reportController.setSelected(reportKey, !isSelected)
 								},
-								userOpinion = userOpinions[msgId],
+								userOpinion = reportController.opinions[msgId],
 								onUserOpinionChanged = { opinion ->
-									userOpinions[msgId] = opinion
-									selectedItemIds[msgId] = true
+									reportController.opinions[msgId] = opinion
+									reportController.setSelected(reportKey, true)
 								},
-								userComment = userComments[msgId] ?: "",
+								userComment = reportController.comments[msgId] ?: "",
 								onUserCommentChanged = { comment ->
-									userComments[msgId] = comment
-									if (comment.isNotBlank()) selectedItemIds[msgId] = true
+									reportController.comments[msgId] = comment
+									if (comment.isNotBlank()) reportController.setSelected(reportKey, true)
 								},
 								calendarType = calendarType,
-								isReported = reportedPayamakIds.containsKey(msgId),
+								isReported = reportController.reportedPayamakIds.containsKey(msgId),
 								maxBodyLines = Int.MAX_VALUE,
 							)
 						} else if (viewModel.canReply) {
@@ -1270,7 +918,7 @@ fun ConversationScreen(
 								isSelected = isSelectedForDelete,
 								onLongClicked = onLongPressed,
 								calendarType = calendarType,
-								isReported = reportedPayamakIds.containsKey(msgId),
+								isReported = reportController.reportedPayamakIds.containsKey(msgId),
 								maxBodyLines = Int.MAX_VALUE,
 							)
 						}

@@ -173,7 +173,8 @@ fun FilteredPayamaksComposable(
     val reportMessageIds = filteredConversations.map { it.lastPayamak.pp.id }
     LaunchedEffect(reportMessageIds) { reportController.loadSavedReports(reportMessageIds) }
 
-    ConversationReportDialog(reportController, filteredConversations)
+    val reportCandidates = filteredConversations.map { it.reportCandidate() }
+    ConversationReportDialog(reportController, reportCandidates.takeIf { loadedConversations != null })
     DeleteDialog(deleteController) { deleteController.delete() > 0 }
 
     PaxScaffold(
@@ -188,7 +189,7 @@ fun FilteredPayamaksComposable(
                 if (deleteController.isActive) {
                     DeleteTopBar(deleteController, filteredConversations.map { it.key })
                 } else if (reportController.isActive) {
-                    ConversationReportTopBar(reportController, filteredConversations)
+                    ConversationReportTopBar(reportController, reportCandidates)
                 } else {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(

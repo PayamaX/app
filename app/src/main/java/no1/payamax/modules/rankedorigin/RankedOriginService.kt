@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import no1.payamax.BuildConfig
 import no1.payamax.api.apis.RankedOriginsPublicV1ControllerApi
+import no1.payamax.api.infrastructure.ClientException
 import no1.payamax.api.models.RankedOriginPublicPortable
 import no1.payamax.config.PaxConfig
 import no1.payamax.config.PaxKeys.RANKED_ORIGIN_LAST_SYNCED
@@ -20,6 +21,11 @@ import no1.payamax.db.RankedOriginEntity
 import no1.payamax.db.RankedOriginQueries
 import no1.payamax.enums.OriginRankSource
 import no1.payamax.hasValue
+import no1.payamax.modules.auth.AccessTokens
+import no1.payamax.modules.auth.HTTP_FORBIDDEN
+import no1.payamax.modules.auth.HTTP_UNAUTHORIZED
+import no1.payamax.modules.auth.SignInRequiredException
+import no1.payamax.modules.auth.authorized
 import no1.payamax.utils.InstantUtility.fromCompact
 import no1.payamax.utils.toCompact
 import java.time.Instant
@@ -27,6 +33,8 @@ import java.time.Instant
 class RankedOriginService(
     private val queries: RankedOriginQueries,
     private val preferences: SharedPreferences,
+    private val accessTokens: AccessTokens,
+    private val apiUrl: String = BuildConfig.PAX_API_URL,
 ) : RankedOriginContract {
 
     override fun itemsFlow(): Flow<List<RankedOriginEntity>> = queries.list().asFlow().map { it.awaitAsList() }
@@ -66,13 +74,12 @@ class RankedOriginService(
         var cursorInstant: String? = null
         var cursorId: Long? = null
         do {
-            val apiItems = withContext(Dispatchers.IO) {
-                RankedOriginsPublicV1ControllerApi(BuildConfig.PAX_API_URL).getPublicRankedOriginChanges(
-                    lastSynced = lastSyncedText,
-                    client = PaxConfig.API_CLIENT,
-                    cursorInstant = cursorInstant,
-                    cursorIdentifier = cursorId,
-                )
+            val apiItems = try {
+                fetchChanges(lastSyncedText, cursorInstant, cursorId)
+            } catch (e: ClientException) {
+                // Nobody is signed in, or they may not read this. A later sync asks again.
+                if (e.statusCode == HTTP_UNAUTHORIZED || e.statusCode == HTTP_FORBIDDEN) return
+                throw e
             }
             if (apiItems.isEmpty()) {
                 break
@@ -84,6 +91,29 @@ class RankedOriginService(
         } while (true)
 
         persistLastSynced(Instant.now())
+    }
+
+    /** Without a session it asks without a token, which only an API that does not require one answers. */
+    private suspend fun fetchChanges(
+        lastSynced: String,
+        cursorInstant: String?,
+        cursorId: Long?,
+    ): List<RankedOriginPublicPortable> = withContext(Dispatchers.IO) {
+        val api = RankedOriginsPublicV1ControllerApi(apiUrl)
+        fun fetch(token: String?): List<RankedOriginPublicPortable> {
+            api.accessTokenProvider = { token }
+            return api.getPublicRankedOriginChanges(
+                lastSynced = lastSynced,
+                client = PaxConfig.API_CLIENT,
+                cursorInstant = cursorInstant,
+                cursorIdentifier = cursorId,
+            )
+        }
+        try {
+            accessTokens.authorized { fetch(it) }
+        } catch (_: SignInRequiredException) {
+            fetch(null)
+        }
     }
 
     private suspend fun sync(apiItems: List<RankedOriginPublicPortable>) {
