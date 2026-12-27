@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,7 +43,8 @@ class LabActivity : ComponentActivity() {
                     state = state,
                     ruleNames = viewModel.ruleNames,
                     onBack = ::finish,
-                    onLogin = ::openLogin,
+                    onLogin = { openInBrowser(viewModel.startLogin()) },
+                    onLogout = { openInBrowser(viewModel.logoutPage()) },
                     onReload = viewModel::reload,
                     onLoadMore = viewModel::loadMore,
                 )
@@ -55,9 +57,9 @@ class LabActivity : ComponentActivity() {
         intent.data?.let(viewModel::finishLogin)
     }
 
-    private fun openLogin() {
+    private fun openInBrowser(page: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, viewModel.startLogin()))
+            startActivity(Intent(Intent.ACTION_VIEW, page))
         } catch (_: ActivityNotFoundException) {
             viewModel.noBrowser()
         }

@@ -37,6 +37,15 @@ class LabAuth(realmUrl: String, private val http: OkHttpClient) {
         .addQueryParameter("code_challenge_method", "S256")
         .build()
 
+    /**
+     * The page that logs the browser out of the website. An account that is not an admin's is refused on
+     * the login page itself, so the app gets no token to [logout] with, and that account would stay in use.
+     */
+    fun logoutUrl(): HttpUrl = endpoint.newBuilder()
+        .addPathSegment("logout")
+        .addQueryParameter("client_id", CLIENT_ID)
+        .build()
+
     /** Blocking. */
     fun exchange(code: String, login: LabLogin): LabTokens = requestTokens(
         "grant_type" to "authorization_code",

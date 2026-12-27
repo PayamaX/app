@@ -52,6 +52,7 @@ fun LabScreen(
     ruleNames: Map<String, Int>,
     onBack: () -> Unit,
     onLogin: () -> Unit,
+    onLogout: () -> Unit,
     onReload: () -> Unit,
     onLoadMore: () -> Unit,
 ) {
@@ -70,7 +71,7 @@ fun LabScreen(
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             val total = state.total
             when {
-                !state.loggedIn -> Login(state, onLogin, modifier = Modifier.align(Alignment.Center))
+                !state.loggedIn -> Login(state, onLogin, onLogout, modifier = Modifier.align(Alignment.Center))
                 // Kept out of the list, which would stay scrolled to it when the reports come in above.
                 total == null -> LoadStatus(state, onLoadMore, modifier = Modifier.align(Alignment.Center))
                 else -> Results(state, ruleNames, total, onLoadMore)
@@ -80,7 +81,7 @@ fun LabScreen(
 }
 
 @Composable
-private fun Login(state: LabUiState, onLogin: () -> Unit, modifier: Modifier = Modifier) {
+private fun Login(state: LabUiState, onLogin: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     val spacing = MaterialTheme.spacing
     Column(
         modifier = modifier.padding(spacing.large),
@@ -97,6 +98,13 @@ private fun Login(state: LabUiState, onLogin: () -> Unit, modifier: Modifier = M
                 textAlign = TextAlign.Center,
             )
             Button(onClick = onLogin) { Text(stringResource(R.string.lab_login)) }
+            Text(
+                text = stringResource(R.string.lab_logout_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            OutlinedButton(onClick = onLogout) { Text(stringResource(R.string.lab_logout)) }
         }
     }
 }

@@ -3,6 +3,8 @@
     <string name="lab_title">Lab</string>
     <string name="lab_login_text">Log in to the website as an admin to see the flagged reports.</string>
     <string name="lab_login">Log in to website</string>
+    <string name="lab_logout_text">If your login is refused, log out of the website first, then log in as an admin.</string>
+    <string name="lab_logout">Log out of website</string>
     <string name="lab_reload">Reload</string>
     <string name="lab_load_more">Load more</string>
     <string name="lab_empty">There are no flagged reports.</string>

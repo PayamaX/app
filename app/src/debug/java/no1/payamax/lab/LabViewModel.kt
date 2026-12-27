@@ -64,6 +64,9 @@ class LabViewModel(private val saved: SavedStateHandle) : ViewModel() {
         return Uri.parse(auth.loginUrl(login).toString())
     }
 
+    /** The page to open in the browser to log out of the website, for logging in with another account. */
+    fun logoutPage(): Uri = Uri.parse(auth.logoutUrl().toString())
+
     fun noBrowser() = _state.update { it.copy(error = LabError(R.string.lab_error_no_browser)) }
 
     /** Takes the browser's [redirect] back from the login page. */

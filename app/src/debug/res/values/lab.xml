@@ -3,6 +3,8 @@
     <string name="lab_title">آزمایشگاه</string>
     <string name="lab_login_text">برای دیدن گزارش‌های پرچم‌دار، با حساب مدیر در وب‌سایت وارد شوید.</string>
     <string name="lab_login">ورود به وب‌سایت</string>
+    <string name="lab_logout_text">اگر ورود شما رد می‌شود، نخست از وب‌سایت خارج شوید و سپس با حساب مدیر وارد شوید.</string>
+    <string name="lab_logout">خروج از وب‌سایت</string>
     <string name="lab_reload">بارگذاری دوباره</string>
     <string name="lab_load_more">بارگذاری بیشتر</string>
     <string name="lab_empty">هیچ گزارش پرچم‌داری نیست.</string>

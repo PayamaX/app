@@ -75,8 +75,13 @@ class LabTest {
 
     @Test
     fun `when the admin logs out, then the website's session is ended with the refresh token`() {
-        LabAuth("https://auth.test/realms/pax", answering("", status = 204)).logout("the-refresh-token")
+        // Arrange
+        val auth = LabAuth("https://auth.test/realms/pax", answering("", status = 204))
 
+        // Act
+        auth.logout("the-refresh-token")
+
+        // Assert
         val request = requests.single()
         assertEquals("/realms/pax/protocol/openid-connect/logout", request.url.encodedPath)
         val form = request.body as FormBody
@@ -85,34 +90,85 @@ class LabTest {
     }
 
     @Test
-    fun `when logging out, then a session already over is fine but any other failure is not`() {
-        LabAuth("https://auth.test", answering("invalid_grant", status = 400)).logout("r")
-        assertThrows(LabHttpException::class.java) { LabAuth("https://auth.test", answering("", status = 500)).logout("r") }
+    fun `when an account is refused at the login, then there is a page to log it out`() {
+        // Arrange
+        val auth = LabAuth("https://auth.test/realms/pax/", OkHttpClient())
+
+        // Act
+        val url = auth.logoutUrl()
+
+        // Assert
+        assertEquals("https://auth.test/realms/pax/protocol/openid-connect/logout?client_id=AMP", url.toString())
+    }
+
+    @Test
+    fun `when the session to log out of is already over, then that is no error`() {
+        // Arrange
+        val auth = LabAuth("https://auth.test/realms/pax", answering("invalid_grant", status = 400))
+
+        // Act
+        val result = runCatching { auth.logout("the-refresh-token") }
+
+        // Assert
+        assertEquals(1, requests.size)
+        assertNull(result.exceptionOrNull())
+    }
+
+    @Test
+    fun `when the server fails to log out, then the status is kept`() {
+        // Arrange
+        val auth = LabAuth("https://auth.test/realms/pax", answering("", status = 500))
+
+        // Act
+        val error = assertThrows(LabHttpException::class.java) { auth.logout("the-refresh-token") }
+
+        // Assert
+        assertEquals(500, error.status)
     }
 
     @Test
     fun `when a token is read, then only the ADMIN role of the Lab's own client makes an admin`() {
-        assertEquals(true, isAdmin(token("""{"resource_access":{"AMP":{"roles":["ADMIN"]}}}""")))
-        assertEquals(false, isAdmin(token("""{"resource_access":{"AMP":{"roles":["User"]}}}""")))
-        assertEquals(false, isAdmin(token("""{"resource_access":{"AMN":{"roles":["ADMIN"]}}}""")))
-        assertEquals(false, isAdmin(token("{}")))
-        assertEquals(false, isAdmin("not-a-token"))
+        // Arrange
+        val admin = token("""{"resource_access":{"AMP":{"roles":["ADMIN"]}}}""")
+        val others = listOf(
+            token("""{"resource_access":{"AMP":{"roles":["User"]}}}"""),
+            token("""{"resource_access":{"AMN":{"roles":["ADMIN"]}}}"""),
+            token("{}"),
+            "not-a-token",
+        )
+
+        // Act
+        val adminResult = isAdmin(admin)
+        val otherResults = others.associateWith { isAdmin(it) }
+
+        // Assert
+        assertEquals(true, adminResult)
+        assertEquals(others.associateWith { false }, otherResults)
     }
 
     @Test
     fun `when the debug build lists its menu, then the Lab comes after the common items`() {
+        // Arrange
         val common = CommonMenuItemProvider().items.map { it.title }
-        assertEquals(common + R.string.lab_title, LabMenuItemProvider().items.map { it.title })
+
+        // Act
+        val titles = LabMenuItemProvider().items.map { it.title }
+
+        // Assert
+        assertEquals(common + R.string.lab_title, titles)
     }
 
     @Test
     fun `when the debug modules are loaded, then the Lab's menu replaces the common one`() {
+        // Arrange
         val koin = koinApplication { modules(appModule, labModule) }.koin
-        assertEquals(LabMenuItemProvider::class, koin.get<MenuItemProvider>()::class)
-    }
 
-    private fun token(claims: String): String =
-        "header.${Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toByteArray())}.signature"
+        // Act
+        val provider = koin.get<MenuItemProvider>()
+
+        // Assert
+        assertEquals(LabMenuItemProvider::class, provider::class)
+    }
 
     @Test
     fun `when flagged reports are loaded, then only those are asked for, with the token`() {
@@ -141,12 +197,17 @@ class LabTest {
 
     @Test
     fun `when the server refuses or fails, then the status and its answer are kept`() {
-        for (status in listOf(401, 403, 500)) {
-            val api = LabReportsApi("https://api.test", answering("no", status))
-            val error = assertThrows(LabHttpException::class.java) { api.flagged(0, "token") }
-            assertEquals(status, error.status)
-            assertEquals("HTTP $status no", error.message)
+        // Arrange
+        val apis = listOf(401, 403, 500).associateWith { LabReportsApi("https://api.test", answering("no", it)) }
+
+        // Act
+        val errors = apis.mapValues { (_, api) ->
+            assertThrows(LabHttpException::class.java) { api.flagged(0, "token") }
         }
+
+        // Assert
+        assertEquals(apis.keys.associateWith { it }, errors.mapValues { it.value.status })
+        assertEquals(apis.keys.associateWith { "HTTP $it no" }, errors.mapValues { it.value.message })
     }
 
     @Test
@@ -183,6 +244,9 @@ class LabTest {
         assertEquals(PayamakUsabilityClass.Usable, undecided.humanClass)
         assertEquals(false, undecided.matchesHuman)
     }
+
+    private fun token(claims: String): String =
+        "header.${Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toByteArray())}.signature"
 
     private fun rule(ruleKey: String, rate: Double?) = object : PayamakUsabilityRuleContract {
         override val key = ruleKey
