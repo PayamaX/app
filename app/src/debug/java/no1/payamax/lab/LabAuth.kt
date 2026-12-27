@@ -51,6 +51,21 @@ class LabAuth(realmUrl: String, private val http: OkHttpClient) {
         "refresh_token" to refreshToken,
     )
 
+    /**
+     * Blocking. Ends the whole login session, so the browser is logged out of the website too and the
+     * next login asks for an account again.
+     */
+    fun logout(refreshToken: String) {
+        val form = FormBody.Builder().add("client_id", CLIENT_ID).add("refresh_token", refreshToken).build()
+        val request = Request.Builder().url(endpoint.newBuilder().addPathSegment("logout").build()).post(form).build()
+        try {
+            http.fetch(request)
+        } catch (e: LabHttpException) {
+            // Keycloak answers 400 when the session is already over.
+            if (e.status != 400) throw e
+        }
+    }
+
     private fun requestTokens(vararg fields: Pair<String, String>): LabTokens {
         val form = FormBody.Builder().add("client_id", CLIENT_ID)
         for ((name, value) in fields) form.add(name, value)
@@ -70,6 +85,19 @@ internal fun OkHttpClient.fetch(request: Request): String = newCall(request).exe
     val body = response.body.string()
     if (!response.isSuccessful) throw LabHttpException(response.code, body.take(300))
     body
+}
+
+/**
+ * Whether [accessToken] has the ADMIN role of the client `AMP`, which the API asks for. Its signature
+ * is left to the API: this only turns other users away at the login.
+ */
+internal fun isAdmin(accessToken: String): Boolean = try {
+    val claims = String(Base64.getUrlDecoder().decode(accessToken.split('.')[1]), Charsets.UTF_8)
+    JsonParser.parseString(claims).asJsonObject
+        .getAsJsonObject("resource_access")?.getAsJsonObject(LabAuth.CLIENT_ID)?.getAsJsonArray("roles")
+        ?.any { it.asString == "ADMIN" } ?: false
+} catch (_: RuntimeException) {
+    false
 }
 
 internal fun challengeOf(verifier: String): String =

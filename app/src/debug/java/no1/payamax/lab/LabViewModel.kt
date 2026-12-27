@@ -18,8 +18,14 @@ import no1.payamax.services.RankedOriginProcessor
 import no1.payamax.services.UsabilityProcessorEngine
 import okhttp3.OkHttpClient
 import org.koin.java.KoinJavaComponent
+import java.io.IOException
 
-data class LabError(@param:StringRes val message: Int, val detail: String? = null)
+data class LabError(
+    @param:StringRes val message: Int,
+    val detail: String? = null,
+    /** The browser is still logged in to the website. */
+    val logoutFailed: Boolean = false,
+)
 
 data class LabUiState(
     val loggedIn: Boolean = false,
@@ -85,6 +91,10 @@ class LabViewModel(private val saved: SavedStateHandle) : ViewModel() {
                 _state.value = LabUiState(error = LabError(R.string.lab_error_login, e.message))
                 return@launch
             }
+            if (!isAdmin(checkNotNull(tokens).access)) {
+                endSession(LabError(R.string.lab_error_not_admin))
+                return@launch
+            }
             _state.value = LabUiState(loggedIn = true)
             reload()
         }
@@ -142,7 +152,7 @@ class LabViewModel(private val saved: SavedStateHandle) : ViewModel() {
         return call(renewed.access)
     }
 
-    private fun fail(e: Exception) {
+    private suspend fun fail(e: Exception) {
         when ((e as? LabHttpException)?.status) {
             401 -> endSession(LabError(R.string.lab_error_session, e.message))
             // Back to the login, to use another account.
@@ -151,9 +161,18 @@ class LabViewModel(private val saved: SavedStateHandle) : ViewModel() {
         }
     }
 
-    private fun endSession(error: LabError) {
+    /** Logs out here and on the website, whose session would otherwise log the same account in again. */
+    private suspend fun endSession(error: LabError) {
+        val refresh = tokens?.refresh
         tokens = null
-        _state.value = LabUiState(error = error)
+        _state.value = LabUiState(loading = true)
+        val loggedOut = try {
+            if (refresh != null) withContext(Dispatchers.IO) { auth.logout(refresh) }
+            refresh != null
+        } catch (_: IOException) {
+            false
+        }
+        _state.value = LabUiState(error = error.copy(logoutFailed = !loggedOut))
     }
 
     private companion object {

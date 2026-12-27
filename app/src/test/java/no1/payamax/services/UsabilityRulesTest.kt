@@ -143,7 +143,7 @@ class UsabilityRulesTest {
     }
 
     @Test
-    fun `when a sender has a title, then it is neutral`() {
+    fun `when a sender has a title, then it leans towards usable`() {
         // Arrange
         val rule = TitledOriginUsabilityProcessor()
 
@@ -152,7 +152,7 @@ class UsabilityRulesTest {
         val number = rule.guess(fromNumber("09123456789"))
 
         // Assert
-        assertEquals(0.5, title!!.probability, 0.0)
+        assertEquals(0.7, title!!.probability, 0.0)
         assertNull(number)
     }
 

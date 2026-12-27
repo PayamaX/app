@@ -10,9 +10,10 @@ import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
+import org.koin.core.module.Module
 
 open class PaxApp : Application() {
-    protected open val modules = listOf(appModule)
+    protected open val modules: List<Module> get() = listOf(appModule)
 
     private val payamakStore: PayamakStoreContract by inject()
 

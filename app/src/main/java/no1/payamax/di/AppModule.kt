@@ -7,7 +7,9 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import no1.payamax.BuildConfig
 import no1.payamax.access.RequiredPermissions
+import no1.payamax.composables.CommonMenuItemProvider
 import no1.payamax.composables.ConversationDeleteController
+import no1.payamax.composables.MenuItemProvider
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.modules.auth.AccessTokens
@@ -49,6 +51,7 @@ import java.io.File
 val appModule = module {
     single { UserPreferences(get()) }
     single { RequiredPermissions() }
+    single<MenuItemProvider> { CommonMenuItemProvider() }
     single<SqlDriver> {
         AndroidSqliteDriver(
             schema = PayamaxDatabase.Schema.synchronous(),

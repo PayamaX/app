@@ -1,39 +1,43 @@
 package no1.payamax.lab
 
-import no1.payamax.api.infrastructure.Serializer
-import no1.payamax.api.models.PagedModelPayamakReportProtectedPortable
-import no1.payamax.api.models.PayamakReportProtectedPortable
+import no1.payamax.api.admin.apis.PayamakReportsProtectedV1ControllerApi
+import no1.payamax.api.admin.infrastructure.ClientError
+import no1.payamax.api.admin.infrastructure.ClientException
+import no1.payamax.api.admin.infrastructure.ServerError
+import no1.payamax.api.admin.infrastructure.ServerException
+import no1.payamax.api.admin.models.PagedModelPayamakReportProtectedPortable
+import no1.payamax.api.admin.models.PayamakReportProtectedPortable
 import no1.payamax.config.PaxConfig
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.Usability
 import no1.payamax.utils.originOf
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
-/**
- * The admin's endpoint for reports. The generated client only covers the public API, but it does have
- * the models of this one.
- */
-class LabReportsApi(apiUrl: String, private val http: OkHttpClient) {
-    private val reports = "${apiUrl.trimEnd('/')}/v1/protected/payamak-reports".toHttpUrl()
-
-    /** Blocking. Pages count from 0, newest reports first. */
+/** The admin's reports, through the generated client of the protected API. */
+class LabReportsApi(private val apiUrl: String, private val http: OkHttpClient) {
+    /** Blocking. Pages count from 0, newest reports first. Throws [LabHttpException] if the server refuses. */
     fun flagged(page: Int, accessToken: String): PagedModelPayamakReportProtectedPortable {
-        val url = reports.newBuilder()
-            .addQueryParameter("flagged", "true")
-            .addQueryParameter("page", "$page")
-            .addQueryParameter("size", "$PAGE_SIZE")
-            .addQueryParameter("sort", "id,desc")
-            .build()
-        val request = Request.Builder().url(url)
-            .header("client", PaxConfig.API_CLIENT)
-            .header("Authorization", "Bearer $accessToken")
-            .build()
-        return Serializer.gson.fromJson(http.fetch(request), PagedModelPayamakReportProtectedPortable::class.java)
+        val reports = PayamakReportsProtectedV1ControllerApi(apiUrl, http)
+        // Set on this instance, as the generated client's own token is shared by the whole app.
+        reports.accessTokenProvider = { accessToken }
+        return try {
+            reports.getProtectedPayamakReports(
+                client = PaxConfig.API_CLIENT,
+                page = page,
+                size = PAGE_SIZE,
+                sort = listOf("id,desc"),
+                flagged = true,
+            )
+        } catch (e: ClientException) {
+            throw LabHttpException(e.statusCode, detailOf((e.response as? ClientError<*>)?.body))
+        } catch (e: ServerException) {
+            throw LabHttpException(e.statusCode, detailOf((e.response as? ServerError<*>)?.body))
+        }
     }
+
+    private fun detailOf(body: Any?): String = body?.toString().orEmpty().take(300)
 
     private companion object {
         const val PAGE_SIZE = 50

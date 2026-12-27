@@ -1,11 +1,15 @@
 package no1.payamax.lab
 
-import no1.payamax.api.models.PayamakReportProtectedPortable
+import no1.payamax.R
+import no1.payamax.api.admin.models.PayamakReportProtectedPortable
+import no1.payamax.composables.CommonMenuItemProvider
+import no1.payamax.composables.MenuItemProvider
 import no1.payamax.contracts.CellNumber
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.contracts.UsabilityRate
+import no1.payamax.di.appModule
 import no1.payamax.services.UsabilityProcessorEngine
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,6 +22,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.koin.dsl.koinApplication
+import java.util.Base64
 
 class LabTest {
     private val requests = mutableListOf<Request>()
@@ -68,6 +74,47 @@ class LabTest {
     }
 
     @Test
+    fun `when the admin logs out, then the website's session is ended with the refresh token`() {
+        LabAuth("https://auth.test/realms/pax", answering("", status = 204)).logout("the-refresh-token")
+
+        val request = requests.single()
+        assertEquals("/realms/pax/protocol/openid-connect/logout", request.url.encodedPath)
+        val form = request.body as FormBody
+        val fields = (0 until form.size).associate { form.name(it) to form.value(it) }
+        assertEquals(mapOf("client_id" to "AMP", "refresh_token" to "the-refresh-token"), fields)
+    }
+
+    @Test
+    fun `when logging out, then a session already over is fine but any other failure is not`() {
+        LabAuth("https://auth.test", answering("invalid_grant", status = 400)).logout("r")
+        assertThrows(LabHttpException::class.java) { LabAuth("https://auth.test", answering("", status = 500)).logout("r") }
+    }
+
+    @Test
+    fun `when a token is read, then only the ADMIN role of the Lab's own client makes an admin`() {
+        assertEquals(true, isAdmin(token("""{"resource_access":{"AMP":{"roles":["ADMIN"]}}}""")))
+        assertEquals(false, isAdmin(token("""{"resource_access":{"AMP":{"roles":["User"]}}}""")))
+        assertEquals(false, isAdmin(token("""{"resource_access":{"AMN":{"roles":["ADMIN"]}}}""")))
+        assertEquals(false, isAdmin(token("{}")))
+        assertEquals(false, isAdmin("not-a-token"))
+    }
+
+    @Test
+    fun `when the debug build lists its menu, then the Lab comes after the common items`() {
+        val common = CommonMenuItemProvider().items.map { it.title }
+        assertEquals(common + R.string.lab_title, LabMenuItemProvider().items.map { it.title })
+    }
+
+    @Test
+    fun `when the debug modules are loaded, then the Lab's menu replaces the common one`() {
+        val koin = koinApplication { modules(appModule, labModule) }.koin
+        assertEquals(LabMenuItemProvider::class, koin.get<MenuItemProvider>()::class)
+    }
+
+    private fun token(claims: String): String =
+        "header.${Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toByteArray())}.signature"
+
+    @Test
     fun `when flagged reports are loaded, then only those are asked for, with the token`() {
         // Arrange
         val body = """{"content":[{"identifier":5,"globalId":"7d1f0c7e-0000-4000-8000-000000000001","origin":"SHOP",
@@ -83,6 +130,8 @@ class LabTest {
         assertEquals("/v1/protected/payamak-reports", request.url.encodedPath)
         assertEquals("true", request.url.queryParameter("flagged"))
         assertEquals("2", request.url.queryParameter("page"))
+        assertEquals("50", request.url.queryParameter("size"))
+        assertEquals(listOf("id,desc"), request.url.queryParameterValues("sort"))
         assertEquals("Bearer token", request.header("Authorization"))
         assertEquals("AND#1", request.header("client"))
         assertEquals("SHOP", page.content.single().origin)
@@ -91,10 +140,13 @@ class LabTest {
     }
 
     @Test
-    fun `when the server refuses, then the status is kept`() {
-        val api = LabReportsApi("https://api.test", answering("no", status = 403))
-        val error = assertThrows(LabHttpException::class.java) { api.flagged(0, "token") }
-        assertEquals(403, error.status)
+    fun `when the server refuses or fails, then the status and its answer are kept`() {
+        for (status in listOf(401, 403, 500)) {
+            val api = LabReportsApi("https://api.test", answering("no", status))
+            val error = assertThrows(LabHttpException::class.java) { api.flagged(0, "token") }
+            assertEquals(status, error.status)
+            assertEquals("HTTP $status no", error.message)
+        }
     }
 
     @Test

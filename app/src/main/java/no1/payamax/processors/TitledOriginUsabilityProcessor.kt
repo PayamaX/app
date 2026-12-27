@@ -11,6 +11,6 @@ class TitledOriginUsabilityProcessor : PayamakUsabilityRuleContract {
     override val nameRes = R.string.titled
 
     override fun guess(payamak: Payamak): UsabilityRate? {
-        return if (payamak.origin.title.hasValue) UsabilityRate(1.0) else null
+        return if (payamak.origin.title.hasValue) UsabilityRate(0.7) else null
     }
 }

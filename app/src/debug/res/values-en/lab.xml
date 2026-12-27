@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lab_title">Lab</string>
     <string name="lab_login_text">Log in to the website as an admin to see the flagged reports.</string>
     <string name="lab_login">Log in to website</string>
     <string name="lab_reload">Reload</string>
@@ -11,6 +12,7 @@
     <string name="lab_error_no_browser">No browser found to log in with</string>
     <string name="lab_error_session">Your session has ended. Log in again.</string>
     <string name="lab_error_not_admin">This account is not an admin</string>
+    <string name="lab_error_logout">Could not log out of the website, so the next login may use the same account.</string>
     <string name="lab_error_load">Could not load the reports</string>
     <string name="lab_body_missing">The reporter did not share the text, so rules that read it have no opinion.</string>
     <string name="lab_section_report">Report</string>

@@ -251,7 +251,11 @@ private fun Field(label: Int, value: String?, color: Color = Color.Unspecified) 
 @Composable
 private fun ErrorText(error: LabError) {
     Text(
-        text = listOfNotNull(stringResource(error.message), error.detail).joinToString("\n"),
+        text = listOfNotNull(
+            stringResource(error.message),
+            error.detail,
+            if (error.logoutFailed) stringResource(R.string.lab_error_logout) else null,
+        ).joinToString("\n"),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         textAlign = TextAlign.Center,

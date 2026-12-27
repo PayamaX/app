@@ -20,10 +20,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -80,10 +77,7 @@ fun FilteredPayamaksComposable(
 	navController: NavHostController,
 	filter: PayamaksFilter,
 	modifier: Modifier = Modifier,
-	onOpenSettings: () -> Unit = {},
-	onOpenRankedOrigins: () -> Unit = {},
-	/** Null where the build has no Lab. */
-	onOpenLab: (() -> Unit)? = null,
+	menuItems: List<MenuItem> = emptyList(),
 ) {
     val context = LocalContext.current
     val emptyMessagesMessage = stringResource(R.string.empty_messages)
@@ -242,62 +236,24 @@ fun FilteredPayamaksComposable(
                                         expanded = showHomeMenu,
                                         onDismissRequest = { showHomeMenu = false }
                                     ) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = stringResource(R.string.profile_settings_title),
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Settings,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            },
-                                            onClick = {
-                                                showHomeMenu = false
-                                                onOpenSettings()
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = stringResource(R.string.ranked_origins_title),
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.ManageAccounts,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            },
-                                            onClick = {
-                                                showHomeMenu = false
-                                                onOpenRankedOrigins()
-                                            }
-                                        )
-                                        if (onOpenLab != null) {
+                                        for (item in menuItems) {
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = stringResource(R.string.lab_title),
+                                                        text = stringResource(item.title),
                                                         fontWeight = FontWeight.Medium
                                                     )
                                                 },
                                                 leadingIcon = {
                                                     Icon(
-                                                        imageVector = Icons.Outlined.Science,
+                                                        imageVector = item.icon,
                                                         contentDescription = null,
                                                         tint = MaterialTheme.colorScheme.onSurface
                                                     )
                                                 },
                                                 onClick = {
                                                     showHomeMenu = false
-                                                    onOpenLab()
+                                                    item.open(context, navController)
                                                 }
                                             )
                                         }

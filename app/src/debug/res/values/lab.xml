@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lab_title">آزمایشگاه</string>
     <string name="lab_login_text">برای دیدن گزارش‌های پرچم‌دار، با حساب مدیر در وب‌سایت وارد شوید.</string>
     <string name="lab_login">ورود به وب‌سایت</string>
     <string name="lab_reload">بارگذاری دوباره</string>
@@ -11,6 +12,7 @@
     <string name="lab_error_no_browser">مرورگری برای ورود پیدا نشد</string>
     <string name="lab_error_session">نشست شما پایان یافته است. دوباره وارد شوید.</string>
     <string name="lab_error_not_admin">این حساب مدیر نیست</string>
+    <string name="lab_error_logout">خروج از وب‌سایت ناموفق بود، پس ورود بعدی شاید باز با همین حساب باشد.</string>
     <string name="lab_error_load">بارگذاری گزارش‌ها ناموفق بود</string>
     <string name="lab_body_missing">گزارش‌دهنده متن پیام را نفرستاده است؛ قاعده‌های وابسته به متن نظری نمی‌دهند.</string>
     <string name="lab_section_report">گزارش</string>

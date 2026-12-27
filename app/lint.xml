@@ -4,5 +4,7 @@
     <issue id="all">
         <ignore path="**/generated/api/**" />
         <ignore path="**/generated/api-kotlin/**" />
+        <ignore path="**/generated/api-protected/**" />
+        <ignore path="**/generated/api-protected-kotlin/**" />
     </issue>
 </lint>
