@@ -71,8 +71,8 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 28
-        versionName = "$versionCode-expert"
+        versionCode = 29
+        versionName = "$versionCode-account-and-idempotency"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
