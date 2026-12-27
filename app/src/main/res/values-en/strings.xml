@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">PayamaX</string>
     <string name="app_title">PayamaX</string>
     <string name="app_title_full">PayamaX</string>
     <string name="app_subtitle">Smart SMS Filter &amp; Management</string>
@@ -50,6 +49,19 @@
     <string name="third_party_usage_vazirmatn">App font and incoming messages</string>
     <string name="third_party_usage_dastkhat">Outgoing messages</string>
     <string name="about_feature_4">• Manual reclassification and local engine learning</string>
+    <string name="about_identity_title">App details</string>
+    <string name="about_package_name">Package name</string>
+    <string name="about_version">Version</string>
+    <string name="about_installed_from">Installed from</string>
+    <string name="store_google_play">Google Play</string>
+    <string name="store_bazaar">Bazaar</string>
+    <string name="about_installed_from_unknown">Unknown</string>
+    <string name="about_ranked_title">Ranked senders</string>
+    <string name="about_ranked_by_user">Ranked by you</string>
+    <string name="about_ranked_by_pax">Provided by PayamaX</string>
+    <string name="about_ranked_last_update">Last update</string>
+    <string name="about_ranked_last_update_value">%1$s, %2$s</string>
+    <string name="about_ranked_never_updated">Not yet</string>
     <string name="about_share">Share PaX</string>
     <string name="about_share_message">PaX keeps important texts in view and silences spam. Get it here: %1$s</string>
     <string name="about_rate">Rate &amp; Review</string>

@@ -3,9 +3,12 @@ package no1.payamax.modules.rankedorigin
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.coroutines.asFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,6 +40,8 @@ class RankedOriginService(
     private val apiUrl: String = BuildConfig.PAX_API_URL,
 ) : RankedOriginContract {
 
+    private val lastSyncedState by lazy { MutableStateFlow(loadLastSynced()) }
+
     override fun itemsFlow(): Flow<List<RankedOriginEntity>> = queries.list().asFlow().map { it.awaitAsList() }
 
     override suspend fun cachedItems(): List<RankedOriginPublicPortable> {
@@ -63,6 +68,12 @@ class RankedOriginService(
 
     override fun userItemsFlow(): Flow<List<RankedOriginEntity>> =
         queries.listBySource(OriginRankSource.User).asFlow().map { it.awaitAsList() }
+
+    override fun countFlow(source: OriginRankSource): Flow<Long> =
+        queries.countBySource(source).asFlow().map { it.awaitAsOne() }.flowOn(Dispatchers.IO)
+
+    // The epoch stands for "never", so that the first sync asks for everything.
+    override fun lastSyncedFlow(): Flow<Instant?> = lastSyncedState.map { instant -> instant.takeIf { it != Instant.EPOCH } }
 
     override suspend fun remove(id: Long) {
         mutex.withLock { queries.deleteById(id) }
@@ -151,6 +162,7 @@ class RankedOriginService(
         preferences.edit {
             putString(RANKED_ORIGIN_LAST_SYNCED, value.toCompact())
         }
+        lastSyncedState.value = value
     }
 }
 

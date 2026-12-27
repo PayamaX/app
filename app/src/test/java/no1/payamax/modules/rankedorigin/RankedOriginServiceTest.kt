@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.time.Instant
 
 class RankedOriginServiceTest {
 
@@ -104,6 +105,57 @@ class RankedOriginServiceTest {
         // Assert
         assertEquals(listOf("NEWS"), service.userItemsFlow().first().map { it.origin })
         assertEquals(setOf("SHOP", "NEWS"), service.cachedEntries().map { it.origin }.toSet())
+    }
+
+    @Test
+    fun `when both the user and PayamaX ranked senders, then each source is counted on its own`() = runBlocking {
+        // Arrange
+        serverRanked("SHOP", 0.0)
+        serverRanked("ADS", 0.0)
+        service.upsert(Origin(null, "BANK", null), 1.0, OriginRankSource.User)
+
+        // Act
+        val byUser = service.countFlow(OriginRankSource.User).first()
+        val byPax = service.countFlow(OriginRankSource.PayamaX).first()
+
+        // Assert
+        assertEquals(1L, byUser)
+        assertEquals(2L, byPax)
+    }
+
+    @Test
+    fun `when the rankings were never synced, then there is no last update time`() = runBlocking {
+        // Act
+        val lastUpdate = service.lastSyncedFlow().first()
+
+        // Assert
+        assertNull(lastUpdate)
+    }
+
+    @Test
+    fun `when an earlier run synced, then its time is the last update time`() = runBlocking {
+        // Arrange
+        lastSynced = "1700000000.000000000"
+
+        // Act
+        val lastUpdate = service.lastSyncedFlow().first()
+
+        // Assert
+        assertEquals(Instant.ofEpochSecond(1700000000), lastUpdate)
+    }
+
+    @Test
+    fun `when a sync finds nothing new, then the last update time still moves`() = runBlocking {
+        // Arrange
+        lastSynced = "1700000000.000000000"
+        val before = service.lastSyncedFlow().first()
+        server.enqueue(jsonResponse(200, "[]"))
+
+        // Act
+        service.sync()
+
+        // Assert
+        assertEquals(true, service.lastSyncedFlow().first()!! > before!!)
     }
 
     private val onePage = """[{"globalId":"00000000-0000-0000-0000-000000000001","identifier":1,"origin":"NEWSHOP",""" +

@@ -49,6 +49,8 @@ class PayamakReportServiceTest {
         }
         override suspend fun sync() {}
         override fun userItemsFlow() = flowOf(emptyList<RankedOriginEntity>())
+        override fun countFlow(source: OriginRankSource) = flowOf(0L)
+        override fun lastSyncedFlow() = flowOf(null)
         override suspend fun remove(id: Long) {}
     }
     private val engine = UsabilityProcessorEngine(emptyList())
