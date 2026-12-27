@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="sms_permission_title">دسترسی به پیامک‌ها</string>
-    <string name="sms_permission_text">پیامکص برای نمایش و دسته‌بندی پیامک‌ها و اطلاع از پیامک‌های تازه، به مجوز پیامک نیاز دارد. برنامه پیامک پیش‌فرض گوشی شما تغییر نمی‌کند.</string>
-    <string name="sms_permission_action">اجازه دسترسی به پیامک‌ها</string>
-    <string name="sms_permission_granted">دسترسی به پیامک‌ها فعال شد</string>
-</resources>
