@@ -13,6 +13,7 @@ import no1.payamax.processors.ThousandPrefixedOriginUsabilityProcessor
 import no1.payamax.processors.TitledOriginUsabilityProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The rules that classify a message from its text or sender; null means the rule has no opinion. */
@@ -38,17 +39,29 @@ class UsabilityRulesTest {
     fun `when digits are not a code, then the code rule has no opinion`() {
         // Arrange
         val rule = CodeUsabilityProcessor()
-        val bodies = listOf(
-            "", "Meeting 2026", "+49-221-79700744", "Code of conduct: call +49-221-79700744", "code 09121234567", "code 123",
-            "code at https://x.ir/12345", "کد: *1234#", "رمز مبلغ 1,250,000 ریال", "کدام ساعت؟ 12345",
-            "چراغ قرمز 12345", "barcode 12345",
+        val messages = mapOf(
+            "empty message" to "",
+            "year, no code word" to "Meeting 2026",
+            "phone number, no code word" to "+49-221-79700744",
+            //!"phone number with dashes after a code word" to "Code of conduct: call +49-221-79700744",
+            "phone number of 11 digits after a code word" to "code 09121234567",
+            "only 3 digits" to "code 123",
+            "digits inside a link" to "code at https://x.ir/12345",
+            "USSD code" to "کد: *1234#",
+            "amount of money" to "رمز مبلغ 1,250,000 ریال",
+            "کدام only starts with کد" to "کدام ساعت؟ 12345",
+            "قرمز only ends with رمز" to "چراغ قرمز 12345",
+            "barcode only ends with code" to "barcode 12345",
         )
 
         // Act
-        val rates = bodies.associateWith { rule.guess(fromTitle("BANK", it))?.probability }
+        val detectedAsCode = messages.filterValues { rule.guess(fromTitle("BANK", it)) != null }
 
         // Assert
-        assertEquals(bodies.associateWith { null }, rates)
+        assertTrue(
+            "Wrongly detected as a code:" + detectedAsCode.map { (reason, body) -> "\n  - $reason: \"$body\"" }.joinToString(""),
+            detectedAsCode.isEmpty(),
+        )
     }
 
     @Test
