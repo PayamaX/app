@@ -11,13 +11,13 @@ import no1.payamax.utils.DefaultSmsHelper
  * being the default SMS app is a role instead, so it has none.
  */
 enum class AppPermission(vararg val manifestPermissions: String) {
-    DefaultSmsApp,
+    DefaultPayamakApp,
     Payamaks(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS),
     Contacts(Manifest.permission.READ_CONTACTS),
     Phone(Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.READ_PHONE_STATE);
 
     fun isGranted(context: Context): Boolean = when (this) {
-        DefaultSmsApp -> DefaultSmsHelper.isDefaultSmsApp(context)
+        DefaultPayamakApp -> DefaultSmsHelper.isDefaultSmsApp(context)
         else -> manifestPermissions.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }

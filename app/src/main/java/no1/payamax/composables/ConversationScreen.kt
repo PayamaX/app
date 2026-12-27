@@ -99,7 +99,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import no1.payamax.R
-import no1.payamax.access.requiredPermissions
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.theme.ColorSchemeExtension
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -1193,7 +1193,7 @@ fun ConversationScreen(
 						val isSelectedForDelete = msgId in deleteController.selectedKeys
 						val onLongPressed = {
 							if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
-							else if (requiredPermissions.canChangePayamaks) deleteController.start(msgId)
+							else if (RequiredPermissions.canChangePayamaks) deleteController.start(msgId)
 						}
 
 						if (isReportMode) {

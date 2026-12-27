@@ -19,12 +19,12 @@ class PermissionRequest(val needsSettings: Boolean, val launch: () -> Unit)
 /** [onAnswered] is called once the user has answered Android's dialog, whatever the answer. */
 @Composable
 fun rememberPermissionRequest(permission: AppPermission, onAnswered: () -> Unit): PermissionRequest = key(permission) {
-    if (permission == AppPermission.DefaultSmsApp) rememberDefaultSmsAppRequest(onAnswered)
+    if (permission == AppPermission.DefaultPayamakApp) rememberDefaultPayamakAppRequest(onAnswered)
     else rememberManifestPermissionsRequest(permission, onAnswered)
 }
 
 @Composable
-private fun rememberDefaultSmsAppRequest(onAnswered: () -> Unit): PermissionRequest {
+private fun rememberDefaultPayamakAppRequest(onAnswered: () -> Unit): PermissionRequest {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onAnswered() }
     return PermissionRequest(needsSettings = false) {

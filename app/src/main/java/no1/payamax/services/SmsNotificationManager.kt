@@ -13,7 +13,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import no1.payamax.R
-import no1.payamax.access.requiredPermissions
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
 
@@ -81,7 +81,7 @@ object SmsNotificationManager {
         timestamp: Long,
         usabilityClass: PayamakUsabilityClass?
     ) {
-        if (!requiredPermissions.hasPayamakAccess(context)) {
+        if (!RequiredPermissions.payamakAccess.isGranted(context)) {
             Log.d(TAG, "Skipping notification because PayamaX has no access to SMS")
             return
         }

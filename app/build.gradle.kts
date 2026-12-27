@@ -71,7 +71,6 @@ android {
             useSupportLibrary = true
         }
 
-        buildConfigField("boolean", "MUST_BE_DEFAULT_SMS_APP", "true")
         buildConfigField("String", "PAX_API_URL", javaStringLiteral(envar("PAX_API_URL", defaultPaxApiUrl)))
         buildConfigField("String", "PAX_AUTH_REALM_URL", javaStringLiteral(envar("PAX_AUTH_REALM_URL", defaultPaxAuthRealmUrl)))
     }
@@ -115,9 +114,11 @@ android {
         create("expert") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
-            // Its manifest also makes sure that it can't be.
-            buildConfigField("boolean", "MUST_BE_DEFAULT_SMS_APP", "false")
         }
+    }
+    sourceSets {
+        // Debug is release for developers, so it needs the same RequiredPermissions.
+        getByName("debug").kotlin.directories.add("src/release/java")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

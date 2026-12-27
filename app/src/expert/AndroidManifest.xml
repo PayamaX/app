@@ -5,7 +5,7 @@
     <application>
         <!-- Incoming SMS, which another app stores as the default SMS app -->
         <receiver
-            android:name=".services.ReceivedPayamaksReceiver"
+            android:name=".services.ExpertPayamakReceiver"
             android:permission="android.permission.BROADCAST_SMS"
             android:exported="true">
             <intent-filter>

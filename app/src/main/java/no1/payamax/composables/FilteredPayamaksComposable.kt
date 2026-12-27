@@ -59,7 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import no1.payamax.R
-import no1.payamax.access.requiredPermissions
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ConversationRoute
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -91,7 +91,7 @@ fun FilteredPayamaksComposable(
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
 
-    val canDelete = requiredPermissions.canChangePayamaks
+    val canDelete = RequiredPermissions.canChangePayamaks
     var showSpamMenu by remember { mutableStateOf(false) }
     var showHomeMenu by remember { mutableStateOf(false) }
 

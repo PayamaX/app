@@ -1,6 +1,6 @@
 package no1.payamax.modules.payamak
 
-import no1.payamax.access.requiredPermissions
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.utils.SimCard
 import no1.payamax.utils.SimCards
 import android.Manifest
@@ -54,7 +54,7 @@ class AndroidPayamakSource(private val context: Context) : PayamakSource {
     override fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    override fun canChange(): Boolean = requiredPermissions.canChangePayamaks
+    override fun canChange(): Boolean = RequiredPermissions.canChangePayamaks
 
     override fun queryAll(): Cursor? = context.contentResolver.query(
         "content://sms".toUri(),

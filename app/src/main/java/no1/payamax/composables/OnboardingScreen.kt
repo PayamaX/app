@@ -119,7 +119,7 @@ import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.access.AppPermission
 import no1.payamax.access.rememberPermissionRequest
-import no1.payamax.access.requiredPermissions
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.theme.PayamaxTheme
 import no1.payamax.theme.BrandBlue
@@ -140,15 +140,15 @@ private sealed interface OnboardingPage {
     data object Language : OnboardingPage
     data object Welcome : OnboardingPage
 
-    /** Asks for one of [requiredPermissions]. */
+    /** Asks for one of [RequiredPermissions]. */
     data class Permission(val permission: AppPermission) : OnboardingPage
 }
 
 private val ONBOARDING_PAGES: List<OnboardingPage> =
-    listOf(OnboardingPage.Language, OnboardingPage.Welcome) + requiredPermissions.all.map { OnboardingPage.Permission(it) }
+    listOf(OnboardingPage.Language, OnboardingPage.Welcome) + RequiredPermissions.all.map { OnboardingPage.Permission(it) }
 
 /** The page asking for access to the payamaks, which the pages after it need. */
-private val PAYAMAK_ACCESS_PAGE = ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(requiredPermissions.payamakAccess))
+private val PAYAMAK_ACCESS_PAGE = ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(RequiredPermissions.payamakAccess))
 
 @Composable
 fun OnboardingScreen(navController: NavHostController? = null) {
@@ -172,13 +172,13 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         pageCount = { ONBOARDING_PAGES.size }
     )
 
-    fun grantedPermissions(): Set<AppPermission> = requiredPermissions.all.filter { it.isGranted(context) }.toSet()
+    fun grantedPermissions(): Set<AppPermission> = RequiredPermissions.all.filter { it.isGranted(context) }.toSet()
 
     // Choosing a language recreates the activity; the pager keeps its page through that.
     val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
 
     var granted by remember { mutableStateOf(grantedPermissions()) }
-    val hasPayamakAccess = requiredPermissions.payamakAccess in granted
+    val hasPayamakAccess = RequiredPermissions.payamakAccess in granted
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
@@ -186,7 +186,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     fun refreshAllStatuses() {
         granted = grantedPermissions()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
-        if (requiredPermissions.payamakAccess in granted && !isInspectionMode) {
+        if (RequiredPermissions.payamakAccess in granted && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -262,7 +262,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         continueSoonFrom(PAYAMAK_ACCESS_PAGE)
     }
 
-    val permissionRequests = requiredPermissions.all.associateWith { permission ->
+    val permissionRequests = RequiredPermissions.all.associateWith { permission ->
         rememberPermissionRequest(permission) {
             refreshAllStatuses()
             if (permission in granted) {
@@ -270,7 +270,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     // Messages read before the permission get their SIM's name and number now.
                     KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
                 }
-                if (permission == requiredPermissions.payamakAccess &&
+                if (permission == RequiredPermissions.payamakAccess &&
                     !hasNotifPermission &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
@@ -615,7 +615,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 @get:StringRes
 private val AppPermission.actionLabel: Int
     get() = when (this) {
-        AppPermission.DefaultSmsApp -> R.string.onboarding_default_action
+        AppPermission.DefaultPayamakApp -> R.string.onboarding_default_action
         AppPermission.Payamaks -> R.string.payamak_permission_action
         AppPermission.Contacts -> R.string.onboarding_contacts_action
         AppPermission.Phone -> R.string.onboarding_sim_action
@@ -628,7 +628,7 @@ private fun PermissionOnboardingPage(
     haloScale: Float,
     parallaxProvider: () -> Float
 ) = when (permission) {
-    AppPermission.DefaultSmsApp -> DefaultSmsOnboardingPage(isGranted, haloScale, parallaxProvider)
+    AppPermission.DefaultPayamakApp -> DefaultSmsOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Payamaks -> PayamaksOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Contacts -> ContactsOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Phone -> SimOnboardingPage(isGranted, haloScale, parallaxProvider)
