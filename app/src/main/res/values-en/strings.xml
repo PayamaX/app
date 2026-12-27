@@ -158,6 +158,10 @@
     <string name="report_dialog_submitting">Saving and submitting to server...</string>
     <string name="report_success_toast">SMS report saved and submitted successfully</string>
     <string name="report_saved_offline_toast">Report saved to local database, but server submission failed</string>
+    <string name="report_dialog_signing_in">Waiting for you to sign in or register in the browser…</string>
+    <string name="report_sign_in_cancelled_toast">Sign-in was cancelled. The report was not sent, and what you entered is kept</string>
+    <string name="report_sign_in_failed_toast">Sign-in failed. The report was not sent, and what you entered is kept. Check your internet connection and browser, then try again</string>
+    <string name="report_submit_again_toast">You are signed in. Please check the report and submit it again</string>
     <string name="report_no_selection_toast">Please select at least one message to report</string>
     <string name="report_already_reported">Already reported</string>
 

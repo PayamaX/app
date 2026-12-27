@@ -17,9 +17,13 @@ import no1.payamax.config.PaxConfig
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.db.PayamakReportQueries
 import no1.payamax.enums.OriginRankSource
+import no1.payamax.modules.auth.AccessTokens
+import no1.payamax.modules.auth.SignInRequiredException
+import no1.payamax.modules.auth.authorized
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.services.UsabilityProcessorEngine
 import no1.payamax.utils.toCompact
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 
@@ -27,7 +31,9 @@ class PayamakReportService(
     private val reportQueries: PayamakReportQueries,
     private val rankedOriginContract: RankedOriginContract,
     private val engine: UsabilityProcessorEngine,
-    private val gson: Gson = Gson()
+    private val accessTokens: AccessTokens,
+    private val gson: Gson = Gson(),
+    private val apiUrl: String = BuildConfig.PAX_API_URL,
 ) : PayamakReportContract {
 
     override suspend fun savedReportsByPayamakId(): Map<Long, SavedPayamakReport> = withContext(Dispatchers.IO) {
@@ -51,6 +57,16 @@ class PayamakReportService(
         usableInfoSharingOption: UsableInfoSharingOption
     ): ReportSubmissionResult {
         if (items.isEmpty()) return ReportSubmissionResult.Success(0)
+
+        // Before anything is saved, so that a report resumed after sign-in is saved once.
+        val tokenFailure: IOException? = try {
+            accessTokens.get()
+            null
+        } catch (_: SignInRequiredException) {
+            return ReportSubmissionResult.SignInRequired
+        } catch (e: IOException) {
+            e
+        }
 
         val insertedIds = mutableListOf<Long>()
         val apiItems = mutableListOf<PayamakReportPublicInput>()
@@ -157,29 +173,45 @@ class PayamakReportService(
             )
         }
 
+        if (tokenFailure != null) return savedLocallyOnly(items.size, tokenFailure)
+
         // 2. Call API endpoint. Each call accepts at most 100 items.
+        var sentCount = 0
         return try {
             withContext(Dispatchers.IO) {
-                val api = PayamakReportsPublicV1ControllerApi(BuildConfig.PAX_API_URL)
+                val api = PayamakReportsPublicV1ControllerApi(apiUrl)
                 val itemChunks = apiItems.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 val idChunks = insertedIds.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 for ((itemChunk, idChunk) in itemChunks.zip(idChunks)) {
-                    api.postPublicPayamakReport(
-                        client = PaxConfig.API_CLIENT,
-                        payamakReportPostPublicInput = PayamakReportPostPublicInput(items = itemChunk),
-                    )
+                    accessTokens.authorized { token ->
+                        api.accessTokenProvider = { token }
+                        api.postPublicPayamakReport(
+                            client = PaxConfig.API_CLIENT,
+                            payamakReportPostPublicInput = PayamakReportPostPublicInput(items = itemChunk),
+                        )
+                    }
+                    sentCount += itemChunk.size
                     for (id in idChunk) {
                         reportQueries.markAsSynced(id)
                     }
                 }
             }
             ReportSubmissionResult.Success(items.size)
+        } catch (e: SignInRequiredException) {
+            if (sentCount > 0) return savedLocallyOnly(items.size, e)
+            // The session ended just now. The same report is submitted again after sign-in.
+            for (id in insertedIds) reportQueries.delete(id)
+            ReportSubmissionResult.SignInRequired
         } catch (e: Exception) {
-            val detail = e.describeReportFailure()
-            // android.util.Log is a stub in local JVM tests and throws when called.
-            runCatching { Log.e(TAG, "Global persist failed after local save: $detail", e) }
-            ReportSubmissionResult.SavedLocallyOnly(items.size, e)
+            savedLocallyOnly(items.size, e)
         }
+    }
+
+    private fun savedLocallyOnly(count: Int, cause: Exception): ReportSubmissionResult {
+        val detail = cause.describeReportFailure()
+        // android.util.Log is a stub in local JVM tests and throws when called.
+        runCatching { Log.e(TAG, "Global persist failed after local save: $detail", cause) }
+        return ReportSubmissionResult.SavedLocallyOnly(count, cause)
     }
 
     private companion object {

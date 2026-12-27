@@ -26,3 +26,7 @@ SELECT last_insert_rowid();
 
 markAsSynced:
 UPDATE PayamakReportEntity SET synced = 1 WHERE id = :id;
+
+
+delete:
+DELETE FROM PayamakReportEntity WHERE id = :id;

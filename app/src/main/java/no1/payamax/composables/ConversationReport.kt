@@ -1,6 +1,8 @@
 package no1.payamax.composables
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,10 +33,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,23 +47,61 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import no1.payamax.R
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.Conversation
+import no1.payamax.model.ReviewableProcessedPayamak
+import no1.payamax.modules.auth.BrowserSignIn
+import no1.payamax.modules.auth.SignInResult
 import no1.payamax.modules.report.PayamakReportContract
 import no1.payamax.modules.report.PayamakReportSubmissionItem
 import no1.payamax.modules.report.ReportSubmissionResult
 import no1.payamax.modules.report.UsableInfoSharingOption
 import no1.payamax.modules.report.applySavedPayamakReports
 import no1.payamax.modules.report.describeReportFailure
+import org.koin.java.KoinJavaComponent
+
+/** What the user is told after submitting. */
+sealed interface ReportNotice {
+    data class Submitted(val result: ReportSubmissionResult) : ReportNotice
+    data object SignInCancelled : ReportNotice
+    data object SignInFailed : ReportNotice
+
+    /** Signed in, but the report could not be put together again by itself. */
+    data object SubmitAgain : ReportNotice
+}
+
+/** A row that can be selected for a report: the last [message] of a conversation, or one of a conversation's. */
+data class ReportCandidate(val key: String, val message: ReviewableProcessedPayamak)
+
+fun Conversation.reportCandidate() = ReportCandidate(key, lastPayamak)
+
+fun ReviewableProcessedPayamak.reportCandidate() = ReportCandidate(pp.id.toString(), this)
 
 /**
- * Reports conversations to the server in a batch. Holds the selection and the user's opinions in
+ * Reports messages to the server in a batch. Holds the selection and the user's opinions in
  * report mode; [ConversationReportTopBar] and [ConversationReportDialog] are its UI.
+ *
+ * If the user has to sign in first, the browser opens over the app. The report waits here meanwhile,
+ * and in [savedState] in case Android closes the app.
  */
-class ConversationReportController(private val reportService: PayamakReportContract) {
+class ConversationReportController(
+    private val reportService: PayamakReportContract,
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+    private enum class Stage { Editing, Submitting, SignInNeeded, SigningIn }
+
+    private var stage by mutableStateOf(Stage.Editing)
+
     var isActive by mutableStateOf(false)
         private set
     val selectedKeys = mutableStateMapOf<String, Boolean>()
@@ -71,12 +112,32 @@ class ConversationReportController(private val reportService: PayamakReportContr
     val reportedPayamakIds = mutableStateMapOf<Long, Boolean>()
 
     var isConfirming by mutableStateOf(false)
-    var isSubmitting by mutableStateOf(false)
-        private set
+    val isSubmitting get() = stage != Stage.Editing
+
+    /** The browser has to be opened for sign-in; [onSignInOpened] follows. */
+    val isSignInNeeded get() = stage == Stage.SignInNeeded
+    val isSigningIn get() = stage == Stage.SigningIn
     var allowAllSpamInfo by mutableStateOf(true)
     var usableSharingOption by mutableStateOf(UsableInfoSharingOption.PARTIAL)
 
-    /** Starts report mode, with the conversation [key] selected if given. */
+    /** Shown once by the UI, which then sets it to null. */
+    var notice by mutableStateOf<ReportNotice?>(null)
+
+    /** The report that waits for sign-in. New messages must not change it. */
+    private var waitingItems: List<PayamakReportSubmissionItem>? = null
+
+    /** The messages of that report if the app was closed meanwhile, until [resumeRestored] finds them again. */
+    private var restoredPayamakIds: List<Long>? = null
+
+    /** Signed in after the app was closed: [resumeRestored] is needed. */
+    var isRestoredReportReady by mutableStateOf(false)
+        private set
+
+    init {
+        savedState.get<String>(DRAFT_KEY)?.let { restore(Json.decodeFromString(it)) }
+    }
+
+    /** Starts report mode, with the candidate [key] selected if given. */
     fun start(key: String? = null) {
         isActive = true
         selectOnly(listOfNotNull(key))
@@ -111,41 +172,147 @@ class ConversationReportController(private val reportService: PayamakReportContr
         }
     }
 
-    /** Submits the selected ones of [conversations] and leaves report mode unless that failed. */
-    suspend fun submit(conversations: List<Conversation>): ReportSubmissionResult {
-        isSubmitting = true
-        try {
-            val items = conversations.filter { it.key in selectedKeys }.map { conversation ->
-                val message = conversation.lastPayamak
+    /** Submits the selected ones of [candidates] and leaves report mode unless that failed. */
+    suspend fun submit(candidates: List<ReportCandidate>) {
+        if (isSubmitting) return
+        submitItems(
+            candidates.filter { it.key in selectedKeys }.map { (_, message) ->
                 PayamakReportSubmissionItem(
                     message = message,
                     userOpinion = opinions[message.pp.id] ?: message.pp.activeUsabilityClass,
                     userComment = comments[message.pp.id] ?: ""
                 )
+            },
+            isAfterSignIn = false,
+        )
+    }
+
+    fun onSignInOpened() {
+        stage = Stage.SigningIn
+    }
+
+    /** Continues the waiting report if the user signed in, and otherwise goes back to editing it. */
+    suspend fun onSignInFinished(result: SignInResult) {
+        // The user stopped waiting for it.
+        if (stage != Stage.SigningIn && stage != Stage.SignInNeeded) return
+        val items = waitingItems
+        when (result) {
+            SignInResult.Cancelled -> backToEditing(ReportNotice.SignInCancelled)
+            SignInResult.Failed -> backToEditing(ReportNotice.SignInFailed)
+            SignInResult.SignedIn ->
+                if (items != null) submitItems(items, isAfterSignIn = true) else isRestoredReportReady = true
+        }
+    }
+
+    /**
+     * Continues a report from before the app was closed, once its messages are loaded. If one of
+     * them is not among [candidates] any more, the user has to look at the report again.
+     */
+    suspend fun resumeRestored(candidates: List<ReportCandidate>) {
+        if (!isRestoredReportReady) return
+        isRestoredReportReady = false
+        val messages = candidates.associate { it.message.pp.id to it.message }
+        val items = restoredPayamakIds.orEmpty().mapNotNull { id ->
+            messages[id]?.let { message ->
+                PayamakReportSubmissionItem(message, opinions[id] ?: return@let null, comments[id].orEmpty())
             }
-            val result = reportService.submitBatchReport(
+        }
+        if (items.isEmpty() || items.size != restoredPayamakIds?.size) {
+            backToEditing(ReportNotice.SubmitAgain)
+        } else {
+            submitItems(items, isAfterSignIn = true)
+        }
+    }
+
+    /** Closes the dialog, also while waiting for the browser. */
+    fun dismiss() {
+        if (stage == Stage.Submitting) return
+        backToEditing(null)
+        isConfirming = false
+    }
+
+    private suspend fun submitItems(items: List<PayamakReportSubmissionItem>, isAfterSignIn: Boolean) {
+        stage = Stage.Submitting
+        val result = try {
+            reportService.submitBatchReport(
                 items = items,
                 allowAllSpamInfo = allowAllSpamInfo,
                 usableInfoSharingOption = usableSharingOption
             )
-            if (result !is ReportSubmissionResult.Failure) {
-                for (item in items) reportedPayamakIds[item.message.pp.id] = true
-                stop()
-            }
-            return result
-        } finally {
-            isSubmitting = false
-            isConfirming = false
+        } catch (e: Throwable) {
+            backToEditing(null)
+            throw e
         }
+        if (result is ReportSubmissionResult.SignInRequired) {
+            // Asking again right after a sign-in could go on forever.
+            if (isAfterSignIn) backToEditing(ReportNotice.SignInFailed) else waitForSignIn(items)
+            return
+        }
+        backToEditing(ReportNotice.Submitted(result))
+        isConfirming = false
+        if (result !is ReportSubmissionResult.Failure) {
+            for (item in items) reportedPayamakIds[item.message.pp.id] = true
+            stop()
+        }
+    }
+
+    private fun waitForSignIn(items: List<PayamakReportSubmissionItem>) {
+        waitingItems = items
+        val draft = ReportDraft(
+            payamakIds = items.map { it.message.pp.id },
+            selectedKeys = selectedKeys.keys.toList(),
+            opinions = opinions + items.associate { it.message.pp.id to it.userOpinion },
+            comments = comments.toMap(),
+            allowAllSpamInfo = allowAllSpamInfo,
+            usableSharingOption = usableSharingOption,
+        )
+        savedState[DRAFT_KEY] = Json.encodeToString(draft)
+        stage = Stage.SignInNeeded
+    }
+
+    private fun restore(draft: ReportDraft) {
+        restoredPayamakIds = draft.payamakIds
+        isActive = true
+        selectOnly(draft.selectedKeys)
+        opinions.putAll(draft.opinions)
+        comments.putAll(draft.comments)
+        allowAllSpamInfo = draft.allowAllSpamInfo
+        usableSharingOption = draft.usableSharingOption
+        isConfirming = true
+        stage = Stage.SigningIn
+    }
+
+    private fun backToEditing(notice: ReportNotice?) {
+        waitingItems = null
+        restoredPayamakIds = null
+        isRestoredReportReady = false
+        savedState.remove<String>(DRAFT_KEY)
+        stage = Stage.Editing
+        this.notice = notice
+    }
+
+    private companion object {
+        const val DRAFT_KEY = "report_waiting_for_sign_in"
     }
 }
 
+/** A report that waits for sign-in, as kept while Android has closed the app. */
+@Serializable
+private class ReportDraft(
+    val payamakIds: List<Long>,
+    val selectedKeys: List<String>,
+    val opinions: Map<Long, PayamakUsabilityClass>,
+    val comments: Map<Long, String>,
+    val allowAllSpamInfo: Boolean,
+    val usableSharingOption: UsableInfoSharingOption,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationReportTopBar(controller: ConversationReportController, visibleConversations: List<Conversation>) {
+fun ConversationReportTopBar(controller: ConversationReportController, candidates: List<ReportCandidate>) {
     val context = LocalContext.current
     val noSelectionMessage = stringResource(R.string.report_no_selection_toast)
-    val allSelected = visibleConversations.isNotEmpty() && controller.selectedKeys.size == visibleConversations.size
+    val allSelected = candidates.isNotEmpty() && controller.selectedKeys.size == candidates.size
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
@@ -177,7 +344,7 @@ fun ConversationReportTopBar(controller: ConversationReportController, visibleCo
         },
         actions = {
             IconButton(onClick = {
-                controller.selectOnly(if (allSelected) emptyList() else visibleConversations.map { it.key })
+                controller.selectOnly(if (allSelected) emptyList() else candidates.map { it.key })
             }) {
                 Icon(
                     imageVector = if (allSelected) Icons.Default.Deselect else Icons.Default.SelectAll,
@@ -203,14 +370,72 @@ fun ConversationReportTopBar(controller: ConversationReportController, visibleCo
     )
 }
 
-/** Asks what may be shared, then submits the selected conversations. */
+/** The controller of this screen. It outlives the activity's recreation, as does its input. */
 @Composable
-fun ConversationReportDialog(controller: ConversationReportController, conversations: List<Conversation>) {
+fun conversationReportController(): ConversationReportController = viewModel {
+    ConversationReportController(
+        reportService = KoinJavaComponent.get(PayamakReportContract::class.java),
+        savedState = createSavedStateHandle(),
+    )
+}
+
+/** Opens the browser when a report needs sign-in, and continues the report afterwards. */
+@Composable
+private fun ReportSignIn(controller: ConversationReportController, candidates: List<ReportCandidate>?) {
+    val browserSignIn = remember { KoinJavaComponent.get<BrowserSignIn>(BrowserSignIn::class.java) }
+    // The controller's scope goes on when the activity is recreated.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        controller.viewModelScope.launch { controller.onSignInFinished(browserSignIn.finish(result.data)) }
+    }
+    LaunchedEffect(controller.isSignInNeeded) {
+        if (!controller.isSignInNeeded) return@LaunchedEffect
+        val intent = browserSignIn.intent()
+        if (intent == null) {
+            controller.onSignInFinished(SignInResult.Failed)
+        } else {
+            launcher.launch(intent)
+            controller.onSignInOpened()
+        }
+    }
+    LaunchedEffect(controller.isRestoredReportReady, candidates != null) {
+        if (controller.isRestoredReportReady && candidates != null) {
+            controller.viewModelScope.launch { controller.resumeRestored(candidates) }
+        }
+    }
+}
+
+/**
+ * Asks what may be shared, then submits the selected ones of [candidates], which are null until
+ * they are loaded.
+ */
+@Composable
+fun ConversationReportDialog(controller: ConversationReportController, candidates: List<ReportCandidate>?) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val spacing = MaterialTheme.spacing
     val successMessage = stringResource(R.string.report_success_toast)
     val savedOfflineMessage = stringResource(R.string.report_saved_offline_toast)
+    val signInCancelledMessage = stringResource(R.string.report_sign_in_cancelled_toast)
+    val signInFailedMessage = stringResource(R.string.report_sign_in_failed_toast)
+    val submitAgainMessage = stringResource(R.string.report_submit_again_toast)
+
+    ReportSignIn(controller, candidates)
+
+    LaunchedEffect(controller.notice) {
+        val message = when (val notice = controller.notice ?: return@LaunchedEffect) {
+            is ReportNotice.Submitted -> when (val result = notice.result) {
+                is ReportSubmissionResult.Success -> successMessage
+                is ReportSubmissionResult.SavedLocallyOnly ->
+                    "$savedOfflineMessage\n${result.throwable.describeReportFailure()}"
+                is ReportSubmissionResult.Failure -> result.throwable.describeReportFailure()
+                ReportSubmissionResult.SignInRequired -> signInFailedMessage
+            }
+            ReportNotice.SignInCancelled -> signInCancelledMessage
+            ReportNotice.SignInFailed -> signInFailedMessage
+            ReportNotice.SubmitAgain -> submitAgainMessage
+        }
+        controller.notice = null
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
 
     if (controller.isConfirming) {
         val currentLayoutDirection = LocalLayoutDirection.current
@@ -219,7 +444,7 @@ fun ConversationReportDialog(controller: ConversationReportController, conversat
 
         AlertDialog(
             onDismissRequest = {
-                if (!controller.isSubmitting) controller.isConfirming = false
+                if (!controller.isSubmitting) controller.dismiss()
             },
             title = {
                 CompositionLocalProvider(
@@ -352,7 +577,10 @@ fun ConversationReportDialog(controller: ConversationReportController, conversat
                                 )
                                 Spacer(modifier = Modifier.width(spacing.medium))
                                 Text(
-                                    text = stringResource(R.string.report_dialog_submitting),
+                                    text = stringResource(
+                                        if (controller.isSigningIn) R.string.report_dialog_signing_in
+                                        else R.string.report_dialog_submitting
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -369,15 +597,7 @@ fun ConversationReportDialog(controller: ConversationReportController, conversat
                 ) {
                     Button(
                         onClick = {
-                            scope.launch {
-                                val message = when (val result = controller.submit(conversations)) {
-                                    is ReportSubmissionResult.Success -> successMessage
-                                    is ReportSubmissionResult.SavedLocallyOnly ->
-                                        "$savedOfflineMessage\n${result.throwable.describeReportFailure()}"
-                                    is ReportSubmissionResult.Failure -> result.throwable.describeReportFailure()
-                                }
-                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                            }
+                            controller.viewModelScope.launch { controller.submit(candidates.orEmpty()) }
                         },
                         enabled = !controller.isSubmitting
                     ) {
@@ -392,8 +612,8 @@ fun ConversationReportDialog(controller: ConversationReportController, conversat
                     LocalConfiguration provides currentConfiguration
                 ) {
                     TextButton(
-                        onClick = { controller.isConfirming = false },
-                        enabled = !controller.isSubmitting
+                        onClick = { controller.dismiss() },
+                        enabled = !controller.isSubmitting || controller.isSigningIn
                     ) {
                         Text(stringResource(R.string.export_cancel))
                     }

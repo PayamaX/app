@@ -67,6 +67,8 @@ android {
         versionName = "$versionCode-expert"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Required by AppAuth. The manifest narrows it to the exact sign-in redirect.
+        manifestPlaceholders["appAuthRedirectScheme"] = "payamax"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -277,6 +279,7 @@ dependencies {
     implementation(libs.coil.compose)
     testImplementation(libs.junit)
     testImplementation(libs.sqldelight.sqlite.driver)
+    testImplementation(libs.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
@@ -287,6 +290,7 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.okhttp)
     implementation(libs.logging.interceptor)
+    implementation(libs.appauth)
 
     implementation(libs.androidx.navigation.compose)
 

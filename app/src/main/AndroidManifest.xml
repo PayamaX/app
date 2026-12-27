@@ -55,6 +55,22 @@
             </intent-filter>
         </activity>
 
+        <!-- Receives payamax://auth/login from the browser after sign-in -->
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            android:exported="true"
+            tools:node="replace">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth"
+                    android:path="/login"
+                    android:scheme="payamax" />
+            </intent-filter>
+        </activity>
+
         <!-- BroadcastReceiver for receiving SMS (Required for Default SMS App) -->
         <receiver
             android:name=".services.PayamaksReceiver"
