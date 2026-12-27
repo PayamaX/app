@@ -69,20 +69,23 @@ class PayamakStoreServiceTest {
     /** How many times the messages were read, not just counted. */
     private var reads = 0
 
-    /** Only the default SMS app may delete messages. */
+    /** Only the default SMS app may delete messages or mark them as read. */
     private var isDefaultApp = true
 
     /** Whether Android still tells the operators of the SIMs. */
     private var simsInPhone = true
 
-    private val smsSource = object : SmsSource {
+    private val payamakSource = object : PayamakSource {
         override fun hasPermission() = true
         override fun queryAll(): Cursor {
             reads++
             return fakeCursor(inbox.sortedByDescending { it.date })
         }
         override fun countAll(): Int = inbox.size
-        override fun markRead(ids: Collection<Long>) = inbox.replaceAll { if (it.id in ids) it.copy(read = true) else it }
+        override fun canChange() = isDefaultApp
+        override fun markRead(ids: Collection<Long>) {
+            if (isDefaultApp) inbox.replaceAll { if (it.id in ids) it.copy(read = true) else it }
+        }
         override fun setStatus(id: Long, status: Int) = inbox.replaceAll { if (it.id == id) it.copy(status = status) else it }
         override fun delete(ids: Collection<Long>): Int {
             if (!isDefaultApp) return 0
@@ -126,7 +129,7 @@ class PayamakStoreServiceTest {
         }
     }
 
-    private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, scope)
+    private fun newStore() = PayamakStoreService(payamakSource, database.payamakEntityQueries, engine, scope)
 
     private suspend fun rows(store: PayamakStoreService): List<PayamakEntity> {
         withTimeout(5_000) { store.awaitWrites() }
@@ -375,6 +378,22 @@ class PayamakStoreServiceTest {
     }
 
     @Test
+    fun `when Android's copy can't be marked read, then a sync keeps the message read`() = runBlocking {
+        // Arrange
+        isDefaultApp = false
+        inbox += Row(1, 1000, "BANK", "code 1234", read = false)
+        val store = newStore()
+        store.sync()
+        store.markRead(listOf(1L))
+
+        // Act
+        store.sync(force = true)
+
+        // Assert
+        assertEquals(1L, rows(store).single().read)
+    }
+
+    @Test
     fun `when a message is marked read, then the conversations flow shows it read`() = runBlocking {
         // Arrange
         inbox += Row(1, 1000, "BANK", "code 1234", read = false)
@@ -576,7 +595,7 @@ class PayamakStoreServiceTest {
         }
 
         // Act
-        PayamakStoreService(smsSource, database.payamakEntityQueries, asking,  scope).sync()
+        PayamakStoreService(payamakSource, database.payamakEntityQueries, asking,  scope).sync()
 
         // Assert
         assertEquals(true, writtenTo)
@@ -612,7 +631,7 @@ class PayamakStoreServiceTest {
         newStore().let { it.sync(); rows(it) }
         val held = HeldDispatcher()
         val store = PayamakStoreService(
-            smsSource, database.payamakEntityQueries, engine, CoroutineScope(scope.coroutineContext + held)
+            payamakSource, database.payamakEntityQueries, engine, CoroutineScope(scope.coroutineContext + held)
         )
         inbox += Row(2, 2000, "BANK", "code 1234", read = true)
         store.sync()

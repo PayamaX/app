@@ -13,7 +13,7 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import no1.payamax.services.SmsNotificationManager
+import no1.payamax.services.PayamakNotificationManager
 
 object NotificationPermissionSession {
     var skippedForSession: Boolean = false
@@ -41,7 +41,7 @@ object NotificationPermissionHelper {
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                val channel = manager?.getNotificationChannel(SmsNotificationManager.CHANNEL_ID_INCOMING_SMS)
+                val channel = manager?.getNotificationChannel(PayamakNotificationManager.CHANNEL_ID_INCOMING_SMS)
                 if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
                     return false
                 }
@@ -80,14 +80,14 @@ object NotificationPermissionHelper {
         val intents = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                val channel = manager?.getNotificationChannel(SmsNotificationManager.CHANNEL_ID_INCOMING_SMS)
+                val channel = manager?.getNotificationChannel(PayamakNotificationManager.CHANNEL_ID_INCOMING_SMS)
                 val appEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
                 if (appEnabled && channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
                     add(
                         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            putExtra(Settings.EXTRA_CHANNEL_ID, SmsNotificationManager.CHANNEL_ID_INCOMING_SMS)
+                            putExtra(Settings.EXTRA_CHANNEL_ID, PayamakNotificationManager.CHANNEL_ID_INCOMING_SMS)
                         }
                     )
                 }

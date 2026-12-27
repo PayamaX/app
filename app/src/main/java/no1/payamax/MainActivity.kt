@@ -45,7 +45,7 @@ import no1.payamax.composables.OnboardingScreen
 import no1.payamax.composables.ProfileScreen
 import no1.payamax.composables.RankedOriginsScreen
 import no1.payamax.composables.ConversationScreen
-import no1.payamax.services.SmsNotificationManager
+import no1.payamax.services.PayamakNotificationManager
 import no1.payamax.utils.AppLanguage
 import no1.payamax.utils.UserPreferences
 import org.koin.java.KoinJavaComponent.inject
@@ -94,12 +94,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun extractNotificationIntent(intent: Intent?) {
-        val address = intent?.getStringExtra(SmsNotificationManager.EXTRA_NOTIFICATION_ADDRESS)
+        val address = intent?.getStringExtra(PayamakNotificationManager.EXTRA_NOTIFICATION_ADDRESS)
         if (!address.isNullOrBlank()) {
-            val title = intent.getStringExtra(SmsNotificationManager.EXTRA_NOTIFICATION_TITLE) ?: address
+            val title = intent.getStringExtra(PayamakNotificationManager.EXTRA_NOTIFICATION_TITLE) ?: address
             pendingNotificationTarget = address to title
-            intent.removeExtra(SmsNotificationManager.EXTRA_NOTIFICATION_ADDRESS)
-            intent.removeExtra(SmsNotificationManager.EXTRA_NOTIFICATION_TITLE)
+            intent.removeExtra(PayamakNotificationManager.EXTRA_NOTIFICATION_ADDRESS)
+            intent.removeExtra(PayamakNotificationManager.EXTRA_NOTIFICATION_TITLE)
         }
     }
 

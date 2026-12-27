@@ -59,12 +59,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import no1.payamax.R
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.ConversationRoute
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.vm.HomeViewModel
+import org.koin.java.KoinJavaComponent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,12 +92,13 @@ fun FilteredPayamaksComposable(
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
 
+    val canDelete = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java).canChangePayamaks }
     var showSpamMenu by remember { mutableStateOf(false) }
     var showHomeMenu by remember { mutableStateOf(false) }
 
-    // Shown only while PaX is the default SMS app (see EnsurePermissions).
+    // Shown only while PaX has access to SMS (see EnsurePermissions).
     LaunchedEffect(Unit) {
-        no1.payamax.services.SmsNotificationManager.ensureChannel(context)
+        no1.payamax.services.PayamakNotificationManager.ensureChannel(context)
     }
 
     // Refresh whenever this screen is resumed (e.g. after the user re-classified a sender in a
@@ -288,7 +291,7 @@ fun FilteredPayamaksComposable(
                                         expanded = showSpamMenu,
                                         onDismissRequest = { showSpamMenu = false }
                                     ) {
-                                        DropdownMenuItem(
+                                        if (canDelete) DropdownMenuItem(
                                             text = {
                                                 Text(
                                                     text = stringResource(R.string.spam_menu_select_messages),
@@ -476,7 +479,7 @@ fun FilteredPayamaksComposable(
                             deleteController.setSelected(conversation.key, conversation.key !in deleteController.selectedKeys)
                         reportController.isActive ->
                             reportController.setSelected(conversation.key, conversation.key !in reportController.selectedKeys)
-                        else -> deleteController.start(conversation.key)
+                        canDelete -> deleteController.start(conversation.key)
                     }
                 },
                 onConversationDoubleClicked = { conversation -> reportController.start(conversation.key) },

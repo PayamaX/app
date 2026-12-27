@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SmsNotificationPolicyTest {
+class PayamakNotificationPolicyTest {
 
     @Test
     fun `when a message is classified, then only important and usable ones notify`() {
@@ -13,7 +13,7 @@ class SmsNotificationPolicyTest {
         val classes = PayamakUsabilityClass.entries
 
         // Act
-        val notified = classes.filter { SmsNotificationManager.shouldNotify(it) }
+        val notified = classes.filter { PayamakNotificationManager.shouldNotify(it) }
 
         // Assert
         assertEquals(listOf(PayamakUsabilityClass.Important, PayamakUsabilityClass.Usable), notified)
@@ -25,7 +25,7 @@ class SmsNotificationPolicyTest {
         val usabilityClass: PayamakUsabilityClass? = null
 
         // Act
-        val notifies = SmsNotificationManager.shouldNotify(usabilityClass)
+        val notifies = PayamakNotificationManager.shouldNotify(usabilityClass)
 
         // Assert
         assertTrue(notifies)

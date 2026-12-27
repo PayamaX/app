@@ -47,8 +47,8 @@ import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.theme.spacing
 import no1.payamax.modules.payamak.PayamakStoreContract
-import no1.payamax.services.SmsNotificationManager
-import no1.payamax.utils.DefaultSmsHelper
+import no1.payamax.services.PayamakNotificationManager
+import no1.payamax.utils.DefaultPayamakAppHelper
 
 /**
  * The selection of delete mode and the state of its confirmation; [DeleteTopBar] and [DeleteDialog]
@@ -184,7 +184,7 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
     val spacing = MaterialTheme.spacing
     val successMessage = stringResource(R.string.delete_success_toast)
     val failedMessage = stringResource(R.string.delete_failed_toast)
-    val requiresDefaultSmsMessage = stringResource(R.string.delete_requires_default_sms_toast)
+    val requiresDefaultPayamakAppMessage = stringResource(R.string.delete_requires_default_payamak_app_toast)
 
     fun delete() {
         scope.launch {
@@ -193,24 +193,24 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
         }
     }
 
-    val defaultSmsLauncher = rememberLauncherForActivityResult(
+    val defaultPayamakAppLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (DefaultSmsHelper.isDefaultSmsApp(context)) {
-            SmsNotificationManager.ensureChannel(context)
+        if (DefaultPayamakAppHelper.isDefaultPayamakApp(context)) {
+            PayamakNotificationManager.ensureChannel(context)
             delete()
         } else {
-            Toast.makeText(context, requiresDefaultSmsMessage, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, requiresDefaultPayamakAppMessage, Toast.LENGTH_LONG).show()
         }
     }
 
-    fun requestDefaultSmsApp() {
+    fun requestDefaultPayamakApp() {
         val launched = try {
-            DefaultSmsHelper.createRequestDefaultSmsIntent(context)?.let { defaultSmsLauncher.launch(it) } != null
+            DefaultPayamakAppHelper.createRequestDefaultPayamakAppIntent(context)?.let { defaultPayamakAppLauncher.launch(it) } != null
         } catch (_: Exception) {
             false
         }
-        if (!launched) Toast.makeText(context, requiresDefaultSmsMessage, Toast.LENGTH_LONG).show()
+        if (!launched) Toast.makeText(context, requiresDefaultPayamakAppMessage, Toast.LENGTH_LONG).show()
     }
 
     if (controller.isConfirming) {
@@ -259,14 +259,14 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (!DefaultSmsHelper.isDefaultSmsApp(context)) {
+                        if (!DefaultPayamakAppHelper.isDefaultPayamakApp(context)) {
                             // Confirming asks to become the default app first.
                             Text(
-                                text = stringResource(R.string.delete_requires_default_sms_toast),
+                                text = stringResource(R.string.delete_requires_default_payamak_app_toast),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            DefaultSmsWarning()
+                            DefaultPayamakAppWarning()
                         }
                         if (controller.isDeleting) {
                             Row(
@@ -294,11 +294,11 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
                 ) {
                     Button(
                         onClick = {
-                            if (DefaultSmsHelper.isDefaultSmsApp(context)) {
+                            if (DefaultPayamakAppHelper.isDefaultPayamakApp(context)) {
                                 delete()
                             } else {
                                 controller.isConfirming = false
-                                requestDefaultSmsApp()
+                                requestDefaultPayamakApp()
                             }
                         },
                         enabled = !controller.isDeleting,

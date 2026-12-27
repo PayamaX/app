@@ -14,17 +14,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import no1.payamax.access.AppPermission
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.modules.payamak.PayamakStoreContract
-import no1.payamax.services.SmsNotificationManager
-import no1.payamax.utils.DefaultSmsHelper
+import no1.payamax.services.PayamakNotificationManager
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
 import org.koin.java.KoinJavaComponent
 
 /**
- * Shows [content] only while PaX is the default SMS app, which is what lets it read and send SMS:
- * otherwise it asks to become it again. It never asks for the SMS permissions on their own.
- * Contacts and phone (SIM) access are required too; notifications can be skipped.
+ * Shows [content] only while PaX has all of [RequiredPermissions], and otherwise asks for the first
+ * one missing. Notifications are asked for too, but can be skipped.
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -32,7 +32,8 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var isDefaultSmsApp by remember { mutableStateOf(DefaultSmsHelper.isDefaultSmsApp(context)) }
+    val requiredPermissions = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java) }
+    var hasPayamakAccess by remember { mutableStateOf(requiredPermissions.payamakAccess.isGranted(context)) }
 
     val permissionState = rememberMultiplePermissionsState(
         listOf(android.Manifest.permission.READ_CONTACTS)
@@ -59,7 +60,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 // Another app may have been made the default SMS app meanwhile.
-                isDefaultSmsApp = DefaultSmsHelper.isDefaultSmsApp(context)
+                hasPayamakAccess = requiredPermissions.payamakAccess.isGranted(context)
                 hasNotificationPermission = NotificationPermissionHelper.hasNotificationPermission(context)
             }
         }
@@ -69,24 +70,33 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         }
     }
 
-    if (!isDefaultSmsApp) {
-        DefaultPayamakAppIsNeeded(onBecameDefault = {
-            isDefaultSmsApp = true
-            SmsNotificationManager.ensureChannel(context)
-        })
-        return
+    val onPayamakAccess = {
+        hasPayamakAccess = true
+        PayamakNotificationManager.ensureChannel(context)
     }
 
-    for (ps in permissionState.permissions) {
-        if (!ps.status.isGranted) {
-            ReadContactsPermissionMessage(ps)
-            return
+    for (permission in requiredPermissions.all) {
+        when (permission) {
+            AppPermission.DefaultPayamakApp -> if (!hasPayamakAccess) {
+                DefaultPayamakAppIsNeeded(onPayamakAccess)
+                return
+            }
+
+            AppPermission.Payamaks -> if (!hasPayamakAccess) {
+                PayamakPermissionMessage(onPayamakAccess)
+                return
+            }
+
+            AppPermission.Contacts -> permissionState.permissions.firstOrNull { !it.status.isGranted }?.let {
+                ReadContactsPermissionMessage(it)
+                return
+            }
+
+            AppPermission.Phone -> if (!simPermissionState.allPermissionsGranted) {
+                SimPermissionRequiredMessage(simPermissionState, simAnsweredCount)
+                return
+            }
         }
-    }
-
-    if (!simPermissionState.allPermissionsGranted) {
-        SimPermissionRequiredMessage(simPermissionState, simAnsweredCount)
-        return
     }
 
     if (!hasNotificationPermission && !skippedNotificationForSession) {

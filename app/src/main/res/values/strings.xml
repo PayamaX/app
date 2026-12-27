@@ -197,12 +197,12 @@
 	<string name="sms_send_failed_toast">خطا در ارسال پیامک</string>
 
 	<!-- Default SMS App Suggestion Strings -->
-	<string name="default_sms_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
-	<string name="default_sms_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
-	<string name="default_sms_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
-	<string name="default_sms_required_title">پیامکص برنامه پیامک پیش‌فرض نیست</string>
-	<string name="default_sms_required_desc">پیامکص پیامک‌ها را فقط به عنوان برنامه پیش‌فرض پیامک می‌خواند، دسته‌بندی می‌کند و می‌فرستد. برای ادامه، آن را دوباره برنامه پیش‌فرض کنید.</string>
-	<string name="default_sms_action_set">تنظیم به عنوان پیش‌فرض</string>
+	<string name="default_payamak_app_warning_title">پیش از تغییر برنامه پیش‌فرض</string>
+	<string name="default_payamak_app_warning_rcs">اگر گفت‌وگوی RCS در برنامه پیامک فعلی شما روشن است، ابتدا آن را از تنظیمات همان برنامه خاموش کنید. پیامکص از RCS پشتیبانی نمی‌کند و ممکن است پیام‌های آیفون و گوشی‌های دیگر به شما نرسد.</string>
+	<string name="default_payamak_app_warning_mms">پیامکص هنوز MMS دریافت نمی‌کند؛ تا وقتی برنامه پیش‌فرض باشد، عکس‌ها و پیام‌های گروهی نمایش داده نمی‌شوند.</string>
+	<string name="default_payamak_app_required_title">پیامکص برنامه پیامک پیش‌فرض نیست</string>
+	<string name="default_payamak_app_required_desc">پیامکص پیامک‌ها را فقط به عنوان برنامه پیش‌فرض پیامک می‌خواند، دسته‌بندی می‌کند و می‌فرستد. برای ادامه، آن را دوباره برنامه پیش‌فرض کنید.</string>
+	<string name="default_payamak_app_action_set">تنظیم به عنوان پیش‌فرض</string>
 
 	<!-- Notification Strings -->
 	<string name="notification_channel_sms_name">پیامک‌های ورودی</string>
@@ -232,9 +232,13 @@
 	<string name="action_no">خیر</string>
 	<string name="delete_success_toast">پیامک‌ها با موفقیت حذف شدند</string>
 	<string name="delete_failed_toast">خطا در حذف پیامک‌ها</string>
-	<string name="delete_requires_default_sms_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
+	<string name="delete_requires_default_payamak_app_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
 
 	<!-- Onboarding Pager Strings -->
+	<string name="payamak_permission_title">دسترسی به پیامک‌ها</string>
+	<string name="payamak_permission_text">پیامکص برای نمایش و دسته‌بندی پیامک‌ها، اطلاع از پیامک‌های تازه و ارسال پیامک، به مجوز پیامک نیاز دارد. برنامه پیامک پیش‌فرض گوشی شما تغییر نمی‌کند.</string>
+	<string name="payamak_permission_action">اجازه دسترسی به پیامک‌ها</string>
+	<string name="payamak_permission_granted">دسترسی به پیامک‌ها فعال شد</string>
 	<string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
 	<string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند. این دسترسی برای استفاده از پیامکص لازم است.</string>
 	<string name="sim_permission_allow">ادامه</string>

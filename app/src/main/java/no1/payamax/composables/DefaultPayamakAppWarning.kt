@@ -27,7 +27,7 @@ import no1.payamax.theme.spacing
  * phones keep sending RCS messages, which then fail. MMS is not received yet either.
  */
 @Composable
-fun DefaultSmsWarning(modifier: Modifier = Modifier) {
+fun DefaultPayamakAppWarning(modifier: Modifier = Modifier) {
     val spacing = MaterialTheme.spacing
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -46,15 +46,15 @@ fun DefaultSmsWarning(modifier: Modifier = Modifier) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
                 Text(
-                    text = stringResource(R.string.default_sms_warning_title),
+                    text = stringResource(R.string.default_payamak_app_warning_title),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Text(
-                    text = stringResource(R.string.default_sms_warning_rcs),
+                    text = stringResource(R.string.default_payamak_app_warning_rcs),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = stringResource(R.string.default_sms_warning_mms),
+                    text = stringResource(R.string.default_payamak_app_warning_mms),
                     style = MaterialTheme.typography.bodySmall
                 )
             }

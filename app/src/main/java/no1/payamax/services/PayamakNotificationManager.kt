@@ -13,13 +13,14 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import no1.payamax.R
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.utils.DefaultSmsHelper
+import org.koin.java.KoinJavaComponent
 
-object SmsNotificationManager {
+object PayamakNotificationManager {
 
-    private const val TAG = "SmsNotificationManager"
+    private const val TAG = "PayamakNotificationManager"
     const val CHANNEL_ID_INCOMING_SMS = "payamax_incoming_sms"
     const val EXTRA_NOTIFICATION_ADDRESS = "extra_notification_address"
     const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"
@@ -81,8 +82,9 @@ object SmsNotificationManager {
         timestamp: Long,
         usabilityClass: PayamakUsabilityClass?
     ) {
-        if (!DefaultSmsHelper.isDefaultSmsApp(context)) {
-            Log.d(TAG, "Skipping notification because PayamaX is not the default SMS app")
+        val requiredPermissions = KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java)
+        if (!requiredPermissions.payamakAccess.isGranted(context)) {
+            Log.d(TAG, "Skipping notification because PayamaX has no access to SMS")
             return
         }
 

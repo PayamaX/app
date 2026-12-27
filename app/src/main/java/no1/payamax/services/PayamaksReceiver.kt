@@ -21,11 +21,11 @@ import org.koin.java.KoinJavaComponent
  * Persists incoming messages to the Android SMS Inbox, classifies them, saves them to PaX's own store
  * and shows a system notification only for Important and Usable messages (never Unknown or Spam).
  */
-class PayamaksReceiver : BroadcastReceiver() {
+open class PayamaksReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent == null) return
-        if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
+        if (!handles(intent.action)) return
 
         val smsMessages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (smsMessages.isNullOrEmpty()) return
@@ -123,11 +123,11 @@ class PayamaksReceiver : BroadcastReceiver() {
 
                     Log.d(
                         TAG,
-                        "Incoming SMS from '$address' classified as $usabilityClass (notify=${SmsNotificationManager.shouldNotify(usabilityClass)})"
+                        "Incoming SMS from '$address' classified as $usabilityClass (notify=${PayamakNotificationManager.shouldNotify(usabilityClass)})"
                     )
 
                     // 4. Show OS notification (not for Unknown and Spam)
-                    SmsNotificationManager.showIncomingSmsNotification(
+                    PayamakNotificationManager.showIncomingSmsNotification(
                         context = appContext,
                         address = address,
                         displayName = payamak.origin.displayable(),
@@ -143,6 +143,14 @@ class PayamaksReceiver : BroadcastReceiver() {
             }
         }
     }
+
+    /** Whether this receiver is the one to handle a broadcast of [action]. */
+    protected open fun handles(action: String?): Boolean =
+        action == Telephony.Sms.Intents.SMS_DELIVER_ACTION
+
+    /** Stores an incoming message in Android's Inbox; returns its id there, null if it wasn't stored. */
+    protected open fun insertToInbox(context: Context, values: ContentValues): Long? =
+        context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
 
     /** Returns the id Android gave the message; null if it could not be stored. */
     private fun insertIncomingSmsToInbox(
@@ -169,8 +177,7 @@ class PayamaksReceiver : BroadcastReceiver() {
                     put(Telephony.Sms.SUBSCRIPTION_ID, subId)
                 }
             }
-            val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
-            uri?.lastPathSegment?.toLongOrNull()
+            insertToInbox(context, values)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to insert incoming SMS into Inbox provider", e)
             null

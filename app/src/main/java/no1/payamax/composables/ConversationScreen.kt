@@ -99,6 +99,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import no1.payamax.R
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.theme.ColorSchemeExtension
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -142,6 +143,7 @@ fun ConversationScreen(
 	val calendarType by userPreferences.calendarType.collectAsState()
 	val instantProvider = remember { InstantProviderService() }
 	val simCards = rememberSimCards()
+	val requiredPermissions = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java) }
 	val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
 
 	val context = LocalContext.current
@@ -1192,7 +1194,7 @@ fun ConversationScreen(
 						val isSelectedForDelete = msgId in deleteController.selectedKeys
 						val onLongPressed = {
 							if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
-							else deleteController.start(msgId)
+							else if (requiredPermissions.canChangePayamaks) deleteController.start(msgId)
 						}
 
 						if (isReportMode) {
