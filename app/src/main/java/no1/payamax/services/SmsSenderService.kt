@@ -65,7 +65,7 @@ object SmsSenderService {
             val action = "${appContext.packageName}.SMS_SENT_$requestId"
 
             // Delivery reports can only be stored by the default SMS app, which stores the message itself.
-            val tracksDelivery = no1.payamax.utils.DefaultSmsHelper.isDefaultSmsApp(appContext)
+            val tracksDelivery = no1.payamax.utils.DefaultPayamakAppHelper.isDefaultPayamakApp(appContext)
             val trackingId = UUID.randomUUID().toString()
             if (tracksDelivery) {
                 synchronized(SmsDeliveryReportReceiver.LOCK) {
@@ -107,7 +107,7 @@ object SmsSenderService {
                             } catch (_: Exception) {
                             }
                             val failed = anyFailed.get()
-                            if (!failed && no1.payamax.utils.DefaultSmsHelper.isDefaultSmsApp(appContext)) {
+                            if (!failed && no1.payamax.utils.DefaultPayamakAppHelper.isDefaultPayamakApp(appContext)) {
                                 persistSentSms(appContext, normalizedDest, body, subId, trackingId.takeIf { tracksDelivery })
                             } else {
                                 stopTracking(appContext, tracksDelivery, trackingId)

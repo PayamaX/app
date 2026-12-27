@@ -32,7 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import no1.payamax.R
 import no1.payamax.theme.BrandBlue
-import no1.payamax.utils.DefaultSmsHelper
+import no1.payamax.utils.DefaultPayamakAppHelper
 
 /**
  * Shown in place of the messages while PaX is not the default SMS app: it reads and sends SMS
@@ -42,7 +42,7 @@ import no1.payamax.utils.DefaultSmsHelper
 fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (DefaultSmsHelper.isDefaultSmsApp(context)) onBecameDefault()
+        if (DefaultPayamakAppHelper.isDefaultPayamakApp(context)) onBecameDefault()
     }
 
     Box(
@@ -75,7 +75,7 @@ fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = stringResource(R.string.default_sms_required_title),
+                    text = stringResource(R.string.default_payamak_app_required_title),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface
@@ -84,7 +84,7 @@ fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = stringResource(R.string.default_sms_required_desc),
+                    text = stringResource(R.string.default_payamak_app_required_desc),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -92,13 +92,13 @@ fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                DefaultSmsWarning()
+                DefaultPayamakAppWarning()
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Button(
                     onClick = {
-                        DefaultSmsHelper.createRequestDefaultSmsIntent(context)?.let {
+                        DefaultPayamakAppHelper.createRequestDefaultPayamakAppIntent(context)?.let {
                             try {
                                 launcher.launch(it)
                             } catch (_: Exception) {
@@ -109,7 +109,7 @@ fun DefaultPayamakAppIsNeeded(onBecameDefault: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = stringResource(R.string.default_sms_action_set),
+                        text = stringResource(R.string.default_payamak_app_action_set),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.padding(vertical = 4.dp)
                     )

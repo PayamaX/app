@@ -6,9 +6,9 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Telephony
 
-object DefaultSmsHelper {
+object DefaultPayamakAppHelper {
 
-    fun isDefaultSmsApp(context: Context): Boolean {
+    fun isDefaultPayamakApp(context: Context): Boolean {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val roleManager = context.getSystemService(RoleManager::class.java)
@@ -22,7 +22,7 @@ object DefaultSmsHelper {
         }
     }
 
-    fun createRequestDefaultSmsIntent(context: Context): Intent? {
+    fun createRequestDefaultPayamakAppIntent(context: Context): Intent? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = context.getSystemService(RoleManager::class.java)
             if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {

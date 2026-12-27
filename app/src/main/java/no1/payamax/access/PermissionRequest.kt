@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import no1.payamax.composables.canShowRationale
 import no1.payamax.composables.openAppDetailsSettings
-import no1.payamax.utils.DefaultSmsHelper
+import no1.payamax.utils.DefaultPayamakAppHelper
 
 /** Asks for a permission with [launch], which opens the app's settings if it [needsSettings]. */
 class PermissionRequest(val needsSettings: Boolean, val launch: () -> Unit)
@@ -28,7 +28,7 @@ private fun rememberDefaultPayamakAppRequest(onAnswered: () -> Unit): Permission
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onAnswered() }
     return PermissionRequest(needsSettings = false) {
-        DefaultSmsHelper.createRequestDefaultSmsIntent(context)?.let {
+        DefaultPayamakAppHelper.createRequestDefaultPayamakAppIntent(context)?.let {
             try {
                 launcher.launch(it)
             } catch (_: Exception) {

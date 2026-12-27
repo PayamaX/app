@@ -197,12 +197,12 @@
     <string name="sms_send_failed_toast">Failed to send SMS</string>
 
     <!-- Default SMS App Suggestion Strings -->
-    <string name="default_sms_warning_title">Before you switch</string>
-    <string name="default_sms_warning_rcs">If RCS chats are on in your current messaging app, turn them off in its settings first. PayamaX doesn\'t support RCS, so messages from iPhones and other phones may not reach you.</string>
-    <string name="default_sms_warning_mms">PayamaX can\'t receive MMS yet. While it\'s your default app, photos and group messages won\'t appear.</string>
-    <string name="default_sms_required_title">PayamaX isn\'t your default SMS app</string>
-    <string name="default_sms_required_desc">PayamaX reads, sorts and sends your messages only as your default SMS app. Set it as the default to continue.</string>
-    <string name="default_sms_action_set">Set as Default</string>
+    <string name="default_payamak_app_warning_title">Before you switch</string>
+    <string name="default_payamak_app_warning_rcs">If RCS chats are on in your current messaging app, turn them off in its settings first. PayamaX doesn\'t support RCS, so messages from iPhones and other phones may not reach you.</string>
+    <string name="default_payamak_app_warning_mms">PayamaX can\'t receive MMS yet. While it\'s your default app, photos and group messages won\'t appear.</string>
+    <string name="default_payamak_app_required_title">PayamaX isn\'t your default SMS app</string>
+    <string name="default_payamak_app_required_desc">PayamaX reads, sorts and sends your messages only as your default SMS app. Set it as the default to continue.</string>
+    <string name="default_payamak_app_action_set">Set as Default</string>
 
     <!-- Notification Strings -->
     <string name="notification_channel_sms_name">Incoming SMS</string>
@@ -232,7 +232,7 @@
     <string name="action_no">No</string>
     <string name="delete_success_toast">Messages deleted successfully</string>
     <string name="delete_failed_toast">Failed to delete messages</string>
-    <string name="delete_requires_default_sms_toast">PayamaX must be set as the default SMS app to delete messages</string>
+    <string name="delete_requires_default_payamak_app_toast">PayamaX must be set as the default SMS app to delete messages</string>
 
     <!-- Onboarding Pager Strings -->
     <string name="payamak_permission_title">Access Your Messages</string>

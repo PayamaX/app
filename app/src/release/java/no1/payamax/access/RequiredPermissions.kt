@@ -2,7 +2,10 @@ package no1.payamax.access
 
 /**
  * What PaX needs from the user as the default SMS app. Onboarding and EnsurePermissions follow [all], in
- * its order. Debug uses this one too; expert has its own.
+ * its order.
+ *
+ * Debug is built with this file too: app/build.gradle.kts adds src/release/java to its sources. Expert has
+ * its own.
  */
 object RequiredPermissions {
     /** What gives PaX the payamaks. It comes first, as PaX is of no use without them. */

@@ -628,7 +628,7 @@ private fun PermissionOnboardingPage(
     haloScale: Float,
     parallaxProvider: () -> Float
 ) = when (permission) {
-    AppPermission.DefaultPayamakApp -> DefaultSmsOnboardingPage(isGranted, haloScale, parallaxProvider)
+    AppPermission.DefaultPayamakApp -> DefaultPayamakAppOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Payamaks -> PayamaksOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Contacts -> ContactsOnboardingPage(isGranted, haloScale, parallaxProvider)
     AppPermission.Phone -> SimOnboardingPage(isGranted, haloScale, parallaxProvider)
@@ -974,8 +974,8 @@ private fun ContactsOnboardingPage(
 }
 
 @Composable
-private fun DefaultSmsOnboardingPage(
-    isDefaultSms: Boolean,
+private fun DefaultPayamakAppOnboardingPage(
+    isDefaultPayamakApp: Boolean,
     haloScale: Float,
     parallaxProvider: () -> Float
 ) {
@@ -983,7 +983,7 @@ private fun DefaultSmsOnboardingPage(
 
     OnboardingHeroIcon(
         icon = Icons.Default.MarkChatRead,
-        isGranted = isDefaultSms,
+        isGranted = isDefaultPayamakApp,
         haloScale = haloScale,
         parallaxProvider = parallaxProvider
     )
@@ -1000,13 +1000,13 @@ private fun DefaultSmsOnboardingPage(
     Spacer(modifier = Modifier.height(spacing.small))
 
     Text(
-        text = if (isDefaultSms) {
+        text = if (isDefaultPayamakApp) {
             stringResource(R.string.onboarding_default_granted)
         } else {
             stringResource(R.string.onboarding_default_desc)
         },
         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
-        color = if (isDefaultSms) {
+        color = if (isDefaultPayamakApp) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1016,8 +1016,8 @@ private fun DefaultSmsOnboardingPage(
 
     Spacer(modifier = Modifier.height(spacing.medium))
 
-    if (!isDefaultSms) {
-        DefaultSmsWarning()
+    if (!isDefaultPayamakApp) {
+        DefaultPayamakAppWarning()
         Spacer(modifier = Modifier.height(spacing.medium))
     }
 
@@ -1502,17 +1502,17 @@ private fun PayamaksOnboardingPagePreview() {
 
 @Preview(name = "Default SMS - not default", showBackground = true, locale = "fa", heightDp = 800)
 @Composable
-private fun DefaultSmsOnboardingPagePreview() {
+private fun DefaultPayamakAppOnboardingPagePreview() {
     OnboardingPagePreviewContainer {
-        DefaultSmsOnboardingPage(isDefaultSms = false, haloScale = 1f, parallaxProvider = { 0f })
+        DefaultPayamakAppOnboardingPage(isDefaultPayamakApp = false, haloScale = 1f, parallaxProvider = { 0f })
     }
 }
 
 @Preview(name = "Default SMS - is default", showBackground = true, locale = "fa", heightDp = 800)
 @Composable
-private fun DefaultSmsOnboardingPageGrantedPreview() {
+private fun DefaultPayamakAppOnboardingPageGrantedPreview() {
     OnboardingPagePreviewContainer {
-        DefaultSmsOnboardingPage(isDefaultSms = true, haloScale = 1f, parallaxProvider = { 0f })
+        DefaultPayamakAppOnboardingPage(isDefaultPayamakApp = true, haloScale = 1f, parallaxProvider = { 0f })
     }
 }
 
