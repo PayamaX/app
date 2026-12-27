@@ -32,7 +32,8 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var hasPayamakAccess by remember { mutableStateOf(RequiredPermissions.payamakAccess.isGranted(context)) }
+    val requiredPermissions = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java) }
+    var hasPayamakAccess by remember { mutableStateOf(requiredPermissions.payamakAccess.isGranted(context)) }
 
     val permissionState = rememberMultiplePermissionsState(
         listOf(android.Manifest.permission.READ_CONTACTS)
@@ -59,7 +60,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 // Another app may have been made the default SMS app meanwhile.
-                hasPayamakAccess = RequiredPermissions.payamakAccess.isGranted(context)
+                hasPayamakAccess = requiredPermissions.payamakAccess.isGranted(context)
                 hasNotificationPermission = NotificationPermissionHelper.hasNotificationPermission(context)
             }
         }
@@ -74,7 +75,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         SmsNotificationManager.ensureChannel(context)
     }
 
-    for (permission in RequiredPermissions.all) {
+    for (permission in requiredPermissions.all) {
         when (permission) {
             AppPermission.DefaultPayamakApp -> if (!hasPayamakAccess) {
                 DefaultPayamakAppIsNeeded(onPayamakAccess)

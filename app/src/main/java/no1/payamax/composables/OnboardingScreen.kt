@@ -143,12 +143,6 @@ private sealed interface OnboardingPage {
     data class Permission(val permission: AppPermission) : OnboardingPage
 }
 
-private val ONBOARDING_PAGES: List<OnboardingPage> =
-    listOf(OnboardingPage.Language, OnboardingPage.Welcome) + RequiredPermissions.all.map { OnboardingPage.Permission(it) }
-
-/** The page asking for access to the payamaks, which the pages after it need. */
-private val PAYAMAK_ACCESS_PAGE = ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(RequiredPermissions.payamakAccess))
-
 @Composable
 fun OnboardingScreen(navController: NavHostController? = null) {
     val context = LocalContext.current
@@ -166,18 +160,33 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         }
     }
 
+    // The preview has no Koin.
+    val requiredPermissions = remember(isInspectionMode) {
+        if (!isInspectionMode) {
+            KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java)
+        } else {
+            RequiredPermissions()
+        }
+    }
+    val pages = remember(requiredPermissions) {
+        listOf(OnboardingPage.Language, OnboardingPage.Welcome) +
+            requiredPermissions.all.map { OnboardingPage.Permission(it) }
+    }
+    // The page asking for access to the payamaks, which the pages after it need.
+    val payamakAccessPage = pages.indexOf(OnboardingPage.Permission(requiredPermissions.payamakAccess))
+
     val pagerState = rememberPagerState(
         initialPage = 0,
-        pageCount = { ONBOARDING_PAGES.size }
+        pageCount = { pages.size }
     )
 
-    fun grantedPermissions(): Set<AppPermission> = RequiredPermissions.all.filter { it.isGranted(context) }.toSet()
+    fun grantedPermissions(): Set<AppPermission> = requiredPermissions.all.filter { it.isGranted(context) }.toSet()
 
     // Choosing a language recreates the activity; the pager keeps its page through that.
     val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
 
     var granted by remember { mutableStateOf(grantedPermissions()) }
-    val hasPayamakAccess = RequiredPermissions.payamakAccess in granted
+    val hasPayamakAccess = requiredPermissions.payamakAccess in granted
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
@@ -185,7 +194,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     fun refreshAllStatuses() {
         granted = grantedPermissions()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
-        if (RequiredPermissions.payamakAccess in granted && !isInspectionMode) {
+        if (requiredPermissions.payamakAccess in granted && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -203,7 +212,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     }
 
     suspend fun animateToPageSmoothly(targetPage: Int) {
-        val clamped = targetPage.coerceIn(0, ONBOARDING_PAGES.lastIndex)
+        val clamped = targetPage.coerceIn(0, pages.lastIndex)
         pagerState.animateScrollToPage(
             page = clamped,
             animationSpec = spring(
@@ -238,7 +247,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
     /** Goes to the page after [page], or into the app from the last one. */
     fun continueFrom(page: Int) {
-        if (page < ONBOARDING_PAGES.lastIndex) {
+        if (page < pages.lastIndex) {
             scope.launch { animateToPageSmoothly(page + 1) }
         } else {
             completeOnboardingAndEnter()
@@ -258,10 +267,10 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         ActivityResultContracts.RequestPermission()
     ) {
         refreshAllStatuses()
-        continueSoonFrom(PAYAMAK_ACCESS_PAGE)
+        continueSoonFrom(payamakAccessPage)
     }
 
-    val permissionRequests = RequiredPermissions.all.associateWith { permission ->
+    val permissionRequests = requiredPermissions.all.associateWith { permission ->
         rememberPermissionRequest(permission) {
             refreshAllStatuses()
             if (permission in granted) {
@@ -269,13 +278,13 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     // Messages read before the permission get their SIM's name and number now.
                     KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
                 }
-                if (permission == RequiredPermissions.payamakAccess &&
+                if (permission == requiredPermissions.payamakAccess &&
                     !hasNotifPermission &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
-                    continueSoonFrom(ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(permission)))
+                    continueSoonFrom(pages.indexOf(OnboardingPage.Permission(permission)))
                 }
             }
         }
@@ -379,7 +388,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 val rawStepText = stringResource(
                     R.string.onboarding_step_indicator,
                     pagerState.currentPage + 1,
-                    ONBOARDING_PAGES.size
+                    pages.size
                 )
                 val stepText = if (layoutDirection == LayoutDirection.Rtl) {
                     rawStepText.toPersianDigits()
@@ -401,14 +410,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage in 1 until PAYAMAK_ACCESS_PAGE,
+                        visible = pagerState.currentPage in 1 until payamakAccessPage,
                         enter = fadeIn(tween(220)),
                         exit = fadeOut(tween(160))
                     ) {
                         TextButton(
                             onClick = {
                                 scope.launch {
-                                    animateToPageSmoothly(PAYAMAK_ACCESS_PAGE)
+                                    animateToPageSmoothly(payamakAccessPage)
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -427,7 +436,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             HorizontalPager(
                 state = pagerState,
                 // No swiping past the page asking for access to the payamaks until PaX has it.
-                userScrollEnabled = hasPayamakAccess || pagerState.currentPage < PAYAMAK_ACCESS_PAGE,
+                userScrollEnabled = hasPayamakAccess || pagerState.currentPage < payamakAccessPage,
                 beyondViewportPageCount = 0,
                 modifier = Modifier
                     .weight(1f)
@@ -460,7 +469,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                             .padding(horizontal = spacing.large, vertical = spacing.small),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        when (val content = ONBOARDING_PAGES[page]) {
+                        when (val content = pages[page]) {
                             OnboardingPage.Language -> LanguageOnboardingPage(
                                 selected = appLanguage,
                                 onSelected = { userPreferences?.setAppLanguage(it) },
@@ -499,7 +508,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(bottom = spacing.medium)
                 ) {
-                    repeat(ONBOARDING_PAGES.size) { index ->
+                    repeat(pages.size) { index ->
                         val isSelected = pagerState.currentPage == index
                         val indicatorWidth by animateDpAsState(
                             targetValue = if (isSelected) 28.dp else 8.dp,
@@ -531,7 +540,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                 val currentPage = pagerState.currentPage
                 // The permission the current page still has to ask for.
-                val missingPermission = (ONBOARDING_PAGES[currentPage] as? OnboardingPage.Permission)
+                val missingPermission = (pages[currentPage] as? OnboardingPage.Permission)
                     ?.permission
                     ?.takeIf { it !in granted }
                 val request = missingPermission?.let { permissionRequests.getValue(it) }
@@ -540,8 +549,8 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     when {
                         request?.needsSettings == true -> R.string.onboarding_open_app_settings
                         missingPermission != null -> missingPermission.actionLabel
-                        currentPage == ONBOARDING_PAGES.lastIndex -> R.string.onboarding_enter_app
-                        ONBOARDING_PAGES[currentPage] == OnboardingPage.Welcome -> R.string.onboarding_get_started
+                        currentPage == pages.lastIndex -> R.string.onboarding_enter_app
+                        pages[currentPage] == OnboardingPage.Welcome -> R.string.onboarding_get_started
                         else -> R.string.onboarding_next
                     }
                 )

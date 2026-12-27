@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <application>
+    <application
+        android:name=".ExpertPaxApp"
+        tools:replace="android:name">
         <!-- Incoming SMS, which another app stores as the default SMS app -->
         <receiver
             android:name=".services.ExpertPayamakReceiver"

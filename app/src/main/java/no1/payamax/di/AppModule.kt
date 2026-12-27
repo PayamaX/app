@@ -5,6 +5,7 @@ import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import no1.payamax.access.RequiredPermissions
 import no1.payamax.composables.ConversationDeleteController
 import no1.payamax.composables.ConversationReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
@@ -39,6 +40,7 @@ import org.koin.dsl.module
 
 val appModule = module {
     single { UserPreferences(get()) }
+    single { RequiredPermissions() }
     single<SqlDriver> {
         AndroidSqliteDriver(
             schema = PayamaxDatabase.Schema.synchronous(),
@@ -86,7 +88,7 @@ val appModule = module {
     single { UsabilityProcessorEngine(getAll()) } bind PayamakUsabilityProcessorContract::class
     single<PayamakStoreContract> {
         PayamakStoreService(
-            payamakSource = AndroidPayamakSource(get()),
+            payamakSource = AndroidPayamakSource(get(), get()),
             queries = get(),
             engine = get(),
         )

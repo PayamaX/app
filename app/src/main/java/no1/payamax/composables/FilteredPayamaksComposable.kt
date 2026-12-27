@@ -66,6 +66,7 @@ import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.SyncState
 import no1.payamax.vm.HomeViewModel
+import org.koin.java.KoinJavaComponent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +92,7 @@ fun FilteredPayamaksComposable(
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
 
-    val canDelete = RequiredPermissions.canChangePayamaks
+    val canDelete = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java).canChangePayamaks }
     var showSpamMenu by remember { mutableStateOf(false) }
     var showHomeMenu by remember { mutableStateOf(false) }
 

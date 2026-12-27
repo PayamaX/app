@@ -116,10 +116,6 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
-    sourceSets {
-        // Debug is release for developers, so it needs the same RequiredPermissions.
-        getByName("debug").kotlin.directories.add("src/release/java")
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

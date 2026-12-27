@@ -11,7 +11,9 @@ import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
-class PaxApp : Application() {
+open class PaxApp : Application() {
+    protected open val modules = listOf(appModule)
+
     private val payamakStore: PayamakStoreContract by inject()
 
     override fun onCreate() {
@@ -19,7 +21,7 @@ class PaxApp : Application() {
 
         startKoin {
             androidContext(this@PaxApp)
-            modules(appModule)
+            modules(this@PaxApp.modules)
         }
 
         if (BuildConfig.HTTP_LOGGING_ENABLED) {

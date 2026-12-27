@@ -50,11 +50,14 @@ interface PayamakSource {
     fun delete(ids: Collection<Long>): Int = 0
 }
 
-class AndroidPayamakSource(private val context: Context) : PayamakSource {
+class AndroidPayamakSource(
+    private val context: Context,
+    private val requiredPermissions: RequiredPermissions,
+) : PayamakSource {
     override fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    override fun canChange(): Boolean = RequiredPermissions.canChangePayamaks
+    override fun canChange(): Boolean = requiredPermissions.canChangePayamaks
 
     override fun queryAll(): Cursor? = context.contentResolver.query(
         "content://sms".toUri(),

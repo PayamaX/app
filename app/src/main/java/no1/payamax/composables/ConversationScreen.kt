@@ -143,6 +143,7 @@ fun ConversationScreen(
 	val calendarType by userPreferences.calendarType.collectAsState()
 	val instantProvider = remember { InstantProviderService() }
 	val simCards = rememberSimCards()
+	val requiredPermissions = remember { KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java) }
 	val payamakStore = remember { KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java) }
 
 	val context = LocalContext.current
@@ -1193,7 +1194,7 @@ fun ConversationScreen(
 						val isSelectedForDelete = msgId in deleteController.selectedKeys
 						val onLongPressed = {
 							if (isDeleteMode) deleteController.setSelected(msgId, !isSelectedForDelete)
-							else if (RequiredPermissions.canChangePayamaks) deleteController.start(msgId)
+							else if (requiredPermissions.canChangePayamaks) deleteController.start(msgId)
 						}
 
 						if (isReportMode) {

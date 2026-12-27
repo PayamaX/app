@@ -16,6 +16,7 @@ import no1.payamax.R
 import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
+import org.koin.java.KoinJavaComponent
 
 object SmsNotificationManager {
 
@@ -81,7 +82,8 @@ object SmsNotificationManager {
         timestamp: Long,
         usabilityClass: PayamakUsabilityClass?
     ) {
-        if (!RequiredPermissions.payamakAccess.isGranted(context)) {
+        val requiredPermissions = KoinJavaComponent.get<RequiredPermissions>(RequiredPermissions::class.java)
+        if (!requiredPermissions.payamakAccess.isGranted(context)) {
             Log.d(TAG, "Skipping notification because PayamaX has no access to SMS")
             return
         }
