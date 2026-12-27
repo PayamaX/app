@@ -8,7 +8,7 @@ import no1.payamax.api.models.RankedOriginPublicPortable
 import no1.payamax.contracts.Origin
 import no1.payamax.db.RankedOriginEntity
 import no1.payamax.enums.OriginRankSource
-import java.time.Instant
+import no1.payamax.utils.Jinstant
 
 interface RankedOriginContract {
     fun itemsFlow(): Flow<List<RankedOriginEntity>>
@@ -24,7 +24,7 @@ interface RankedOriginContract {
     fun countFlow(source: OriginRankSource): Flow<Long>
 
     /** When the rankings were last updated from the server, or null if they never were. */
-    fun lastSyncedFlow(): Flow<Instant?>
+    fun lastSyncedFlow(): Flow<Jinstant?>
 
     /** Removes the ranked sender with [id]. */
     suspend fun remove(id: Long)

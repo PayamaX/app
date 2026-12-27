@@ -1,9 +1,7 @@
 package no1.payamax.utils
 
-import java.time.Instant
-
 object InstantUtility {
-    fun fromCompact(textual: String): Instant {
+    fun fromCompact(textual: String): Jinstant {
         val parts = textual.split(".")
         if (parts.size != 2) {
             throw IllegalArgumentException("")
@@ -16,14 +14,14 @@ object InstantUtility {
         if (1_000_000_000 < nanos) {
             throw IllegalArgumentException("")
         }
-        return Instant.ofEpochSecond(millis, nanos)
+        return Jinstant.ofEpochSecond(millis, nanos)
     }
-    fun toCompact(instant: Instant): String {
+    fun toCompact(instant: Jinstant): String {
         return "${instant.epochSecond}.${instant.nano.toString().padStart(9, '0')}"
     }
 }
 
 
-fun Instant.toCompact(): String {
+fun Jinstant.toCompact(): String {
     return "${epochSecond}.${nano.toString().padStart(9, '0')}"
 }

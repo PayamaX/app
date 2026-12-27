@@ -22,10 +22,10 @@ import no1.payamax.modules.auth.SignInRequiredException
 import no1.payamax.modules.auth.authorized
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.services.UsabilityProcessorEngine
+import no1.payamax.utils.Jinstant
 import no1.payamax.utils.toCompact
 import java.io.IOException
 import java.security.MessageDigest
-import java.time.Instant
 import java.util.UUID
 
 class PayamakReportService(
@@ -71,7 +71,7 @@ class PayamakReportService(
 
         val insertedIds = mutableListOf<Long>()
         val apiItems = mutableListOf<PayamakReportPublicInput>()
-        val now = Instant.now().toEpochMilli()
+        val now = Jinstant.now().toEpochMilli()
 
         for (item in items) {
             val payamak = item.message.pp.payamak
@@ -90,7 +90,7 @@ class PayamakReportService(
                 if (usableInfoSharingOption == UsableInfoSharingOption.FULL) rawBody else null
             }
 
-            val moment = Instant.ofEpochMilli(payamak.received).toCompact()
+            val moment = Jinstant.ofEpochMilli(payamak.received).toCompact()
             val detectedDiag = when (detectedClass) {
                 PayamakUsabilityClass.Important -> PayamakReportPublicInput.DetectedDiagnostics.Important
                 PayamakUsabilityClass.Usable -> PayamakReportPublicInput.DetectedDiagnostics.Useful

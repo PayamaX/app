@@ -15,6 +15,7 @@ import no1.payamax.enums.OriginRankSource
 import no1.payamax.modules.auth.AccessTokens
 import no1.payamax.modules.auth.FakeAccessTokens
 import no1.payamax.modules.auth.jsonResponse
+import no1.payamax.utils.Jinstant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -24,7 +25,6 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
-import java.time.Instant
 
 class RankedOriginServiceTest {
 
@@ -141,7 +141,7 @@ class RankedOriginServiceTest {
         val lastUpdate = service.lastSyncedFlow().first()
 
         // Assert
-        assertEquals(Instant.ofEpochSecond(1700000000), lastUpdate)
+        assertEquals(Jinstant.ofEpochSecond(1700000000), lastUpdate)
     }
 
     @Test

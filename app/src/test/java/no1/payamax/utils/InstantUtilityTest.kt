@@ -4,14 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
 
 /** The compact "seconds.nanoseconds" form used in reports. */
 class InstantUtilityTest {
     @Test
     fun `when an instant is made compact and read again, then it is the same`() {
         // Arrange
-        val instant = Instant.ofEpochSecond(1797803379, 5_000)
+        val instant = Jinstant.ofEpochSecond(1797803379, 5_000)
 
         // Act
         val compact = instant.toCompact()
