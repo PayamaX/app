@@ -27,12 +27,14 @@ import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.services.UsabilityProcessorEngine
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.util.UUID
 
 class PayamakReportServiceTest {
 
@@ -80,6 +82,8 @@ class PayamakReportServiceTest {
         allowAllSpamInfo = true,
         usableInfoSharingOption = UsableInfoSharingOption.PARTIAL,
     )
+
+    private fun idempotencyKey(request: RecordedRequest): UUID = UUID.fromString(request.headers["idempotency"])
 
     private fun savedReports() = database.payamakReportQueries.list().executeAsList()
 
@@ -283,6 +287,8 @@ class PayamakReportServiceTest {
         assertEquals(ReportSubmissionResult.Success(1), result)
         assertEquals(1L, savedReports().single().synced)
         assertEquals(2, server.requestCount)
+        val keys = List(2) { idempotencyKey(server.takeRequest()) }
+        assertEquals("A repeated call must have the same key", keys[0], keys[1])
     }
 
     @Test
@@ -316,5 +322,21 @@ class PayamakReportServiceTest {
         assertTrue(result is ReportSubmissionResult.SavedLocallyOnly)
         assertEquals(0L, savedReports().single().synced)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `when a report takes several calls, then each call has its own idempotency key`() = runBlocking {
+        // Arrange
+        val service = service()
+        val items = Array(101) { spam(it + 1L) }
+
+        // Act
+        val result = service.submit(*items)
+
+        // Assert
+        assertEquals(ReportSubmissionResult.Success(101), result)
+        assertEquals(2, server.requestCount)
+        val keys = List(2) { idempotencyKey(server.takeRequest()) }
+        assertNotEquals(keys[0], keys[1])
     }
 }

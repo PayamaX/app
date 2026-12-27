@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import no1.payamax.BuildConfig
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,8 +17,8 @@ class AuthConfig(realmUrl: String) {
     val tokenUrl = "$protocolUrl/token"
 
     companion object {
-        const val CLIENT_ID = "Android"
-        const val REDIRECT_URI = "payamax://auth/login"
+        const val CLIENT_ID = "AND"
+        const val REDIRECT_URI = "${BuildConfig.AUTH_REDIRECT_SCHEME}://auth/login"
 
         /** `offline_access` gives a refresh token that lasts weeks between reports, not minutes. */
         const val SCOPE = "openid offline_access"

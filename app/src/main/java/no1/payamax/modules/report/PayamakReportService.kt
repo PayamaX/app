@@ -26,6 +26,7 @@ import no1.payamax.utils.toCompact
 import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.UUID
 
 class PayamakReportService(
     private val reportQueries: PayamakReportQueries,
@@ -183,9 +184,12 @@ class PayamakReportService(
                 val itemChunks = apiItems.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 val idChunks = insertedIds.chunked(MAX_ITEMS_PER_REPORT_CALL)
                 for ((itemChunk, idChunk) in itemChunks.zip(idChunks)) {
+                    // One key per call, also when it is repeated with another token.
+                    val idempotencyKey = UUID.randomUUID()
                     accessTokens.authorized { token ->
                         api.accessTokenProvider = { token }
                         api.postPublicPayamakReport(
+                            idempotency = idempotencyKey,
                             client = PaxConfig.API_CLIENT,
                             payamakReportPostPublicInput = PayamakReportPostPublicInput(items = itemChunk),
                         )

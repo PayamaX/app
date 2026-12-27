@@ -85,7 +85,7 @@ class AuthSessionTest {
         val request = server.takeRequest()
         assertEquals("/realms/pax/protocol/openid-connect/token", request.url.encodedPath)
         assertEquals(
-            mapOf("client_id" to "Android", "grant_type" to "refresh_token", "refresh_token" to "refresh-1"),
+            mapOf("client_id" to "AND", "grant_type" to "refresh_token", "refresh_token" to "refresh-1"),
             request.form(),
         )
     }
@@ -195,11 +195,11 @@ class AuthSessionTest {
         assertEquals("access-1", token)
         assertEquals(
             mapOf(
-                "client_id" to "Android",
+                "client_id" to "AND",
                 "grant_type" to "authorization_code",
                 "code" to "the-code",
                 "code_verifier" to "the-verifier",
-                "redirect_uri" to "payamax://auth/login",
+                "redirect_uri" to "payamaks://auth/login",
             ),
             server.takeRequest().form(),
         )

@@ -6,7 +6,7 @@
 	},
 	"servers": [
 		{
-			"url": "https://winapi.gymbo.ir",
+			"url": "https://paxmacapi.n01.ir",
 			"description": "Generated server url"
 		}
 	],
@@ -27,6 +27,15 @@
 				],
 				"operationId": "postPublicPayamakReport",
 				"parameters": [
+					{
+						"name": "idempotency",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
 					{
 						"name": "client",
 						"in": "header",
@@ -68,8 +77,8 @@
 						"required": true,
 						"schema": {
 							"type": "string",
-							"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-							"example": "1798227589.946162705",
+							"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+							"example": "1798391098.993045085",
 							"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 						}
 					},
@@ -79,8 +88,8 @@
 						"required": false,
 						"schema": {
 							"type": "string",
-							"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-							"example": "1798227589.946162705",
+							"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+							"example": "1798391098.993045085",
 							"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 						}
 					},
@@ -243,6 +252,27 @@
 							"Unknown",
 							"Spam"
 						]
+					},
+					"created": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"updated": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"deleted": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					}
 				}
 			},
@@ -299,8 +329,8 @@
 					},
 					"moment": {
 						"type": "string",
-						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-						"example": "1798227589.946162705",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
 						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					},
 					"reporterComment": {
@@ -463,13 +493,25 @@
 							"null"
 						]
 					},
+					"created": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"updated": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
 					"deleted": {
 						"type": [
 							"string",
 							"null"
 						],
-						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-						"example": "1798227589.946162705",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
 						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					}
 				}
@@ -485,10 +527,16 @@
 						"type": "string",
 						"format": "uuid"
 					},
+					"created": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
 					"updated": {
 						"type": "string",
-						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-						"example": "1798227589.946162705",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
 						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					},
 					"deleted": {
@@ -496,8 +544,8 @@
 							"string",
 							"null"
 						],
-						"description": "Epoch seconds, a dot, then the remaining nanoseconds.",
-						"example": "1798227589.946162705",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
 						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					},
 					"origin": {
@@ -678,6 +726,27 @@
 					"position": {
 						"type": "integer",
 						"format": "int32"
+					},
+					"created": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"updated": {
+						"type": "string",
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
+					},
+					"deleted": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "Epoch seconds, a dot, then the nanoseconds of that second as nine digits.",
+						"example": "1798391098.993045085",
+						"pattern": "^(-|\\\\+)?(0|[1-9]\\d*)\\.(\\d{9})$"
 					}
 				}
 			}
@@ -687,8 +756,8 @@
 				"type": "oauth2",
 				"flows": {
 					"authorizationCode": {
-						"authorizationUrl": "http://localhost:18413/realms/pax/protocol/openid-connect/auth",
-						"tokenUrl": "http://localhost:18413/realms/pax/protocol/openid-connect/token",
+						"authorizationUrl": "https://macauth.gymbo.ir/realms/pax/protocol/openid-connect/auth",
+						"tokenUrl": "https://macauth.gymbo.ir/realms/pax/protocol/openid-connect/token",
 						"scopes": {
 							"openid": "OpenID Connect",
 							"profile": "User Profile",
