@@ -122,7 +122,6 @@ import no1.payamax.access.rememberPermissionRequest
 import no1.payamax.access.RequiredPermissions
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.theme.PayamaxTheme
-import no1.payamax.theme.BrandBlue
 import no1.payamax.theme.PersianFont
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
@@ -790,15 +789,14 @@ private fun WelcomeOnboardingPage(
         Surface(
             modifier = Modifier.size(132.dp),
             shape = CircleShape,
-            color = BrandBlue,
-            shadowElevation = 8.dp
+            color = Color.Transparent
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Image(
                     painter = painterResource(id = R.drawable.pax_logo),
                     contentDescription = null,
-                    // The logo image has a margin around the envelope.
-                    modifier = Modifier.size(96.dp),
+                    // The logo image has a margin around the mark.
+                    modifier = Modifier.size(106.dp),
                     contentScale = ContentScale.Fit
                 )
             }

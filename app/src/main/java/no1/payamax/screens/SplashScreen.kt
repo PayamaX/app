@@ -23,8 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,8 +93,7 @@ fun SplashScreen(navController: NavHostController) {
             Surface(
                 modifier = Modifier.size(180.dp),
                 shape = CircleShape,
-                color = colorResource(R.color.launcher_background),
-                shadowElevation = 12.dp
+                color = Color.Transparent
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -103,8 +102,8 @@ fun SplashScreen(navController: NavHostController) {
                     Image(
                         painter = painterResource(id = R.drawable.pax_logo),
                         contentDescription = stringResource(R.string.app_logo_desc),
-                        // The logo image has a margin around the envelope.
-                        modifier = Modifier.size(126.dp),
+                        // The logo image has a margin around the mark.
+                        modifier = Modifier.size(144.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
