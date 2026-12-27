@@ -18,9 +18,9 @@ import no1.payamax.cleanCompose.core.MainActivity
 import no1.payamax.contracts.PayamakUsabilityClass
 import org.koin.java.KoinJavaComponent
 
-object SmsNotificationManager {
+object PayamakNotificationManager {
 
-    private const val TAG = "SmsNotificationManager"
+    private const val TAG = "PayamakNotificationManager"
     const val CHANNEL_ID_INCOMING_SMS = "payamax_incoming_sms"
     const val EXTRA_NOTIFICATION_ADDRESS = "extra_notification_address"
     const val EXTRA_NOTIFICATION_TITLE = "extra_notification_title"

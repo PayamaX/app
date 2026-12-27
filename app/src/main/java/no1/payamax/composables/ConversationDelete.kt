@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import no1.payamax.R
 import no1.payamax.theme.spacing
 import no1.payamax.modules.payamak.PayamakStoreContract
-import no1.payamax.services.SmsNotificationManager
+import no1.payamax.services.PayamakNotificationManager
 import no1.payamax.utils.DefaultPayamakAppHelper
 
 /**
@@ -197,7 +197,7 @@ fun DeleteDialog(controller: DeleteController<*>, onDelete: suspend () -> Boolea
         ActivityResultContracts.StartActivityForResult()
     ) {
         if (DefaultPayamakAppHelper.isDefaultPayamakApp(context)) {
-            SmsNotificationManager.ensureChannel(context)
+            PayamakNotificationManager.ensureChannel(context)
             delete()
         } else {
             Toast.makeText(context, requiresDefaultPayamakAppMessage, Toast.LENGTH_LONG).show()

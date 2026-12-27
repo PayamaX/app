@@ -123,11 +123,11 @@ open class PayamaksReceiver : BroadcastReceiver() {
 
                     Log.d(
                         TAG,
-                        "Incoming SMS from '$address' classified as $usabilityClass (notify=${SmsNotificationManager.shouldNotify(usabilityClass)})"
+                        "Incoming SMS from '$address' classified as $usabilityClass (notify=${PayamakNotificationManager.shouldNotify(usabilityClass)})"
                     )
 
                     // 4. Show OS notification (not for Unknown and Spam)
-                    SmsNotificationManager.showIncomingSmsNotification(
+                    PayamakNotificationManager.showIncomingSmsNotification(
                         context = appContext,
                         address = address,
                         displayName = payamak.origin.displayable(),

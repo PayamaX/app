@@ -98,7 +98,7 @@ fun FilteredPayamaksComposable(
 
     // Shown only while PaX has access to SMS (see EnsurePermissions).
     LaunchedEffect(Unit) {
-        no1.payamax.services.SmsNotificationManager.ensureChannel(context)
+        no1.payamax.services.PayamakNotificationManager.ensureChannel(context)
     }
 
     // Refresh whenever this screen is resumed (e.g. after the user re-classified a sender in a

@@ -31,7 +31,7 @@ open class PaxApp : Application() {
             )
         }
 
-        no1.payamax.services.SmsNotificationManager.ensureChannel(this)
+        no1.payamax.services.PayamakNotificationManager.ensureChannel(this)
 
         SyncWorker.schedule(this)
 

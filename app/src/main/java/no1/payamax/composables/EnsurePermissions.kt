@@ -17,7 +17,7 @@ import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import no1.payamax.access.AppPermission
 import no1.payamax.access.RequiredPermissions
 import no1.payamax.modules.payamak.PayamakStoreContract
-import no1.payamax.services.SmsNotificationManager
+import no1.payamax.services.PayamakNotificationManager
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
 import org.koin.java.KoinJavaComponent
@@ -72,7 +72,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
 
     val onPayamakAccess = {
         hasPayamakAccess = true
-        SmsNotificationManager.ensureChannel(context)
+        PayamakNotificationManager.ensureChannel(context)
     }
 
     for (permission in requiredPermissions.all) {

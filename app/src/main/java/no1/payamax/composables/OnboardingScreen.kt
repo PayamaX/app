@@ -125,7 +125,7 @@ import no1.payamax.theme.PayamaxTheme
 import no1.payamax.theme.PersianFont
 import no1.payamax.theme.spacing
 import no1.payamax.contracts.PayamakUsabilityClass
-import no1.payamax.services.SmsNotificationManager
+import no1.payamax.services.PayamakNotificationManager
 import no1.payamax.utils.NotificationPermissionHelper
 import no1.payamax.utils.NotificationPermissionSession
 import no1.payamax.utils.AppLanguage
@@ -195,7 +195,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         granted = grantedPermissions()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
         if (requiredPermissions.payamakAccess in granted && !isInspectionMode) {
-            SmsNotificationManager.ensureChannel(context)
+            PayamakNotificationManager.ensureChannel(context)
         }
     }
 
