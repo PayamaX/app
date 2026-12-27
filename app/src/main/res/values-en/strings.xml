@@ -235,10 +235,10 @@
     <string name="delete_requires_default_sms_toast">PayamaX must be set as the default SMS app to delete messages</string>
 
     <!-- Onboarding Pager Strings -->
-    <string name="sms_permission_title">Access Your Messages</string>
-    <string name="sms_permission_text">PayamaX needs the SMS permission to show and sort your messages and to notice new ones. Your phone\'s default SMS app stays as it is.</string>
-    <string name="sms_permission_action">Allow SMS Access</string>
-    <string name="sms_permission_granted">SMS access granted</string>
+    <string name="payamak_permission_title">Access Your Messages</string>
+    <string name="payamak_permission_text">PayamaX needs the SMS permission to show and sort your messages, notice new ones and send yours. Your phone\'s default SMS app stays as it is.</string>
+    <string name="payamak_permission_action">Allow SMS Access</string>
+    <string name="payamak_permission_granted">SMS access granted</string>
     <string name="sim_permission_title">Show SIM numbers</string>
     <string name="sim_permission_text">To show each SIM\'s number and name next to messages, PaX needs Android\'s permission. Android\'s next window asks about \"phone calls\": PaX only reads the names and numbers of your SIMs and never makes calls. This access is required to use PaX.</string>
     <string name="sim_permission_allow">Continue</string>

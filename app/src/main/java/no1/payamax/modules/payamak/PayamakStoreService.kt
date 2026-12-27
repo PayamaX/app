@@ -71,7 +71,7 @@ import no1.payamax.utils.payamakFrom
  * or updating the app doesn't change the verdicts of messages stored before.
  */
 class PayamakStoreService(
-	private val smsSource: SmsSource,
+	private val payamakSource: PayamakSource,
 	private val queries: PayamakEntityQueries,
 	private val engine: PayamakUsabilityProcessorContract,
 	private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -109,7 +109,7 @@ class PayamakStoreService(
 	/** Looks the SIMs up again, as after the phone permission was granted, and stores them anew. */
 	override fun refreshSims() {
 		scope.launch {
-			smsSource.refreshSims()
+			payamakSource.refreshSims()
 			// Every message may get its SIM now, so look at all of them.
 			sync(force = true)
 		}
@@ -138,12 +138,12 @@ class PayamakStoreService(
 	suspend fun sync(force: Boolean = false) {
 		if (!syncMutex.tryLock()) return
 		try {
-			if (!smsSource.hasPermission()) return
+			if (!payamakSource.hasPermission()) return
 			val startedAt = System.currentTimeMillis()
 
 			// Messages still to be written or deleted would make the counts and the rows wrong.
 			awaitWrites()
-			val onPhone = smsSource.countAll() ?: return
+			val onPhone = payamakSource.countAll() ?: return
 			val stored = queries.count().awaitAsOne()
 			if (!force && stored == onPhone.toLong()) {
 				Log.d(TAG, "sync skipped: all $onPhone messages are stored")
@@ -152,12 +152,12 @@ class PayamakStoreService(
 			}
 			var showProgress = force || onPhone - stored > PROGRESS_MIN_UNCLASSIFIED
 			val rows = queries.listAll().awaitAsList().associateBy { it.payamak_id }
-			val keepsRead = !smsSource.canChange()
+			val keepsRead = !payamakSource.canChange()
 
             val seen = HashSet<Long>()
             var classified = 0
             var total = 0
-            smsSource.queryAll()?.use { cursor ->
+            payamakSource.queryAll()?.use { cursor ->
                 val columns = PayamakColumns(cursor)
                 total = cursor.count
                 if (showProgress) _syncState.value = SyncState.Running(0, total)
@@ -183,13 +183,13 @@ class PayamakStoreService(
                                 enqueue(PayamakStoreWriteAction.UpdateStatus(payamak.id, status))
                             }
                             // Messages stored before their SIM was kept, or whose SIM became better known, get it now.
-                            val sim = smsSource.simFor(payamak.subId)?.completedBy(storedSim)
+                            val sim = payamakSource.simFor(payamak.subId)?.completedBy(storedSim)
                             if (sim != null && storedSim != sim) {
                                 enqueue(PayamakStoreWriteAction.UpdateSim(payamak.id, sim))
                             }
                         } else {
                             val address = cursor.getString(columns.addressIndex) ?: ""
-                            val contact = smsSource.contactFor(address)
+                            val contact = payamakSource.contactFor(address)
                             val withContact = payamak.copy(origin = payamak.origin.copy(contact = contact))
                             store(withContact, engine.detect(withContact), storedSim, status)
                             classified++
@@ -253,7 +253,7 @@ class PayamakStoreService(
 	/** The stored message with its verdict; null if the row can't be read. */
 	private fun PayamakEntity.toProcessed(): ProcessedPayamakModel? = try {
 		val parsed = originOf(origin, contact = null)
-		val contact = if (parsed.number != null) smsSource.contactFor(origin) else null
+		val contact = if (parsed.number != null) payamakSource.contactFor(origin) else null
 		val payamak = Payamak(
 			payamak_id, received, parsed.copy(contact = contact), body,
 			type.code, read != 0L, sim_id?.toInt() ?: Payamak.NO_SIM, origin,
@@ -294,20 +294,20 @@ class PayamakStoreService(
 	override fun markRead(ids: Collection<Long>) {
 		if (ids.isEmpty()) return
 		for (id in ids) enqueue(PayamakStoreWriteAction.UpdateRead(id, true))
-		scope.launch { smsSource.markRead(ids) }
+		scope.launch { payamakSource.markRead(ids) }
 	}
 
 	override suspend fun markConversationRead(key: String) =
 		markRead(withContext(Dispatchers.IO) { queries.unreadInConversation(key).awaitAsList() })
 
 	override suspend fun setDeliveryStatus(id: Long, status: Int) = withContext(Dispatchers.IO) {
-		smsSource.setStatus(id, status)
+		payamakSource.setStatus(id, status)
 		enqueue(PayamakStoreWriteAction.UpdateStatus(id, status.orNullIfNone()))
 		awaitWrites()
 	}
 
 	override suspend fun delete(ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
-		val deleted = smsSource.delete(ids)
+		val deleted = payamakSource.delete(ids)
 		if (deleted > 0) {
 			for (id in ids) enqueue(PayamakStoreWriteAction.Delete(id))
 			awaitWrites()
@@ -377,7 +377,7 @@ class PayamakStoreService(
 	/** Queues [payamak] to be written. [storedSim] is the SIM already stored with it, if any. */
 	private fun store(payamak: Payamak, usability: Usability, storedSim: SimCard? = null, status: Int? = null) {
 		// Keep the SIM already stored when this copy of the message doesn't say which it was.
-		val sim = smsSource.simFor(payamak.subId)?.completedBy(storedSim) ?: storedSim
+		val sim = payamakSource.simFor(payamak.subId)?.completedBy(storedSim) ?: storedSim
 		val conversationId = conversationIdOf(payamak)
 		enqueue(
 			PayamakStoreWriteAction.Upsert(

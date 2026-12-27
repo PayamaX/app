@@ -25,7 +25,7 @@ open class PayamaksReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent == null) return
-        if (!handles(context, intent.action)) return
+        if (!handles(intent.action)) return
 
         val smsMessages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (smsMessages.isNullOrEmpty()) return
@@ -145,7 +145,7 @@ open class PayamaksReceiver : BroadcastReceiver() {
     }
 
     /** Whether this receiver is the one to handle a broadcast of [action]. */
-    protected open fun handles(context: Context, action: String?): Boolean =
+    protected open fun handles(action: String?): Boolean =
         action == Telephony.Sms.Intents.SMS_DELIVER_ACTION
 
     /** Stores an incoming message in Android's Inbox; returns its id there, null if it wasn't stored. */

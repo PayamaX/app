@@ -2,19 +2,20 @@ package no1.payamax.composables
 
 import no1.payamax.modules.payamak.PayamakStoreContract
 import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Sms
 import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -84,7 +85,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,7 +110,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -118,7 +117,9 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no1.payamax.R
-import no1.payamax.access.smsAccess
+import no1.payamax.access.AppPermission
+import no1.payamax.access.rememberPermissionRequest
+import no1.payamax.access.requiredPermissions
 import no1.payamax.cleanCompose.core.presentation.helper.AppRoute.MessagesRoute
 import no1.payamax.theme.PayamaxTheme
 import no1.payamax.theme.BrandBlue
@@ -135,14 +136,19 @@ import org.koin.java.KoinJavaComponent
 import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.milliseconds
 
-// PaX is of no use without access to SMS, so it asks for that before anything else, in the way
-// the build does (see SmsAccess); the pages after it need it.
-private const val PAGE_LANGUAGE = 0
-private const val PAGE_WELCOME = 1
-private const val PAGE_SMS_ACCESS = 2
-private const val PAGE_CONTACTS = 3
-private const val PAGE_SIM = 4
-private const val ONBOARDING_PAGE_COUNT = 5
+private sealed interface OnboardingPage {
+    data object Language : OnboardingPage
+    data object Welcome : OnboardingPage
+
+    /** Asks for one of [requiredPermissions]. */
+    data class Permission(val permission: AppPermission) : OnboardingPage
+}
+
+private val ONBOARDING_PAGES: List<OnboardingPage> =
+    listOf(OnboardingPage.Language, OnboardingPage.Welcome) + requiredPermissions.all.map { OnboardingPage.Permission(it) }
+
+/** The page asking for access to the payamaks, which the pages after it need. */
+private val PAYAMAK_ACCESS_PAGE = ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(requiredPermissions.payamakAccess))
 
 @Composable
 fun OnboardingScreen(navController: NavHostController? = null) {
@@ -163,39 +169,24 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
     val pagerState = rememberPagerState(
         initialPage = 0,
-        pageCount = { ONBOARDING_PAGE_COUNT }
+        pageCount = { ONBOARDING_PAGES.size }
     )
 
-    fun checkContactsGranted(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CONTACTS
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    fun checkSimGranted(): Boolean = SIM_PERMISSIONS.all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    fun grantedPermissions(): Set<AppPermission> = requiredPermissions.all.filter { it.isGranted(context) }.toSet()
 
     // Choosing a language recreates the activity; the pager keeps its page through that.
     val appLanguage = userPreferences?.appLanguage?.collectAsState()?.value ?: AppLanguage.PERSIAN
 
-    var hasContactsPermission by remember { mutableStateOf(checkContactsGranted()) }
+    var granted by remember { mutableStateOf(grantedPermissions()) }
+    val hasPayamakAccess = requiredPermissions.payamakAccess in granted
     var hasNotifPermission by remember {
         mutableStateOf(NotificationPermissionHelper.hasNotificationPermission(context))
     }
-    var hasSmsAccess by remember { mutableStateOf(smsAccess.isGranted(context)) }
-    var hasSimPermission by remember { mutableStateOf(checkSimGranted()) }
-
-    var contactsRequestCount by remember { mutableIntStateOf(0) }
-    var simRequestCount by remember { mutableIntStateOf(0) }
 
     fun refreshAllStatuses() {
-        hasContactsPermission = checkContactsGranted()
+        granted = grantedPermissions()
         hasNotifPermission = NotificationPermissionHelper.hasNotificationPermission(context)
-        hasSmsAccess = smsAccess.isGranted(context)
-        hasSimPermission = checkSimGranted()
-        if (hasSmsAccess && !isInspectionMode) {
+        if (requiredPermissions.payamakAccess in granted && !isInspectionMode) {
             SmsNotificationManager.ensureChannel(context)
         }
     }
@@ -213,7 +204,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
     }
 
     suspend fun animateToPageSmoothly(targetPage: Int) {
-        val clamped = targetPage.coerceIn(0, ONBOARDING_PAGE_COUNT - 1)
+        val clamped = targetPage.coerceIn(0, ONBOARDING_PAGES.lastIndex)
         pagerState.animateScrollToPage(
             page = clamped,
             animationSpec = spring(
@@ -246,58 +237,47 @@ fun OnboardingScreen(navController: NavHostController? = null) {
         }
     }
 
-    val contactsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        contactsRequestCount += 1
-        refreshAllStatuses()
-        if (granted || hasContactsPermission) {
-            scope.launch {
-                delay(320L.milliseconds)
-                animateToPageSmoothly(PAGE_SIM)
-            }
+    /** Goes to the page after [page], or into the app from the last one. */
+    fun continueFrom(page: Int) {
+        if (page < ONBOARDING_PAGES.lastIndex) {
+            scope.launch { animateToPageSmoothly(page + 1) }
+        } else {
+            completeOnboardingAndEnter()
         }
     }
 
-    // Asked right after getting access to SMS, which is what new messages are shown for.
+    /** Leaves the user a moment to see that the permission is granted. */
+    fun continueSoonFrom(page: Int) {
+        scope.launch {
+            delay(350L.milliseconds)
+            continueFrom(page)
+        }
+    }
+
+    // Asked right after getting access to the payamaks, which is what new ones are shown for.
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
         refreshAllStatuses()
-        scope.launch {
-            delay(320L.milliseconds)
-            animateToPageSmoothly(PAGE_CONTACTS)
-        }
+        continueSoonFrom(PAYAMAK_ACCESS_PAGE)
     }
 
-    val smsAccessRequest = smsAccess.rememberRequest {
-        refreshAllStatuses()
-        if (hasSmsAccess) {
-            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                scope.launch {
-                    delay(350L.milliseconds)
-                    animateToPageSmoothly(PAGE_CONTACTS)
+    val permissionRequests = requiredPermissions.all.associateWith { permission ->
+        rememberPermissionRequest(permission) {
+            refreshAllStatuses()
+            if (permission in granted) {
+                if (permission == AppPermission.Phone && !isInspectionMode) {
+                    // Messages read before the permission get their SIM's name and number now.
+                    KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
                 }
-            }
-        }
-    }
-
-    val simLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ ->
-        simRequestCount += 1
-        refreshAllStatuses()
-        // Phone access is required: the app is entered only once it is granted.
-        if (hasSimPermission) {
-            if (!isInspectionMode) {
-                // Messages read before the permission get their SIM's name and number now.
-                KoinJavaComponent.get<PayamakStoreContract>(PayamakStoreContract::class.java).refreshSims()
-            }
-            scope.launch {
-                delay(350L.milliseconds)
-                completeOnboardingAndEnter()
+                if (permission == requiredPermissions.payamakAccess &&
+                    !hasNotifPermission &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    continueSoonFrom(ONBOARDING_PAGES.indexOf(OnboardingPage.Permission(permission)))
+                }
             }
         }
     }
@@ -400,7 +380,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 val rawStepText = stringResource(
                     R.string.onboarding_step_indicator,
                     pagerState.currentPage + 1,
-                    ONBOARDING_PAGE_COUNT
+                    ONBOARDING_PAGES.size
                 )
                 val stepText = if (layoutDirection == LayoutDirection.Rtl) {
                     rawStepText.toPersianDigits()
@@ -422,14 +402,14 @@ fun OnboardingScreen(navController: NavHostController? = null) {
 
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage in PAGE_WELCOME until PAGE_SMS_ACCESS,
+                        visible = pagerState.currentPage in 1 until PAYAMAK_ACCESS_PAGE,
                         enter = fadeIn(tween(220)),
                         exit = fadeOut(tween(160))
                     ) {
                         TextButton(
                             onClick = {
                                 scope.launch {
-                                    animateToPageSmoothly(PAGE_SMS_ACCESS)
+                                    animateToPageSmoothly(PAYAMAK_ACCESS_PAGE)
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -447,8 +427,8 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             // Animated Horizontal Pager
             HorizontalPager(
                 state = pagerState,
-                // No swiping past the SMS access page until PaX has it.
-                userScrollEnabled = hasSmsAccess || pagerState.currentPage < PAGE_SMS_ACCESS,
+                // No swiping past the page asking for access to the payamaks until PaX has it.
+                userScrollEnabled = hasPayamakAccess || pagerState.currentPage < PAYAMAK_ACCESS_PAGE,
                 beyondViewportPageCount = 0,
                 modifier = Modifier
                     .weight(1f)
@@ -481,33 +461,22 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                             .padding(horizontal = spacing.large, vertical = spacing.small),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        when (page) {
-                            PAGE_LANGUAGE -> LanguageOnboardingPage(
+                        when (val content = ONBOARDING_PAGES[page]) {
+                            OnboardingPage.Language -> LanguageOnboardingPage(
                                 selected = appLanguage,
                                 onSelected = { userPreferences?.setAppLanguage(it) },
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            PAGE_WELCOME -> WelcomeOnboardingPage(
+                            OnboardingPage.Welcome -> WelcomeOnboardingPage(
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
 
-                            PAGE_CONTACTS -> ContactsOnboardingPage(
-                                isGranted = hasContactsPermission,
-                                haloScale = haloScale,
-                                parallaxProvider = parallaxProvider
-                            )
-
-                            PAGE_SMS_ACCESS -> smsAccess.OnboardingPage(
-                                isGranted = hasSmsAccess,
-                                haloScale = haloScale,
-                                parallaxProvider = parallaxProvider
-                            )
-
-                            PAGE_SIM -> SimOnboardingPage(
-                                isGranted = hasSimPermission,
+                            is OnboardingPage.Permission -> PermissionOnboardingPage(
+                                permission = content.permission,
+                                isGranted = content.permission in granted,
                                 haloScale = haloScale,
                                 parallaxProvider = parallaxProvider
                             )
@@ -531,7 +500,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(bottom = spacing.medium)
                 ) {
-                    repeat(ONBOARDING_PAGE_COUNT) { index ->
+                    repeat(ONBOARDING_PAGES.size) { index ->
                         val isSelected = pagerState.currentPage == index
                         val indicatorWidth by animateDpAsState(
                             targetValue = if (isSelected) 28.dp else 8.dp,
@@ -562,72 +531,24 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 }
 
                 val currentPage = pagerState.currentPage
-                val contactsNeedsSettings = !hasContactsPermission &&
-                    contactsRequestCount > 0 &&
-                    !canShowRationale(context, Manifest.permission.READ_CONTACTS)
-                // Once Android stops showing its dialog, only the app's settings can grant it.
-                val simNeedsSettings = !hasSimPermission &&
-                    simRequestCount > 0 &&
-                    SIM_PERMISSIONS.none { canShowRationale(context, it) }
+                // The permission the current page still has to ask for.
+                val missingPermission = (ONBOARDING_PAGES[currentPage] as? OnboardingPage.Permission)
+                    ?.permission
+                    ?.takeIf { it !in granted }
+                val request = missingPermission?.let { permissionRequests.getValue(it) }
 
-                val primaryButtonLabel = when (currentPage) {
-                    PAGE_LANGUAGE -> stringResource(R.string.onboarding_next)
-                    PAGE_WELCOME -> stringResource(R.string.onboarding_get_started)
-                    PAGE_CONTACTS -> when {
-                        hasContactsPermission -> stringResource(R.string.onboarding_next)
-                        contactsNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
-                        else -> stringResource(R.string.onboarding_contacts_action)
+                val primaryButtonLabel = stringResource(
+                    when {
+                        request?.needsSettings == true -> R.string.onboarding_open_app_settings
+                        missingPermission != null -> missingPermission.actionLabel
+                        currentPage == ONBOARDING_PAGES.lastIndex -> R.string.onboarding_enter_app
+                        ONBOARDING_PAGES[currentPage] == OnboardingPage.Welcome -> R.string.onboarding_get_started
+                        else -> R.string.onboarding_next
                     }
-                    PAGE_SMS_ACCESS -> if (hasSmsAccess) {
-                        stringResource(R.string.onboarding_next)
-                    } else {
-                        smsAccessRequest.label
-                    }
-                    else -> when {
-                        hasSimPermission -> stringResource(R.string.onboarding_enter_app)
-                        simNeedsSettings -> stringResource(R.string.onboarding_open_app_settings)
-                        else -> stringResource(R.string.onboarding_sim_action)
-                    }
-                }
+                )
 
                 Button(
-                    onClick = {
-                        when (currentPage) {
-                            PAGE_LANGUAGE, PAGE_WELCOME -> {
-                                scope.launch { animateToPageSmoothly(currentPage + 1) }
-                            }
-
-                            PAGE_CONTACTS -> {
-                                when {
-                                    hasContactsPermission -> {
-                                        scope.launch { animateToPageSmoothly(PAGE_SIM) }
-                                    }
-                                    contactsNeedsSettings -> {
-                                        openAppDetailsSettings(context)
-                                    }
-                                    else -> {
-                                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                    }
-                                }
-                            }
-
-                            PAGE_SMS_ACCESS -> {
-                                if (hasSmsAccess) {
-                                    scope.launch { animateToPageSmoothly(PAGE_CONTACTS) }
-                                } else {
-                                    smsAccessRequest.launch()
-                                }
-                            }
-
-                            PAGE_SIM -> {
-                                when {
-                                    hasSimPermission -> completeOnboardingAndEnter()
-                                    simNeedsSettings -> openAppDetailsSettings(context)
-                                    else -> simLauncher.launch(SIM_PERMISSIONS)
-                                }
-                            }
-                        }
-                    },
+                    onClick = { if (request != null) request.launch() else continueFrom(currentPage) },
                     shape = RoundedCornerShape(18.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
@@ -661,10 +582,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                 }
 
                 // Contextual Secondary Skip / Later Button
-                val showSecondaryButton = when (currentPage) {
-                    PAGE_CONTACTS -> !hasContactsPermission
-                    else -> false
-                }
+                val showSecondaryButton = missingPermission == AppPermission.Contacts
 
                 Box(
                     modifier = Modifier
@@ -678,11 +596,7 @@ fun OnboardingScreen(navController: NavHostController? = null) {
                         exit = fadeOut(tween(150))
                     ) {
                         TextButton(
-                            onClick = {
-                                if (currentPage == PAGE_CONTACTS) {
-                                    scope.launch { animateToPageSmoothly(PAGE_SIM) }
-                                }
-                            },
+                            onClick = { continueFrom(currentPage) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(
@@ -696,6 +610,28 @@ fun OnboardingScreen(navController: NavHostController? = null) {
             }
         }
     }
+}
+
+@get:StringRes
+private val AppPermission.actionLabel: Int
+    get() = when (this) {
+        AppPermission.DefaultSmsApp -> R.string.onboarding_default_action
+        AppPermission.Payamaks -> R.string.payamak_permission_action
+        AppPermission.Contacts -> R.string.onboarding_contacts_action
+        AppPermission.Phone -> R.string.onboarding_sim_action
+    }
+
+@Composable
+private fun PermissionOnboardingPage(
+    permission: AppPermission,
+    isGranted: Boolean,
+    haloScale: Float,
+    parallaxProvider: () -> Float
+) = when (permission) {
+    AppPermission.DefaultSmsApp -> DefaultSmsOnboardingPage(isGranted, haloScale, parallaxProvider)
+    AppPermission.Payamaks -> PayamaksOnboardingPage(isGranted, haloScale, parallaxProvider)
+    AppPermission.Contacts -> ContactsOnboardingPage(isGranted, haloScale, parallaxProvider)
+    AppPermission.Phone -> SimOnboardingPage(isGranted, haloScale, parallaxProvider)
 }
 
 @Composable
@@ -1038,7 +974,7 @@ private fun ContactsOnboardingPage(
 }
 
 @Composable
-internal fun DefaultSmsOnboardingPage(
+private fun DefaultSmsOnboardingPage(
     isDefaultSms: Boolean,
     haloScale: Float,
     parallaxProvider: () -> Float
@@ -1111,7 +1047,42 @@ internal fun DefaultSmsOnboardingPage(
     }
 }
 
-/** The last page: asks for the phone permission, so each message can show its SIM's name and number. */
+/** Asks for the payamak permissions, where PaX works beside the default SMS app. */
+@Composable
+private fun PayamaksOnboardingPage(
+    isGranted: Boolean,
+    haloScale: Float,
+    parallaxProvider: () -> Float
+) {
+    val spacing = MaterialTheme.spacing
+
+    OnboardingHeroIcon(
+        icon = Icons.Default.Sms,
+        isGranted = isGranted,
+        haloScale = haloScale,
+        parallaxProvider = parallaxProvider
+    )
+
+    Spacer(modifier = Modifier.height(spacing.medium + 4.dp))
+
+    Text(
+        text = stringResource(R.string.payamak_permission_title),
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
+
+    Spacer(modifier = Modifier.height(spacing.small))
+
+    Text(
+        text = stringResource(if (isGranted) R.string.payamak_permission_granted else R.string.payamak_permission_text),
+        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
+        color = if (isGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+}
+
+/** Asks for the phone permission, so each message can show its SIM's name and number. */
 @Composable
 private fun SimOnboardingPage(
     isGranted: Boolean,
@@ -1155,7 +1126,7 @@ private fun SimOnboardingPage(
 }
 
 @Composable
-internal fun OnboardingHeroIcon(
+private fun OnboardingHeroIcon(
     icon: ImageVector,
     isGranted: Boolean,
     haloScale: Float,
@@ -1518,6 +1489,14 @@ private fun ContactsOnboardingPagePreview() {
 private fun ContactsOnboardingPageGrantedPreview() {
     OnboardingPagePreviewContainer {
         ContactsOnboardingPage(isGranted = true, haloScale = 1f, parallaxProvider = { 0f })
+    }
+}
+
+@Preview(name = "Payamaks - not granted", showBackground = true, locale = "fa", heightDp = 800)
+@Composable
+private fun PayamaksOnboardingPagePreview() {
+    OnboardingPagePreviewContainer {
+        PayamaksOnboardingPage(isGranted = false, haloScale = 1f, parallaxProvider = { 0f })
     }
 }
 

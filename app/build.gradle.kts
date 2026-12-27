@@ -63,7 +63,7 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
+        versionCode = 27
         versionName = "$versionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -71,6 +71,7 @@ android {
             useSupportLibrary = true
         }
 
+        buildConfigField("boolean", "MUST_BE_DEFAULT_SMS_APP", "true")
         buildConfigField("String", "PAX_API_URL", javaStringLiteral(envar("PAX_API_URL", defaultPaxApiUrl)))
         buildConfigField("String", "PAX_AUTH_REALM_URL", javaStringLiteral(envar("PAX_AUTH_REALM_URL", defaultPaxAuthRealmUrl)))
     }
@@ -114,6 +115,8 @@ android {
         create("expert") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
+            // Its manifest also makes sure that it can't be.
+            buildConfigField("boolean", "MUST_BE_DEFAULT_SMS_APP", "false")
         }
     }
     compileOptions {

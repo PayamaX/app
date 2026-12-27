@@ -9,7 +9,7 @@ import no1.payamax.composables.ConversationDeleteController
 import no1.payamax.composables.ConversationReportController
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
-import no1.payamax.modules.payamak.AndroidSmsSource
+import no1.payamax.modules.payamak.AndroidPayamakSource
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.modules.payamak.PayamakStoreService
 import no1.payamax.db.PayamakEntity
@@ -86,7 +86,7 @@ val appModule = module {
     single { UsabilityProcessorEngine(getAll()) } bind PayamakUsabilityProcessorContract::class
     single<PayamakStoreContract> {
         PayamakStoreService(
-            smsSource = AndroidSmsSource(get()),
+            payamakSource = AndroidPayamakSource(get()),
             queries = get(),
             engine = get(),
         )

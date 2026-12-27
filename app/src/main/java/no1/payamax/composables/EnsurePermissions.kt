@@ -14,7 +14,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
-import no1.payamax.access.smsAccess
+import no1.payamax.access.AppPermission
+import no1.payamax.access.requiredPermissions
 import no1.payamax.modules.payamak.PayamakStoreContract
 import no1.payamax.services.SmsNotificationManager
 import no1.payamax.utils.NotificationPermissionHelper
@@ -22,9 +23,8 @@ import no1.payamax.utils.NotificationPermissionSession
 import org.koin.java.KoinJavaComponent
 
 /**
- * Shows [content] only while PaX has [smsAccess], and otherwise asks for it: by being the default
- * SMS app, or in the expert build by the SMS permissions alone.
- * Contacts and phone (SIM) access are required too; notifications can be skipped.
+ * Shows [content] only while PaX has all of [requiredPermissions], and otherwise asks for the first
+ * one missing. Notifications are asked for too, but can be skipped.
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -32,7 +32,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var hasSmsAccess by remember { mutableStateOf(smsAccess.isGranted(context)) }
+    var hasPayamakAccess by remember { mutableStateOf(requiredPermissions.hasPayamakAccess(context)) }
 
     val permissionState = rememberMultiplePermissionsState(
         listOf(android.Manifest.permission.READ_CONTACTS)
@@ -59,7 +59,7 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 // Another app may have been made the default SMS app meanwhile.
-                hasSmsAccess = smsAccess.isGranted(context)
+                hasPayamakAccess = requiredPermissions.hasPayamakAccess(context)
                 hasNotificationPermission = NotificationPermissionHelper.hasNotificationPermission(context)
             }
         }
@@ -69,24 +69,33 @@ fun EnsurePermissions(content: @Composable () -> Unit) {
         }
     }
 
-    if (!hasSmsAccess) {
-        smsAccess.RequiredMessage(onGranted = {
-            hasSmsAccess = true
-            SmsNotificationManager.ensureChannel(context)
-        })
-        return
+    val onPayamakAccess = {
+        hasPayamakAccess = true
+        SmsNotificationManager.ensureChannel(context)
     }
 
-    for (ps in permissionState.permissions) {
-        if (!ps.status.isGranted) {
-            ReadContactsPermissionMessage(ps)
-            return
+    for (permission in requiredPermissions.all) {
+        when (permission) {
+            AppPermission.DefaultSmsApp -> if (!hasPayamakAccess) {
+                DefaultPayamakAppIsNeeded(onPayamakAccess)
+                return
+            }
+
+            AppPermission.Payamaks -> if (!hasPayamakAccess) {
+                PayamakPermissionMessage(onPayamakAccess)
+                return
+            }
+
+            AppPermission.Contacts -> permissionState.permissions.firstOrNull { !it.status.isGranted }?.let {
+                ReadContactsPermissionMessage(it)
+                return
+            }
+
+            AppPermission.Phone -> if (!simPermissionState.allPermissionsGranted) {
+                SimPermissionRequiredMessage(simPermissionState, simAnsweredCount)
+                return
+            }
         }
-    }
-
-    if (!simPermissionState.allPermissionsGranted) {
-        SimPermissionRequiredMessage(simPermissionState, simAnsweredCount)
-        return
     }
 
     if (!hasNotificationPermission && !skippedNotificationForSession) {

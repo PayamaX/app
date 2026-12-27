@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application>
-        <!-- Incoming SMS while another app is the default SMS app -->
+        <!-- Incoming SMS, which another app stores as the default SMS app -->
         <receiver
             android:name=".services.ReceivedPayamaksReceiver"
             android:permission="android.permission.BROADCAST_SMS"
@@ -11,6 +12,17 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+
+        <!-- Android offers only apps with all of these as the default SMS app, which expert must never be. -->
+        <receiver
+            android:name=".services.PayamaksReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name=".services.MmsReceiver"
+            tools:node="remove" />
+        <service
+            android:name=".services.HeadlessSmsSendService"
+            tools:node="remove" />
     </application>
 
 </manifest>

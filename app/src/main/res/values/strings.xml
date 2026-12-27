@@ -235,10 +235,10 @@
 	<string name="delete_requires_default_sms_toast">برای حذف پیامک‌ها در اندروید، پیامکص باید به عنوان برنامه پیش‌فرض پیامک انتخاب شود</string>
 
 	<!-- Onboarding Pager Strings -->
-	<string name="sms_permission_title">دسترسی به پیامک‌ها</string>
-	<string name="sms_permission_text">پیامکص برای نمایش و دسته‌بندی پیامک‌ها و اطلاع از پیامک‌های تازه، به مجوز پیامک نیاز دارد. برنامه پیامک پیش‌فرض گوشی شما تغییر نمی‌کند.</string>
-	<string name="sms_permission_action">اجازه دسترسی به پیامک‌ها</string>
-	<string name="sms_permission_granted">دسترسی به پیامک‌ها فعال شد</string>
+	<string name="payamak_permission_title">دسترسی به پیامک‌ها</string>
+	<string name="payamak_permission_text">پیامکص برای نمایش و دسته‌بندی پیامک‌ها، اطلاع از پیامک‌های تازه و ارسال پیامک، به مجوز پیامک نیاز دارد. برنامه پیامک پیش‌فرض گوشی شما تغییر نمی‌کند.</string>
+	<string name="payamak_permission_action">اجازه دسترسی به پیامک‌ها</string>
+	<string name="payamak_permission_granted">دسترسی به پیامک‌ها فعال شد</string>
 	<string name="sim_permission_title">نمایش شماره سیم‌کارت‌ها</string>
 	<string name="sim_permission_text">برای اینکه پیامکص شماره و نام هر سیم‌کارت را کنار پیامک‌ها نشان دهد، اندروید باید اجازه دهد. در پنجره بعدی، اندروید از «تماس‌های تلفنی» می‌پرسد؛ پیامکص فقط نام و شماره سیم‌کارت‌ها را می‌خواند و تماسی برقرار نمی‌کند. این دسترسی برای استفاده از پیامکص لازم است.</string>
 	<string name="sim_permission_allow">ادامه</string>

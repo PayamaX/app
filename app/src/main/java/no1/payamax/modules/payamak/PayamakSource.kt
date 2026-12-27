@@ -1,6 +1,6 @@
 package no1.payamax.modules.payamak
 
-import no1.payamax.access.smsAccess
+import no1.payamax.access.requiredPermissions
 import no1.payamax.utils.SimCard
 import no1.payamax.utils.SimCards
 import android.Manifest
@@ -19,7 +19,7 @@ import no1.payamax.utils.ContactCache
  * The device's SMS provider and contacts, as needed by [PayamakStoreService], which copies the messages
  * into PaX's own database. Nothing else reads messages from the provider.
  */
-interface SmsSource {
+interface PayamakSource {
     fun hasPermission(): Boolean
 
     /** All messages, newest first, with at least _id, date, address, body, type and read. */
@@ -50,11 +50,11 @@ interface SmsSource {
     fun delete(ids: Collection<Long>): Int = 0
 }
 
-class AndroidSmsSource(private val context: Context) : SmsSource {
+class AndroidPayamakSource(private val context: Context) : PayamakSource {
     override fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    override fun canChange(): Boolean = smsAccess.canChangeMessages(context)
+    override fun canChange(): Boolean = requiredPermissions.canChangePayamaks
 
     override fun queryAll(): Cursor? = context.contentResolver.query(
         "content://sms".toUri(),
@@ -95,7 +95,7 @@ class AndroidSmsSource(private val context: Context) : SmsSource {
                 changed += change("_id IN (${chunk.joinToString(",") { "?" }})", chunk.map { it.toString() }.toTypedArray())
             }
         } catch (e: Exception) {
-            Log.w("SmsSource", "Could not change the SMS provider", e)
+            Log.w("PayamakSource", "Could not change the SMS provider", e)
         }
         return changed
     }

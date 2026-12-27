@@ -75,7 +75,7 @@ class PayamakStoreServiceTest {
     /** Whether Android still tells the operators of the SIMs. */
     private var simsInPhone = true
 
-    private val smsSource = object : SmsSource {
+    private val payamakSource = object : PayamakSource {
         override fun hasPermission() = true
         override fun queryAll(): Cursor {
             reads++
@@ -129,7 +129,7 @@ class PayamakStoreServiceTest {
         }
     }
 
-    private fun newStore() = PayamakStoreService(smsSource, database.payamakEntityQueries, engine, scope)
+    private fun newStore() = PayamakStoreService(payamakSource, database.payamakEntityQueries, engine, scope)
 
     private suspend fun rows(store: PayamakStoreService): List<PayamakEntity> {
         withTimeout(5_000) { store.awaitWrites() }
@@ -595,7 +595,7 @@ class PayamakStoreServiceTest {
         }
 
         // Act
-        PayamakStoreService(smsSource, database.payamakEntityQueries, asking,  scope).sync()
+        PayamakStoreService(payamakSource, database.payamakEntityQueries, asking,  scope).sync()
 
         // Assert
         assertEquals(true, writtenTo)
@@ -631,7 +631,7 @@ class PayamakStoreServiceTest {
         newStore().let { it.sync(); rows(it) }
         val held = HeldDispatcher()
         val store = PayamakStoreService(
-            smsSource, database.payamakEntityQueries, engine, CoroutineScope(scope.coroutineContext + held)
+            payamakSource, database.payamakEntityQueries, engine, CoroutineScope(scope.coroutineContext + held)
         )
         inbox += Row(2, 2000, "BANK", "code 1234", read = true)
         store.sync()
