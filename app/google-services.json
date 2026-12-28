@@ -12,7 +12,12 @@
           "package_name": "no1.pax"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAGhQhEmAc4s08yCSqsnZYh7HXw5Nm4s84"
@@ -20,7 +25,41 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:700716559144:android:b41e1e26802ea4c5a0fe1d",
+        "android_client_info": {
+          "package_name": "no1.payamaks"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGhQhEmAc4s08yCSqsnZYh7HXw5Nm4s84"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +70,12 @@
           "package_name": "no1.payamax"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAGhQhEmAc4s08yCSqsnZYh7HXw5Nm4s84"
@@ -39,7 +83,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -50,7 +99,12 @@
           "package_name": "no1.payamax.debug"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAGhQhEmAc4s08yCSqsnZYh7HXw5Nm4s84"
@@ -58,7 +112,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "700716559144-tj1778ltvht9b5cgca8ned36imemcc2l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

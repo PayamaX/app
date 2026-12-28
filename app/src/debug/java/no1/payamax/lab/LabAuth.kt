@@ -1,6 +1,7 @@
 package no1.payamax.lab
 
 import com.google.gson.JsonParser
+import no1.payamax.BuildConfig
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -85,7 +86,8 @@ class LabAuth(realmUrl: String, private val http: OkHttpClient) {
 
     companion object {
         const val CLIENT_ID = "AMP"
-        const val REDIRECT_URI = "payamax://auth/login"
+        /** Its own path: the app's sign-in receives `/login` on the same scheme. */
+        const val REDIRECT_URI = "${BuildConfig.AUTH_REDIRECT_SCHEME}://auth/lab"
     }
 }
 

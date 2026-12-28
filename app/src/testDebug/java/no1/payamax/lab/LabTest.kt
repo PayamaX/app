@@ -10,6 +10,7 @@ import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.contracts.UsabilityRate
 import no1.payamax.di.appModule
+import no1.payamax.modules.auth.AuthConfig
 import no1.payamax.services.UsabilityProcessorEngine
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,6 +20,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -51,10 +53,22 @@ class LabTest {
         // Assert
         assertEquals("/realms/pax/protocol/openid-connect/auth", url.encodedPath)
         assertEquals("AMP", url.queryParameter("client_id"))
-        assertEquals("payamax://auth/login", url.queryParameter("redirect_uri"))
+        assertEquals("payamaks://auth/lab", url.queryParameter("redirect_uri"))
         assertEquals(login.state, url.queryParameter("state"))
         assertEquals(challengeOf(login.verifier), url.queryParameter("code_challenge"))
         assertEquals(false, url.toString().contains(login.verifier))
+    }
+
+    @Test
+    fun `when the browser returns from a login, then the Lab's address is not the one of the app's own sign-in`() {
+        // Arrange
+        val appRedirect = AuthConfig.REDIRECT_URI
+
+        // Act
+        val labRedirect = LabAuth.REDIRECT_URI
+
+        // Assert
+        assertNotEquals(appRedirect, labRedirect)
     }
 
     @Test
