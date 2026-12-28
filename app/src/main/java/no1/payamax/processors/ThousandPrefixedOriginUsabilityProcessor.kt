@@ -1,14 +1,13 @@
 package no1.payamax.processors
 
-import android.content.Context
 import no1.payamax.R
 import no1.payamax.contracts.Payamak
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.contracts.UsabilityRate
 
-class ThousandPrefixedOriginUsabilityProcessor(private val context: Context) : PayamakUsabilityRuleContract {
-    override val name: String
-        get() = context.getString(R.string.advertisement)
+class ThousandPrefixedOriginUsabilityProcessor : PayamakUsabilityRuleContract {
+    override val key = "advertisement"
+    override val nameRes = R.string.advertisement
 
     override fun guess(payamak: Payamak): UsabilityRate? {
         if (payamak.origin.number == null)

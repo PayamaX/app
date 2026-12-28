@@ -71,8 +71,8 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "$versionCode-app-details"
+        versionCode = 31
+        versionName = "$versionCode-lab"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -101,7 +101,6 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
             authRedirectScheme("payamaks")
             buildConfigField("boolean", "HTTP_LOGGING_ENABLED", "true")
         }
@@ -243,8 +242,9 @@ fun signingCertificateSha1(buildTypeName: String): String {
 
 androidComponents {
     onVariants { variant ->
-        if (variant.buildType == "expert") {
-            variant.applicationId.set("no1.pax")
+        when (variant.buildType) {
+            "expert" -> variant.applicationId.set("no1.pax")
+            "debug" -> variant.applicationId.set("no1.payamaks")
         }
         val signingSha1 = signingCertificateSha1(variant.buildType ?: variant.name)
         val artifactBaseName = variant.applicationId.zip(variant.outputs.first().versionCode) { applicationId, versionCode ->

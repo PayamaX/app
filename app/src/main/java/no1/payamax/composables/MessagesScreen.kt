@@ -20,7 +20,6 @@ import no1.payamax.modules.payamak.PayamakStoreContract
 import org.koin.java.KoinJavaComponent
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
-import no1.payamax.cleanCompose.core.presentation.helper.AppRoute
 import no1.payamax.contracts.PayamakUsabilityClass
 import no1.payamax.model.PayamaksFilter
 
@@ -45,8 +44,7 @@ fun MessagesScreen(
                 contentResolver = contentResolver,
                 navController = navController,
                 filter = PayamaksFilter(types = types),
-                onOpenSettings = { navController.navigate(AppRoute.SettingsRoute) },
-                onOpenRankedOrigins = { navController.navigate(AppRoute.RankedOriginsRoute) },
+                menuItems = remember { KoinJavaComponent.get<MenuItemProvider>(MenuItemProvider::class.java).items },
             )
         }
     }

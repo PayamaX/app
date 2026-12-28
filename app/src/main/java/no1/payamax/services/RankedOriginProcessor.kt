@@ -1,6 +1,5 @@
 package no1.payamax.services
 
-import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,10 +15,10 @@ import no1.payamax.hasValue
 import no1.payamax.modules.rankedorigin.RankedOriginContract
 import no1.payamax.utils.isUsable
 
-class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContract, private val context: Context) :
+class RankedOriginProcessor(private val rankedOriginProvider: RankedOriginContract) :
     PayamakUsabilityRuleContract {
-    override val name: String
-        get() = context.getString(R.string.rankedorigin)
+    override val key = "rankedorigin"
+    override val nameRes = R.string.rankedorigin
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val origins = MutableStateFlow<List<RankedOriginEntity>>(emptyList())

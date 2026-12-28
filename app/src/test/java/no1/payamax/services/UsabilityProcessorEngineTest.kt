@@ -10,8 +10,9 @@ import org.junit.Test
 
 /** How the rules' guesses are combined into a category. */
 class UsabilityProcessorEngineTest {
-    private fun rule(name: String, rate: Double?) = object : PayamakUsabilityRuleContract {
-        override val name = name
+    private fun rule(ruleKey: String, rate: Double?, name: Int = 0) = object : PayamakUsabilityRuleContract {
+        override val key = ruleKey
+        override val nameRes = name
         override fun guess(payamak: Payamak) = rate?.let { UsabilityRate(it) }
     }
 
@@ -82,5 +83,17 @@ class UsabilityProcessorEngineTest {
         assertEquals(listOf("rule0", "rule1"), results.map { it.name })
         assertEquals(listOf(true, false), results.map { it.related })
         assertEquals(1.0, results[0].rate!!, 0.0)
+    }
+
+    @Test
+    fun `when rules have names, then each is found by the key its results are stored with`() {
+        // Arrange
+        val engine = UsabilityProcessorEngine(listOf(rule("code", 1.0, name = 7), rule("emoji", null, name = 8)))
+
+        // Act
+        val names = engine.detect(fromTitle("X", "hi")).processResults.map { engine.ruleNames[it.name] }
+
+        // Assert
+        assertEquals(listOf(7, 8), names)
     }
 }

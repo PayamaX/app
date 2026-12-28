@@ -1,6 +1,5 @@
 package no1.payamax.modules.payamak
 
-import android.content.ContextWrapper
 import android.database.Cursor
 import app.cash.sqldelight.EnumColumnAdapter
 import app.cash.sqldelight.async.coroutines.awaitAsList
@@ -585,7 +584,7 @@ class PayamakStoreServiceTest {
         // Arrange
         inbox += sentRow(1, "09123456789")
         inbox += receivedRow(2, "+989123456789")
-        val rule = ConversionalUsabilityProcessor(ContextWrapper(null), database.payamakEntityQueries)
+        val rule = ConversionalUsabilityProcessor(database.payamakEntityQueries)
         var writtenTo: Boolean? = null
         val asking = object : PayamakUsabilityProcessorContract {
             override fun detect(payamak: Payamak): Usability {

@@ -97,13 +97,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build signed APK and AAB
+      - name: Build signed APKs and AABs
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ vars.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease :app:bundleRelease \
+          ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleExpert :app:bundleExpert \
             "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/signing.keystore" \
             "-Pandroid.injected.signing.store.password=$SIGNING_STORE_PASSWORD" \
             "-Pandroid.injected.signing.key.alias=$SIGNING_KEY_ALIAS" \
@@ -123,8 +123,10 @@ jobs:
 
           # Short names for downloads, without the build time and key fingerprint Gradle puts in them.
           mkdir dist
-          cp app/build/outputs/apk/release/*.apk "dist/PayamaX-$version.apk"
-          cp app/build/outputs/bundle/release/*.aab "dist/PayamaX-$version.aab"
+          cp app/build/outputs/apk/release/*.apk "dist/no1.payamax-$version.apk"
+          cp app/build/outputs/bundle/release/*.aab "dist/no1.payamax-$version.aab"
+          cp app/build/outputs/apk/expert/*.apk "dist/no1.pax-$version.apk"
+          cp app/build/outputs/bundle/expert/*.aab "dist/no1.pax-$version.aab"
 
           # Only main makes the "latest" release; test runs from other branches are pre-releases.
           flags=(--latest)

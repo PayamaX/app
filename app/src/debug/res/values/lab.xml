@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_title">آزمایشگاه</string>
+    <string name="lab_login_text">برای دیدن گزارش‌های پرچم‌دار، با حساب مدیر در وب‌سایت وارد شوید.</string>
+    <string name="lab_login">ورود به وب‌سایت</string>
+    <string name="lab_logout_text">اگر ورود شما رد می‌شود، نخست از وب‌سایت خارج شوید و سپس با حساب مدیر وارد شوید.</string>
+    <string name="lab_logout">خروج از وب‌سایت</string>
+    <string name="lab_reload">بارگذاری دوباره</string>
+    <string name="lab_load_more">بارگذاری بیشتر</string>
+    <string name="lab_empty">هیچ گزارش پرچم‌داری نیست.</string>
+    <string name="lab_count">%1$d از %2$d گزارش</string>
+    <string name="lab_context_note">قاعده‌ها با داده‌های همین گوشی اجرا می‌شوند: دسته‌بندی‌های شما و پیام‌هایی که فرستاده‌اید. فرستنده‌ها در مخاطبین جست‌وجو نمی‌شوند.</string>
+    <string name="lab_error_login">ورود ناموفق بود</string>
+    <string name="lab_error_no_browser">مرورگری برای ورود پیدا نشد</string>
+    <string name="lab_error_session">نشست شما پایان یافته است. دوباره وارد شوید.</string>
+    <string name="lab_error_not_admin">این حساب مدیر نیست</string>
+    <string name="lab_error_logout">خروج از وب‌سایت ناموفق بود، پس ورود بعدی شاید باز با همین حساب باشد.</string>
+    <string name="lab_error_load">بارگذاری گزارش‌ها ناموفق بود</string>
+    <string name="lab_body_missing">گزارش‌دهنده متن پیام را نفرستاده است؛ قاعده‌های وابسته به متن نظری نمی‌دهند.</string>
+    <string name="lab_section_report">گزارش</string>
+    <string name="lab_section_result">نتیجه‌ی قاعده‌ها</string>
+    <string name="lab_state">وضعیت</string>
+    <string name="lab_detected">تشخیص گوشی گزارش‌دهنده</string>
+    <string name="lab_expected">نظر گزارش‌دهنده</string>
+    <string name="lab_decided">تصمیم بازبین</string>
+    <string name="lab_reporter_comment">توضیح گزارش‌دهنده</string>
+    <string name="lab_reviewer_comment">توضیح بازبین</string>
+    <string name="lab_report_id">شناسه</string>
+    <string name="lab_reporter_id">شناسه‌ی گزارش‌دهنده</string>
+    <string name="lab_verdict">دسته</string>
+    <string name="lab_rate">امتیاز نهایی</string>
+    <string name="lab_user_override">دسته‌بندی خود شما برای این فرستنده جای میانگین را گرفته است.</string>
+    <string name="lab_match">با نظر انسان یکی است</string>
+    <string name="lab_mismatch">با نظر انسان فرق دارد</string>
+    <string name="lab_no_opinion">بی‌نظر</string>
+</resources>

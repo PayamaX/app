@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:name=".lab.LabApp"
+        tools:replace="android:name">
+        <!-- singleTask, so the browser's redirect after login returns to the open Lab. -->
+        <activity
+            android:name=".lab.LabActivity"
+            android:exported="true"
+            android:label="@string/lab_title"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.PayamaX">
+            <!-- Not /login, which the app's own sign-in receives on the same scheme. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth"
+                    android:path="/lab"
+                    android:scheme="${appAuthRedirectScheme}" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

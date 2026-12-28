@@ -7,7 +7,9 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import no1.payamax.BuildConfig
 import no1.payamax.access.RequiredPermissions
+import no1.payamax.composables.CommonMenuItemProvider
 import no1.payamax.composables.ConversationDeleteController
+import no1.payamax.composables.MenuItemProvider
 import no1.payamax.contracts.PayamakUsabilityProcessorContract
 import no1.payamax.contracts.PayamakUsabilityRuleContract
 import no1.payamax.modules.auth.AccessTokens
@@ -33,7 +35,6 @@ import no1.payamax.processors.CodeUsabilityProcessor
 import no1.payamax.processors.ConversionalUsabilityProcessor
 import no1.payamax.processors.EmojiUsabilityProcessor
 import no1.payamax.processors.LandlineOriginUsabilityProcessor
-import no1.payamax.processors.OperatorOriginUsabilityProcessor
 import no1.payamax.processors.PersonalOriginUsabilityProcessor
 import no1.payamax.processors.PhonebookOriginUsabilityProcessor
 import no1.payamax.processors.ThousandPrefixedOriginUsabilityProcessor
@@ -50,6 +51,7 @@ import java.io.File
 val appModule = module {
     single { UserPreferences(get()) }
     single { RequiredPermissions() }
+    single<MenuItemProvider> { CommonMenuItemProvider() }
     single<SqlDriver> {
         AndroidSqliteDriver(
             schema = PayamaxDatabase.Schema.synchronous(),
@@ -88,13 +90,12 @@ val appModule = module {
             get(),
         )
     }
-    single { RankedOriginProcessor(get(), get()) } bind PayamakUsabilityRuleContract::class
+    single { RankedOriginProcessor(get()) } bind PayamakUsabilityRuleContract::class
     factoryOf(::ConversionalUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::CancelableUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::CodeUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::EmojiUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::LandlineOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
-    factoryOf(::OperatorOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::PersonalOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::PhonebookOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }
     factoryOf(::ThousandPrefixedOriginUsabilityProcessor) { bind<PayamakUsabilityRuleContract>() }

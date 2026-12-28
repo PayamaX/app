@@ -190,7 +190,7 @@ private fun RankedOriginRow(
 }
 
 @Composable
-private fun categoryLabel(clazz: PayamakUsabilityClass): String = stringResource(
+internal fun categoryLabel(clazz: PayamakUsabilityClass): String = stringResource(
     when (clazz) {
         PayamakUsabilityClass.Important -> R.string.usability_important
         PayamakUsabilityClass.Usable -> R.string.usability_usable

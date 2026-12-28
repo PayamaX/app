@@ -10,6 +10,9 @@ import no1.payamax.hasValue
 import no1.payamax.model.ProcessResult
 
 class UsabilityProcessorEngine(private val rules: List<PayamakUsabilityRuleContract>) : PayamakUsabilityProcessorContract {
+    /** The name to show for each rule, by the key its results are stored with. */
+    val ruleNames: Map<String, Int> = rules.associate { it.key to it.nameRes }
+
     override fun detect(payamak: Payamak): Usability {
         if (rules.isEmpty()) return Usability(PayamakUsabilityClass.Unknown, UsabilityRate(0.0), listOf())
         var usabilitySum = 0.0
@@ -26,7 +29,7 @@ class UsabilityProcessorEngine(private val rules: List<PayamakUsabilityRuleContr
                     userOverrideRate = guess
                 }
             }
-            list.add(ProcessResult(rule.name, guess.hasValue, guess?.probability, ""))
+            list.add(ProcessResult(rule.key, guess.hasValue, guess?.probability, ""))
         }
 
         val finalRate = userOverrideRate?.probability
