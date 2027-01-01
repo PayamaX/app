@@ -1,8 +1,8 @@
 # PayamaX Privacy Policy
 
-Last updated: 27 November 2026
+Last updated: 31 December 2026
 
-PayamaX (`no1.payamax`) is an Android app that filters and organizes SMS messages on your device. This policy explains what information the app uses, what stays on your phone, and what is sent only when you choose to send it.
+PayamaX (`no1.payamax`) is an Android app that filters and organizes SMS messages on your device. This policy explains what information the app uses, what stays on your phone, what is sent automatically, and what is sent only when you choose to send it.
 
 ## Information used on your device
 
@@ -10,7 +10,7 @@ PayamaX (`no1.payamax`) is an Android app that filters and organizes SMS message
 
 **Contacts.** PayamaX requests permission to read contacts so it can tell whether a sender is already in your phone book. Your contact list is not uploaded.
 
-**Network access.** The app uses an internet connection to send a report when you submit one, and to tell whether the device is online.
+**Network access.** The app uses an internet connection to send a report when you submit one, to send the usage statistics and crash reports described below, and to tell whether the device is online.
 
 **Storage.** If you export messages to Excel, the file is written to your Downloads folder on this device. On older Android versions the app may ask for storage permission to do that.
 
@@ -28,6 +28,12 @@ A report may include:
 - the message text, only if you allow it
 
 For spam, the full text and sender are included only when you turn on that option. For other messages, you can send the hash only, or include the full text. Reports are stored on your device and sent to PayamaX at `https://api.pax.no1.ir`. We use them to improve spam detection.
+
+## Usage statistics
+
+PayamaX uses Google Analytics for Firebase, a Google service, to count installs and active users and to understand how the app is used. It automatically receives events such as the first time the app is opened, the start of a session, screen views, and app updates. It also receives a random identifier for this installation, device details such as the device model, Android version, language, and app version, and an approximate location such as country or city, which Google estimates from the IP address.
+
+We do not send your SMS messages, phone numbers, or contacts to Analytics. Collection of the Android advertising ID is turned off.
 
 ## Crash reports
 
@@ -48,6 +54,8 @@ PayamaX does not require an account. It does not show ads. It does not sell your
 Messages and contacts remain in the Android apps that store them. PayamaX keeps local classification data and saved reports on the device until you clear the app’s data or uninstall it.
 
 Reports you submit are kept on our servers while they are useful for improving the filter. You can ask us to delete a report you sent.
+
+Usage statistics are kept by Google Analytics for the retention period set in our Analytics account.
 
 If Android backup is turned on for this phone, Android may back up app data as part of the device backup.
 

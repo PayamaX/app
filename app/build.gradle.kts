@@ -71,8 +71,8 @@ android {
         applicationId = "no1.payamax"
         minSdk = 26
         targetSdk = 37
-        versionCode = 31
-        versionName = "$versionCode-lab"
+        versionCode = 32
+        versionName = "$versionCode-analytics"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -319,6 +319,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
 }
 
